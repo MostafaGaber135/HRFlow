@@ -16,6 +16,11 @@ const STATUS_BY_CODE: Record<ApiErrorCode, HttpStatus> = {
   NOT_FOUND: HttpStatus.NOT_FOUND,
   ROLE_LOCKED: HttpStatus.CONFLICT,
   CANNOT_CHANGE_SELF: HttpStatus.CONFLICT,
+  OUTSIDE_OFFICE_ZONE: HttpStatus.UNPROCESSABLE_ENTITY,
+  LOCATION_INACCURATE: HttpStatus.UNPROCESSABLE_ENTITY,
+  ALREADY_CHECKED_IN: HttpStatus.CONFLICT,
+  NOT_CHECKED_IN: HttpStatus.CONFLICT,
+  ALREADY_CHECKED_OUT: HttpStatus.CONFLICT,
   PAYLOAD_TOO_LARGE: HttpStatus.PAYLOAD_TOO_LARGE,
   INTERNAL: HttpStatus.INTERNAL_SERVER_ERROR,
 };
@@ -33,6 +38,11 @@ const MESSAGE_BY_CODE: Record<ApiErrorCode, string> = {
   NOT_FOUND: 'Not found.',
   ROLE_LOCKED: 'The Company Admin role has full access and cannot be edited.',
   CANNOT_CHANGE_SELF: 'You cannot change your own role or deactivate your own account.',
+  OUTSIDE_OFFICE_ZONE: 'You are outside the office zone.',
+  LOCATION_INACCURATE: 'Your location is not precise enough to check in.',
+  ALREADY_CHECKED_IN: 'You have already checked in today.',
+  NOT_CHECKED_IN: 'You have not checked in today.',
+  ALREADY_CHECKED_OUT: 'You have already checked out today.',
   PAYLOAD_TOO_LARGE: 'The request is too large.',
   INTERNAL: 'Something went wrong.',
 };
