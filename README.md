@@ -55,6 +55,19 @@ Sample users (all `@nile-tech.example`): `hoda.fathy` (company admin), `sara.ali
 | `pnpm db:migrate`   | Create/apply a migration in development   |
 | `pnpm db:seed`      | Recreate the demo tenant (safe to repeat) |
 
+## Design system and visual regression
+
+- `pnpm dev`, then open <http://localhost:5173/design-system>: every UI primitive in the current
+  language and theme, with working dialog, drawer, menu and toasts. It exists in development only
+  (or in a build made with `VITE_ENABLE_DESIGN_SYSTEM=true`).
+- `pnpm --filter @hrflow/web test:visual` screenshots each `docs/design/components/<Name>/preview.html`
+  (served with `tokens.css` and `bundle.css`, as the design host renders it) next to its React replica
+  at `/design-system/<name>`, in light and dark, and diffs them with pixelmatch. The diff % per
+  comparison is written to `apps/web/e2e/visual/__output__/report.md`, with expected/actual/diff PNGs.
+  The target is under 1%; any looser budget lives in `apps/web/e2e/visual/budgets.ts` with a reason.
+- Screens (from Phase 2) are compared with the reference PNGs for Arabic-light and English-dark, and
+  with screenshots of the HRFlowApp prototype for Arabic-dark and English-light.
+
 ## Conventions
 
 - Branches `feat/...`, `fix/...`; conventional commit messages; small commits.

@@ -76,6 +76,17 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+      - name: Install Chromium for visual regression
+        run: pnpm --filter @hrflow/web exec playwright install --with-deps chromium
+      - name: Visual regression (design previews vs components)
+        run: pnpm --filter @hrflow/web test:visual
+      - name: Upload visual diffs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diffs
+          path: apps/web/e2e/visual/__output__/
+          if-no-files-found: ignore
 
   audit:
     runs-on: ubuntu-latest

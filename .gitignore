@@ -25,3 +25,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Visual-regression output
+apps/web/e2e/visual/__output__/
