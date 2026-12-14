@@ -11,7 +11,7 @@ const ACTIVE_CLASS = 'bg-surface text-ink shadow-sm';
 export function AuthTabs({ active }: { active: 'sign-in' | 'sign-up' }) {
   const { t } = useTranslation('auth');
   return (
-    <nav className="mb-5 flex gap-0.5 rounded-md bg-muted p-0.75">
+    <nav className="mb-5 short:mb-4 flex gap-0.5 rounded-md bg-muted p-0.75">
       <Link
         to="/login"
         className={cn(TAB_CLASS, active === 'sign-in' && ACTIVE_CLASS)}

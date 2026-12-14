@@ -92,7 +92,7 @@ export function SignInForm({ state }: { state: SignInFormState }) {
   const [revealed, setRevealed] = useState(false);
   return (
     <form
-      className="grid gap-4"
+      className="grid gap-4 short:gap-3"
       noValidate
       onSubmit={(event) => {
         void state.submit(event);

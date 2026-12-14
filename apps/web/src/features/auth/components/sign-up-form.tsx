@@ -143,7 +143,7 @@ export function SignUpForm({ state }: { state: SignUpFormState }) {
   const { t } = useTranslation('auth');
   return (
     <form
-      className="grid gap-4"
+      className="grid gap-4 short:gap-3"
       noValidate
       onSubmit={(event) => {
         void state.submit(event);
