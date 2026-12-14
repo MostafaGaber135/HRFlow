@@ -7,5 +7,6 @@ export * from './default-names.js';
 export * from './domain.js';
 export * from './permissions.js';
 export * from './policy-defaults.js';
+export * from './roles.js';
 export * from './time-zone.js';
 export * from './working-days.js';

@@ -13,6 +13,7 @@ export const API_ERROR_CODES = [
   'CSRF_FAILED',
   'FORBIDDEN',
   'NOT_FOUND',
+  'ROLE_LOCKED',
   'PAYLOAD_TOO_LARGE',
   'INTERNAL',
 ] as const;

@@ -26,6 +26,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { RateLimiter } from '../security/rate-limiter.js';
 import { clearAuthCookies, readCookie, setAuthCookies } from './auth-cookies.js';
 import { AUTH_RATE_RULES, throttleKeys } from './auth-throttle.js';
+import { AnyAuthenticated } from '../authorization/authorization-policy.js';
 import { CurrentUser, type AuthenticatedUser } from './authenticated-user.js';
 import { CsrfGuard, RequireCsrfToken } from './csrf.guard.js';
 import { Public } from './public.decorator.js';
@@ -119,6 +120,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @AnyAuthenticated()
   me(@CurrentUser() user: AuthenticatedUser): Promise<SessionUser> {
     return this.users.read(user.id, user.companyId);
   }
