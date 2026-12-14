@@ -53,25 +53,41 @@ function RememberAndReveal({
   );
 }
 
+function EmailField({ state }: { state: SignInFormState }) {
+  const { t } = useTranslation('auth');
+  const { errors } = state.form.formState;
+  return (
+    <Field
+      className="gap-(--auth-label-gap)"
+      label={t('email')}
+      error={fieldMessage(errors.email, state.messages.email)}
+    >
+      {(control) => (
+        <InputWithIcon
+          {...control}
+          {...state.form.register('email')}
+          icon={Mail}
+          type="email"
+          dir="ltr"
+          autoComplete="username"
+          placeholder={t('emailPlaceholder')}
+        />
+      )}
+    </Field>
+  );
+}
+
 function CredentialFields({ state, revealed }: { state: SignInFormState; revealed: boolean }) {
   const { t } = useTranslation('auth');
   const { errors } = state.form.formState;
   return (
     <>
-      <Field label={t('email')} error={fieldMessage(errors.email, state.messages.email)}>
-        {(control) => (
-          <InputWithIcon
-            {...control}
-            {...state.form.register('email')}
-            icon={Mail}
-            type="email"
-            dir="ltr"
-            autoComplete="username"
-            placeholder={t('emailPlaceholder')}
-          />
-        )}
-      </Field>
-      <Field label={t('password')} error={fieldMessage(errors.password, state.messages.password)}>
+      <EmailField state={state} />
+      <Field
+        className="gap-(--auth-label-gap)"
+        label={t('password')}
+        error={fieldMessage(errors.password, state.messages.password)}
+      >
         {(control) => (
           <InputWithIcon
             {...control}
@@ -92,7 +108,7 @@ export function SignInForm({ state }: { state: SignInFormState }) {
   const [revealed, setRevealed] = useState(false);
   return (
     <form
-      className="grid gap-4 short:gap-3"
+      className="grid gap-(--auth-form-gap)"
       noValidate
       onSubmit={(event) => {
         void state.submit(event);
@@ -106,7 +122,7 @@ export function SignInForm({ state }: { state: SignInFormState }) {
           setRevealed((value) => !value);
         }}
       />
-      <Button type="submit" size="lg" disabled={state.pending}>
+      <Button type="submit" size="lg" className="h-(--auth-button-h)" disabled={state.pending}>
         {t('signIn')}
       </Button>
     </form>

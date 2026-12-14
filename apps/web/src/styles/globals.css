@@ -5,8 +5,6 @@
 @import './tokens.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
-/* Viewports shorter than the 900px design height (laptop browsers): auth pages tighten their spacing. */
-@custom-variant short (@media (max-height: 899px));
 
 /* Same names as docs/design/implementation.md; `inline` makes utilities read the token variable directly. */
 @theme inline {
@@ -158,14 +156,6 @@
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
-  }
-  /* Pages that scroll the document (auth) keep the scrollbar gutter where they can overflow (under the 900px
-     design height), so a scrollbar appearing never shifts the layout. At 900px and taller the sign-up form
-     fits even with every validation message, so no gutter is reserved and the layout matches the design. */
-  @media (max-height: 899px) {
-    html[data-scroll='document'] {
-      scrollbar-gutter: stable;
-    }
   }
   body {
     margin: 0;

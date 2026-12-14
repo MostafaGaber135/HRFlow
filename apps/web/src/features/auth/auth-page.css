@@ -1,0 +1,89 @@
+/* Auth page metrics, so /login and /signup fit the viewport with no scrolling. Each value is the design value
+   at 900px tall and above and slides linearly to its minimum at 640px:
+   clamp(MIN, MIN + (100dvh - 640px) * (REF - MIN) / 260, REF), the factor rounded up so 900px gives REF exactly. */
+.auth-page {
+  --auth-h: calc(100dvh - 640px);
+  --auth-pad-x: 40px;
+  --auth-pad-y: clamp(10px, calc(10px + var(--auth-h) * 0.03847), 20px);
+  --auth-stack-gap: clamp(8px, calc(8px + var(--auth-h) * 0.04616), 20px);
+  --auth-card-pad: clamp(16px, calc(16px + var(--auth-h) * 0.04616), 28px);
+  --auth-title-size: clamp(20px, calc(20px + var(--auth-h) * 0.01539), 24px);
+  --auth-title-leading: clamp(28px, calc(28px + var(--auth-h) * 0.02308), 34px);
+  --auth-subtitle-gap: clamp(12px, calc(12px + var(--auth-h) * 0.03077), 20px);
+  --auth-tabs-gap: clamp(10px, calc(10px + var(--auth-h) * 0.03847), 20px);
+  --auth-form-gap: clamp(8px, calc(8px + var(--auth-h) * 0.03077), 16px);
+  --auth-label-gap: clamp(4px, calc(4px + var(--auth-h) * 0.0077), 6px);
+  --auth-hero-pad: clamp(24px, calc(24px + var(--auth-h) * 0.09231), 48px);
+  --auth-tab-h: 34px;
+  --auth-button-h: 48px;
+  --auth-demo-h: 32px;
+  --auth-demo-gap: 8px;
+  --auth-terms-gap: 6px;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* Phones (the design's 760px layout): 16px page padding, 20px card padding, 20/28 heading. */
+@media (max-width: 760px) {
+  .auth-page {
+    --auth-pad-x: 16px;
+    --auth-pad-y: clamp(10px, calc(10px + var(--auth-h) * 0.02308), 16px);
+    --auth-card-pad: clamp(16px, calc(16px + var(--auth-h) * 0.01539), 20px);
+    --auth-title-size: 20px;
+    --auth-title-leading: 28px;
+  }
+}
+
+/* Under the design height, a field's error sits on its label's row (label at the start, message at the end)
+   instead of adding a line under the control, so showing errors never pushes the form out of the viewport. */
+@media (max-height: 899px) {
+  .auth-page [data-slot='field'] {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px;
+  }
+  .auth-page [data-slot='field'] > * {
+    grid-column: 1 / -1;
+  }
+  .auth-page [data-slot='field'] > label {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .auth-page [data-slot='field'] > [data-slot='field-error'] {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+    justify-self: end;
+    text-align: end;
+  }
+}
+
+/* Step 2, shorter screens: drop supporting copy (card subtitle, password hint, hero body and sample card). */
+@media (max-height: 759px) {
+  .auth-page [data-compact-hide],
+  .auth-page [data-slot='field-help'] {
+    display: none;
+  }
+}
+
+/* Step 3, short screens: controls go down to the 40px minimum and the demo row tightens. */
+@media (max-height: 679px) {
+  .auth-page {
+    --auth-tab-h: 32px;
+    --auth-button-h: 40px;
+    --auth-demo-h: 28px;
+    --auth-demo-gap: 4px;
+    --auth-pad-y: 8px;
+    --auth-stack-gap: 6px;
+    --auth-form-gap: 6px;
+    --auth-terms-gap: 2px;
+    --auth-card-pad: 12px;
+  }
+}
+
+/* Below the minimum supported height (640px; sign-up with every error showing needs it) the page may scroll
+   rather than clip: hiding the submit button would be worse than a scrollbar on a tiny screen. */
+@media (max-height: 639px) {
+  .auth-page {
+    overflow-y: auto;
+  }
+}

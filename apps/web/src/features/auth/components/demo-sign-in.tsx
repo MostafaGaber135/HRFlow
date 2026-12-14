@@ -18,13 +18,17 @@ export function DemoSignIn({ onPick }: { onPick: (email: string) => void }) {
   const { t } = useTranslation('auth');
   if (!DEMO_SIGN_IN_ENABLED) return null;
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
+    <div
+      data-testid="demo-sign-in"
+      className="flex flex-wrap items-center justify-center gap-(--auth-demo-gap)"
+    >
       <span className="text-caption font-normal text-ink-muted">{t('quickDemo')}</span>
       {DEMO_ACCOUNTS.map((account) => (
         <Button
           key={account.key}
           variant="outline"
           size="sm"
+          className="h-(--auth-demo-h)"
           type="button"
           onClick={() => {
             onPick(account.email);
