@@ -107,6 +107,13 @@ const MENUS: Record<Workspace, readonly NavGroup[]> = {
 const COMPANY_ADMIN_KEYS: readonly PermissionKey[] = ['co.set', 'pp.roles', 'pp.edit'];
 const TEAM_KEYS: readonly PermissionKey[] = ['att.team', 'lv.team', 'lv.all'];
 
+/** The permission a destination needs: the key of its menu item. */
+export function permissionForPath(path: AppPath): PermissionKey {
+  const item = Object.values(ITEMS).find((candidate) => candidate.path === path);
+  if (!item) throw new Error(`No menu item for ${path}`);
+  return item.permission;
+}
+
 export function workspaceFor(permissions: readonly PermissionKey[]): Workspace {
   if (COMPANY_ADMIN_KEYS.some((key) => permissions.includes(key))) return 'company';
   if (TEAM_KEYS.some((key) => permissions.includes(key))) return 'team';
@@ -127,5 +134,9 @@ export function homePathFor(permissions: readonly PermissionKey[]): AppPath | un
   return navigationFor(permissions)[0]?.items[0]?.path;
 }
 
-/** The phone bottom bar: the first four menu items; self-service users get Alerts as the fourth. */
+/**
+ * The phone bottom bar: the first four menu items; self-service users get Alerts as the fourth.
+ * Intentional, from the design: HRFlowApp's bottomnav() keeps items.slice(0, 4) (3 + Alerts for employees) and
+ * has no "More" item, so a Company Admin's fifth item (Company settings) is not in the bar on phones.
+ */
 export const BOTTOM_BAR_SLOTS = 4;
