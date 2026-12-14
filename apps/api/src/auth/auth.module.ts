@@ -2,6 +2,7 @@
 // Import once in AppModule; every other module gets authenticated routes by default.
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { PermissionsGuard } from '../authorization/permissions.guard.js';
 import { AccessTokenGuard } from './access-token.guard.js';
 import { AccessTokenService } from './access-token.service.js';
 import { AuthController } from './auth.controller.js';
@@ -24,7 +25,9 @@ import { SignUpService } from './sign-up.service.js';
     SignInService,
     SignUpService,
     CsrfGuard,
+    // Order matters: Nest runs global guards in registration order, so identity is known before permissions.
     { provide: APP_GUARD, useClass: AccessTokenGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
 })
 export class AuthModule {}

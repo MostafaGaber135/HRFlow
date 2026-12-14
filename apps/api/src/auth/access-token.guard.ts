@@ -1,5 +1,5 @@
 // Global guard: every route needs a valid Bearer access token unless marked @Public(). It re-checks that the
-// user still exists and is active, then records the caller and tenant in the request context.
+// user still exists and is active, loads their current permissions, and records caller and tenant in the context.
 import { Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ApiException } from '../common/api-exception.js';
@@ -7,6 +7,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { currentRequestContext } from '../tenancy/request-context.js';
 import { AccessTokenService } from './access-token.service.js';
 import type { AuthenticatedRequest } from './authenticated-user.js';
+import { knownPermissions } from './known-permissions.js';
 import { IS_PUBLIC } from './public.decorator.js';
 
 const BEARER_PREFIX = 'Bearer ';
@@ -36,10 +37,19 @@ export class AccessTokenGuard implements CanActivate {
     if (!claims) throw new ApiException('UNAUTHENTICATED');
     const user = await this.prisma.user.findFirst({
       where: { id: claims.userId, companyId: claims.companyId, status: 'active' },
-      select: { id: true, companyId: true },
+      select: {
+        id: true,
+        companyId: true,
+        role: { select: { key: true, permissions: { select: { permissionKey: true } } } },
+      },
     });
     if (!user) throw new ApiException('UNAUTHENTICATED');
-    request.user = user;
+    request.user = {
+      id: user.id,
+      companyId: user.companyId,
+      roleKey: user.role.key,
+      permissions: knownPermissions(user.role.permissions.map((grant) => grant.permissionKey)),
+    };
     const requestContext = currentRequestContext();
     if (!requestContext)
       throw new Error('Request context is missing: RequestContextMiddleware must run first');
