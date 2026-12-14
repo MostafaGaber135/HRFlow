@@ -1,0 +1,189 @@
+/* App stylesheet: Tailwind wired to the HRFlow tokens (tokens.css is a verbatim copy of docs/design/tokens.css).
+   Tailwind's default palette, radii, shadows and text sizes are removed so only design tokens can be used. */
+@import 'tailwindcss';
+@import './fonts.css';
+@import './tokens.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Same names as docs/design/implementation.md; `inline` makes utilities read the token variable directly. */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--on-primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-fg: var(--on-primary-soft);
+  --color-success: var(--success);
+  --color-success-fg: var(--on-success);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-fg: var(--on-success-soft);
+  --color-warning: var(--warning);
+  --color-warning-fg: var(--on-warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-fg: var(--on-warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--on-danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-fg: var(--on-danger-soft);
+  --color-ring: var(--focus-ring);
+  --color-overlay: var(--overlay);
+  --color-hero: var(--hero);
+  --color-hero-fg: var(--on-hero);
+  --color-hero-muted: var(--on-hero-muted);
+  --color-switch-thumb: var(--switch-thumb);
+
+  --radius-*: initial;
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-full: var(--radius-full);
+
+  --shadow-*: initial;
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  --font-*: initial;
+  --font-sans: var(--font-sans);
+
+  --spacing: var(--space-1);
+}
+
+/* Type scale from tokens.json (type.groups); src/styles/tokens.test.ts keeps these in sync. */
+@theme {
+  --text-*: initial;
+  --text-display-lg: 56px;
+  --text-display-lg--line-height: 56px;
+  --text-display-lg--font-weight: 700;
+  --text-display-md: 30px;
+  --text-display-md--line-height: 38px;
+  --text-display-md--font-weight: 700;
+  --text-title-lg: 24px;
+  --text-title-lg--line-height: 34px;
+  --text-title-lg--font-weight: 700;
+  --text-title-md: 18px;
+  --text-title-md--line-height: 28px;
+  --text-title-md--font-weight: 700;
+  --text-title-sm: 15px;
+  --text-title-sm--line-height: 24px;
+  --text-title-sm--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 24px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 20px;
+  --text-label: 13px;
+  --text-label--line-height: 20px;
+  --text-label--font-weight: 600;
+  --text-caption: 12px;
+  --text-caption--line-height: 18px;
+  --text-caption--font-weight: 500;
+
+  /* Component metrics that docs/design/components/bundle.css fixes outside the token scale. */
+  --spacing-sidebar: 248px;
+  --spacing-sidebar-rail: 72px;
+  --spacing-drawer: 440px;
+  --spacing-modal: 460px;
+  --spacing-toast-min: 280px;
+  --spacing-toast-max: 420px;
+  --spacing-menu: 200px;
+  --text-brand: 16px;
+  --text-rail-count: 10px;
+  /* 14px that keeps the inherited 22px (LTR) / 24px (RTL) line height, like bundle.css controls. */
+  --text-ui: 14px;
+  --leading-ltr: 22px;
+  --radius-segment: 8px;
+
+  --animate-skeleton: skeleton-pulse 1.4s ease-in-out infinite;
+  --animate-drawer-in: drawer-in 0.18s ease-out;
+  --animate-drawer-in-rtl: drawer-in-rtl 0.18s ease-out;
+  --animate-toast-in: toast-in 0.18s ease-out;
+  @keyframes skeleton-pulse {
+    50% {
+      opacity: 0.45;
+    }
+  }
+  @keyframes drawer-in {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+  }
+  @keyframes drawer-in-rtl {
+    from {
+      transform: translateX(-24px);
+      opacity: 0;
+    }
+  }
+  @keyframes toast-in {
+    from {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+  }
+}
+
+:root {
+  /* bundle.css paints the switch knob white in both themes. */
+  --switch-thumb: #fff;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 22px;
+  }
+  /* Arabic needs a 24px body line height so diacritics do not collide. */
+  :root[dir='rtl'] body,
+  [data-locale-root][dir='rtl'] {
+    line-height: 24px;
+  }
+  [data-locale-root][dir='ltr'] {
+    line-height: 22px;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+  :focus-visible {
+    outline-color: var(--focus-ring);
+  }
+}
+
+/* Directional icons mirror in RTL; clocks, checks and logos never do. */
+@utility flip-rtl {
+  &:where([dir='rtl'] *) {
+    transform: scaleX(-1);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
