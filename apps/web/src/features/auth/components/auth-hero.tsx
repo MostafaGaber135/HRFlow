@@ -1,5 +1,5 @@
 // Brand panel beside the auth card (prototype `auth-hero`): headline, three product points, a sample
-// check-in card and the clock rings. Decorative copy only; hidden below 1100px like the prototype.
+// check-in card and the clock rings. Sticky at full viewport height while the form scrolls; hidden below 1100px.
 import { Calendar, ChartNoAxesColumn, Check, MapPin, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/icon';
@@ -57,7 +57,7 @@ function SampleCheckIn() {
 export function AuthHero() {
   const { t } = useTranslation('auth');
   return (
-    <section className="relative grid items-center overflow-hidden bg-hero p-12 text-hero-fg max-wide:hidden">
+    <section className="sticky top-0 grid h-dvh items-center self-start overflow-hidden bg-hero p-12 text-hero-fg max-wide:hidden">
       <ClockRings />
       <div className="relative grid max-w-115 gap-4">
         <h2 className="m-0 text-hero-title">{t('heroTitle')}</h2>
