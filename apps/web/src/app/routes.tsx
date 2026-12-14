@@ -1,12 +1,20 @@
 // Auth and signed-in routes. /login and /signup send a signed-in user to their first screen; the "app"
-// layout restores the session from the refresh cookie first. Per-route permission gating arrives in phase 3.
+// layout restores the session from the refresh cookie first; each page then needs its menu item's permission.
 import { createRoute, redirect, useSearch, type AnyRoute } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { ensureSession } from '@/features/auth/api/auth-api';
 import { SignInPage } from '@/features/auth/pages/sign-in-page';
 import { SignUpPage } from '@/features/auth/pages/sign-up-page';
 import { safeRedirectPath } from '@/features/auth/redirect';
 import { AppShell } from '@/features/shell/components/app-shell';
-import { homePathFor, type AppPath, type ShellLabelKey } from '@/features/shell/navigation';
+import { useSessionStore } from '@/features/auth/session-store';
+import { can } from '@/features/authorization/can';
+import {
+  homePathFor,
+  permissionForPath,
+  type AppPath,
+  type ShellLabelKey,
+} from '@/features/shell/navigation';
 import { UpcomingPage } from '@/features/shell/pages/upcoming-page';
 
 const FALLBACK_PATH = '/home';
@@ -58,6 +66,33 @@ export function createAppLayoutRoute<Root extends AnyRoute>(rootRoute: Root) {
   });
 }
 
+/**
+ * Sends a user without the page's permission to their own first screen. The design has no "no access" screen:
+ * like its menus, a user only ever sees the destinations they may use. The API refuses the data regardless.
+ */
+export function requirePermissionFor(path: AppPath): () => void {
+  const permission = permissionForPath(path);
+  return () => {
+    const permissions = useSessionStore.getState().session?.user.permissions;
+    if (can(permissions, permission)) return;
+    const home = permissions ? homePathFor(permissions) : undefined;
+    throw redirect({ to: home && home !== path ? home : '/login' });
+  };
+}
+
+export function createPageRoute<Layout extends AnyRoute, const Path extends AppPath>(
+  layout: Layout,
+  path: Path,
+  component: () => ReactNode,
+) {
+  return createRoute({
+    getParentRoute: () => layout,
+    path,
+    beforeLoad: requirePermissionFor(path),
+    component,
+  });
+}
+
 export function createUpcomingRoute<Layout extends AnyRoute, const Path extends AppPath>(
   layout: Layout,
   path: Path,
@@ -67,6 +102,7 @@ export function createUpcomingRoute<Layout extends AnyRoute, const Path extends 
   return createRoute({
     getParentRoute: () => layout,
     path,
+    beforeLoad: requirePermissionFor(path),
     component: function UpcomingRoute() {
       return <UpcomingPage titleKey={titleKey} phase={phase} />;
     },
