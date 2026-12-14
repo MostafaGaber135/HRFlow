@@ -11,20 +11,30 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof RadixChe
   return (
     <RadixCheckbox.Root
       className={cn(
-        'relative m-0 size-4.5 shrink-0 cursor-pointer rounded-sm border-[1.5px] border-border-strong bg-surface',
+        'm-0 inline-flex size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-sm border-[1.5px] border-border-strong bg-surface p-0',
         'data-[state=checked]:border-primary data-[state=checked]:bg-primary',
+        'aria-invalid:border-danger',
         'disabled:cursor-not-allowed disabled:opacity-55',
         focusRing,
         className,
       )}
       {...props}
     >
-      {/* The check is a rotated corner, drawn in physical coordinates as in bundle.css (it is not directional). */}
-      <RadixCheckbox.Indicator
-        dir="ltr"
-        className="absolute top-0.375 left-1.25 h-2.5 w-1.25 rotate-45 border-r-2 border-b-2 border-primary-fg"
-      />
+      <RadixCheckbox.Indicator className="flex size-full items-center justify-center">
+        <CheckMark />
+      </RadixCheckbox.Indicator>
     </RadixCheckbox.Root>
+  );
+}
+
+/** The check is a rotated corner as in bundle.css `.cb:checked::after`: 5x10 content plus 2px strokes (7x12),
+ * centred in the box. It is not directional, so it looks the same in RTL and LTR. */
+function CheckMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="block h-3 w-1.75 shrink-0 rotate-45 border-r-2 border-b-2 border-primary-fg"
+    />
   );
 }
 
