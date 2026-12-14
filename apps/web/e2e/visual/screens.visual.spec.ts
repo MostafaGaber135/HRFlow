@@ -38,12 +38,24 @@ async function fillSignIn(page: Page): Promise<void> {
   await page.locator('input[type=password]').fill('x'.repeat(SIGN_IN_SAMPLE.maskedPasswordLength));
 }
 
+async function openAddEmployee(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^(Add employee|إضافة موظف)$/ }).click();
+  await page.getByRole('dialog').waitFor();
+}
+
 const SCREENS: readonly ScreenCase[] = [
   { screen: '01-LoginScreen', path: '/login', fill: fillSignIn },
   { screen: '02-SignupScreen', path: '/signup' },
   { screen: '03-EmployeeHome', path: '/home', role: 'employee', shellOnly: true },
   { screen: '07-ManagerDashboard', path: '/dashboard', role: 'manager', shellOnly: true },
   { screen: '15-AdminDashboard', path: '/dashboard', role: 'admin', shellOnly: true },
+  { screen: '16-Employees', path: '/admin/employees', role: 'admin' },
+  {
+    screen: '17-AddEmployeeDrawer',
+    path: '/admin/employees',
+    role: 'admin',
+    fill: openAddEmployee,
+  },
   { screen: '18-RolesPermissions', path: '/admin/roles', role: 'admin' },
 ];
 
@@ -54,8 +66,16 @@ async function settle(page: Page): Promise<void> {
 
 async function prototypeScreenshot(page: Page, screen: string, mode: Mode): Promise<Buffer> {
   await page.goto(`/__design/screens/html/${screen}.html`, { waitUntil: 'networkidle' });
-  if (mode.locale === 'en') await page.locator('[data-act=lang][data-v=en]').first().click();
-  if (mode.theme === 'dark') await page.locator('[data-act=theme]').first().click();
+  // A DOM click, not a pointer click: on drawer screens the prototype's scrim covers the top bar.
+  const press = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => {
+        (element as HTMLElement).click();
+      });
+  if (mode.locale === 'en') await press('[data-act=lang][data-v=en]');
+  if (mode.theme === 'dark') await press('[data-act=theme]');
   await settle(page);
   return page.screenshot({ animations: 'disabled', caret: 'hide' });
 }
