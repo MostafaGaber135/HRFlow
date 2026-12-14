@@ -7,6 +7,7 @@ const ICON_STROKE_WIDTH = 1.8;
 
 const SIZE_CLASS = {
   badge: 'size-3.5',
+  sm: 'size-4',
   md: 'size-4.5',
   empty: 'size-6.5',
   hero: 'size-9',
