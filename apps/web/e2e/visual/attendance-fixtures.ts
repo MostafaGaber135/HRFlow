@@ -1,0 +1,163 @@
+// The design's demo morning (Mon 14 Dec 2026, 08:52:10 Cairo) as the attendance and leave APIs would return
+// it: Ahmed's day, his month built with the seed's own history rules, his leave summary, and Sara's team.
+import {
+  DEFAULT_LEAVE_ALLOWANCE_DAYS,
+  DEFAULT_ROLE_NAMES,
+  DEFAULT_DEPARTMENTS,
+  DEFAULT_TIME_ZONE,
+  DEFAULT_WORK_START,
+  GRACE_PERIOD_MINUTES,
+  HOME_BALANCE_TYPES,
+  RECENT_REQUESTS_LIMIT,
+  countWorkingDays,
+  isWorkingDay,
+  listDatesInRange,
+  zonedTimeToUtc,
+  type DayStatus,
+  type LeaveOverview,
+  type MonthAttendance,
+  type TeamAttendance,
+  type TodayAttendance,
+} from '@hrflow/shared';
+import { generateHistory } from '../../../api/prisma/seed/attendance-history';
+import {
+  AHMED_CALENDAR_OVERRIDES,
+  COMPANY,
+  DEMO_TODAY,
+  EMPLOYEES,
+  HOLIDAYS,
+  LEAVE_REQUESTS,
+  USED_LEAVE_DAYS,
+} from '../../../api/prisma/seed/sample-data';
+import { sampleEmployeeId } from './employee-fixtures';
+
+export const DEMO_NOW = new Date('2026-12-14T06:52:10Z');
+const CALENDAR = {
+  workingWeekdays: [0, 1, 2, 3, 4],
+  holidays: HOLIDAYS.map((holiday) => holiday.date),
+};
+const AHMED = 'e1';
+const MANAGER = 'e2';
+const OFFICE_RADIUS_METERS = 150;
+/** 0.000378° of latitude north of the office: the prototype's "42 m". */
+export const AT_DESK = {
+  latitude: COMPANY.officeLatitude + 0.000378,
+  longitude: COMPANY.officeLongitude,
+};
+
+export function todayAttendance(checkedIn: boolean): TodayAttendance {
+  return {
+    date: DEMO_TODAY,
+    serverTime: DEMO_NOW.toISOString(),
+    timeZone: DEFAULT_TIME_ZONE,
+    workStart: '09:00',
+    workEnd: '17:00',
+    dailyTargetMinutes: 480,
+    office: {
+      latitude: COMPANY.officeLatitude,
+      longitude: COMPANY.officeLongitude,
+      radiusMeters: OFFICE_RADIUS_METERS,
+    },
+    record: checkedIn
+      ? {
+          status: 'present',
+          checkInAt: zonedTimeToUtc(DEMO_TODAY, '08:52', DEFAULT_TIME_ZONE).toISOString(),
+          checkOutAt: null,
+          minutesLate: 0,
+        }
+      : null,
+  };
+}
+
+function approvedLeaveDates(key: string): Set<string> {
+  return new Set(
+    LEAVE_REQUESTS.filter(
+      (request) => request.employeeKey === key && request.status === 'approved',
+    ).flatMap((request) => listDatesInRange(request.from, request.to)),
+  );
+}
+
+/** Ahmed's month as GET /api/attendance/month resolves it from the seeded rows. */
+export function ahmedMonth(month: string, checkedIn: boolean): MonthAttendance {
+  const [year = 0, monthNumber = 0] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+  const dates = listDatesInRange(`${month}-01`, last);
+  const leave = approvedLeaveDates(AHMED);
+  const history = new Map(
+    generateHistory({
+      employeeKey: AHMED,
+      from: `${month}-01`,
+      to: last < DEMO_TODAY ? last : '2026-12-13',
+      calendar: CALENDAR,
+      policy: { workStart: DEFAULT_WORK_START, gracePeriodMinutes: GRACE_PERIOD_MINUTES },
+      leaveDates: leave,
+      overrides: AHMED_CALENDAR_OVERRIDES,
+    }).map((day) => [day.date, day.status]),
+  );
+  const statusOf = (date: string): DayStatus => {
+    if (!isWorkingDay(date, CALENDAR))
+      return CALENDAR.holidays.includes(date) ? 'holiday' : 'weekend';
+    if (leave.has(date)) return 'leave';
+    if (date === DEMO_TODAY) return checkedIn ? 'present' : 'none';
+    return history.get(date) ?? 'none';
+  };
+  return {
+    month,
+    today: DEMO_TODAY,
+    days: dates.map((date) => ({ date, status: statusOf(date) })),
+  };
+}
+
+export const AHMED_LEAVE: LeaveOverview = {
+  year: 2026,
+  balances: HOME_BALANCE_TYPES.map((type) => {
+    const totalDays = DEFAULT_LEAVE_ALLOWANCE_DAYS[type] ?? 0;
+    const usedDays = USED_LEAVE_DAYS[AHMED]?.[type] ?? 0;
+    return { type, totalDays, usedDays, remainingDays: totalDays - usedDays };
+  }),
+  recent: LEAVE_REQUESTS.filter((request) => request.employeeKey === AHMED)
+    .sort((a, b) => (b.audit[0]?.at ?? '').localeCompare(a.audit[0]?.at ?? ''))
+    .slice(0, RECENT_REQUESTS_LIMIT)
+    .map((request, index) => ({
+      id: `00000000-0000-4000-b000-${String(index + 1).padStart(12, '0')}`,
+      code: request.code,
+      type: request.type,
+      from: request.from,
+      to: request.to,
+      days: countWorkingDays(request.from, request.to, CALENDAR),
+      status: request.status,
+    })),
+};
+
+const cairo = (time: string) => zonedTimeToUtc(DEMO_TODAY, time, DEFAULT_TIME_ZONE).toISOString();
+
+/** Sara's team this morning: herself and the people who report to her, in the prototype's order. */
+export const SARA_TEAM: TeamAttendance = {
+  date: DEMO_TODAY,
+  scope: 'team',
+  department: {
+    id: '00000000-0000-4000-a000-000000000001',
+    name: DEFAULT_DEPARTMENTS.it ?? { ar: '', en: '' },
+  },
+  items: EMPLOYEES.filter(
+    (person) => person.active && (person.key === MANAGER || person.managerKey === MANAGER),
+  ).map((person) => {
+    const today = person.today;
+    const checkIn = today.status === 'present' || today.status === 'late' ? today.checkIn : null;
+    return {
+      employee: {
+        id: sampleEmployeeId(person.key),
+        name: person.name,
+        role: { key: person.role, name: DEFAULT_ROLE_NAMES[person.role] },
+        department: {
+          id: '00000000-0000-4000-a000-000000000001',
+          name: DEFAULT_DEPARTMENTS[person.department] ?? person.name,
+        },
+      },
+      status: today.status,
+      checkInAt: checkIn ? cairo(checkIn) : null,
+      checkOutAt: null,
+      workedMinutes: null,
+    };
+  }),
+};

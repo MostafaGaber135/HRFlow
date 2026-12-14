@@ -6,6 +6,7 @@ import {
   type RoleKey,
   type Session,
 } from '@hrflow/shared';
+import { AHMED_LEAVE, SARA_TEAM, ahmedMonth, todayAttendance } from './attendance-fixtures';
 import { SAMPLE_EMPLOYEE_LIST, SAMPLE_FORM_OPTIONS } from './employee-fixtures';
 import { SAMPLE_ROLES } from './sample-roles';
 
@@ -71,8 +72,34 @@ function json(route: Route, status: number, body: unknown) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
+/** Variations of the demo morning: Ahmed already checked in (screen 04), and the team table's states. */
+export interface MockScenario {
+  checkedIn?: boolean;
+  team?: 'data' | 'loading' | 'empty' | 'error';
+}
+
+function attendanceResponse(route: Route, path: string, role: RoleKey, scenario: MockScenario) {
+  const checkedIn = scenario.checkedIn ?? false;
+  if (path === '/api/attendance/today') return json(route, 200, todayAttendance(checkedIn));
+  if (path === '/api/attendance/month') {
+    const month = new URL(route.request().url()).searchParams.get('month') ?? '2026-12';
+    return json(route, 200, ahmedMonth(month, checkedIn));
+  }
+  if (path === '/api/leave/overview') return json(route, 200, AHMED_LEAVE);
+  if (path !== '/api/attendance/team' || role === 'employee') return undefined;
+  const state = scenario.team ?? 'data';
+  if (state === 'loading') return new Promise<void>(() => undefined);
+  if (state === 'error')
+    return json(route, 500, { error: 'Something went wrong.', code: 'INTERNAL' });
+  return json(route, 200, state === 'empty' ? { ...SARA_TEAM, items: [] } : SARA_TEAM);
+}
+
 /** Signed out (role undefined) or signed in as the prototype's sample person for `role`. */
-export async function mockApi(page: Page, role?: RoleKey): Promise<void> {
+export async function mockApi(
+  page: Page,
+  role?: RoleKey,
+  scenario: MockScenario = {},
+): Promise<void> {
   // Match the path prefix, not a glob: Vite serves source modules such as src/features/auth/api/*.ts.
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
@@ -85,6 +112,8 @@ export async function mockApi(page: Page, role?: RoleKey): Promise<void> {
       }
       if (path === '/api/notifications/unread-count' && role)
         return json(route, 200, { unread: PEOPLE[role].unread });
+      const attendance = role ? attendanceResponse(route, path, role, scenario) : undefined;
+      if (attendance) return attendance;
       if (path === '/api/roles' && role === 'admin') return json(route, 200, SAMPLE_ROLES);
       if (path === '/api/employees' && role === 'admin')
         return json(route, 200, SAMPLE_EMPLOYEE_LIST);

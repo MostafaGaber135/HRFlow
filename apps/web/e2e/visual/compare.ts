@@ -80,3 +80,18 @@ export function maskRegions(pngBuffer: Buffer, regions: readonly Region[], scale
   }
   return PNG.sync.write(image);
 }
+
+/**
+ * The part of a screenshot inside `region` (CSS pixels), as a PNG of its own. The origin is snapped to whole
+ * CSS pixels, as Chrome paints a box laid out at half a pixel (a centred phone frame at y = 98.5 paints at 99).
+ */
+export function cropPng(pngBuffer: Buffer, region: Region, scale: number): Buffer {
+  const image = PNG.sync.read(pngBuffer);
+  const left = Math.round(region.x) * scale;
+  const top = Math.round(region.y) * scale;
+  const width = Math.round(region.width * scale);
+  const height = Math.round(region.height * scale);
+  const out = new PNG({ width, height });
+  PNG.bitblt(image, out, left, top, width, height, 0, 0);
+  return PNG.sync.write(out);
+}
