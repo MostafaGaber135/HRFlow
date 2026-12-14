@@ -1,0 +1,47 @@
+// Empty and error states for every list (bundle.css `empty`): icon, title, one sentence, one next action.
+// <EmptyState icon={Inbox} title=… description=… action={<Button …/>} />; tone="error" uses the danger icon fill.
+import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Icon } from '@/components/ui/icon';
+import { cn } from '@/lib/cn';
+
+interface EmptyStateProps {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  action?: ReactNode;
+  tone?: 'default' | 'error';
+  className?: string;
+}
+
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+  tone = 'default',
+  className,
+}: EmptyStateProps) {
+  const isError = tone === 'error';
+  return (
+    <div
+      role={isError ? 'alert' : 'status'}
+      className={cn(
+        'grid justify-items-center gap-2 px-6 py-12 text-center text-ink-muted',
+        className,
+      )}
+    >
+      <div
+        className={cn(
+          'mb-1 grid size-14 place-items-center rounded-full',
+          isError ? 'bg-danger-soft text-danger-soft-fg' : 'bg-muted text-ink-muted',
+        )}
+      >
+        <Icon icon={icon} size="empty" />
+      </div>
+      <h4 className="m-0 text-title-sm text-ink">{title}</h4>
+      <p className="m-0 mb-2 max-w-90 text-body-sm">{description}</p>
+      {action}
+    </div>
+  );
+}
