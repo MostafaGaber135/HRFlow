@@ -3,6 +3,10 @@
 import { Calendar, ChartNoAxesColumn, Check, MapPin, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/icon';
+import { isolateLtr } from '@/lib/bidi';
+
+/** The design's sample check-in card always shows this time. */
+const SAMPLE_CHECK_IN_TIME = '08:52';
 
 function ClockRings() {
   return (
@@ -47,7 +51,7 @@ function SampleCheckIn() {
         <Icon icon={Check} />
       </span>
       <div className="grid leading-[1.35]">
-        <b>{t('heroCheckedIn')}</b>
+        <b>{t('heroCheckedIn', { time: isolateLtr(SAMPLE_CHECK_IN_TIME) })}</b>
         <small className="text-body-sm leading-[1.35] text-ink-muted">{t('heroInsideZone')}</small>
       </div>
     </div>
