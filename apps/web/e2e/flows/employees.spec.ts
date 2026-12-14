@@ -1,0 +1,131 @@
+// Employees screen against a mocked API: the list and its filters, adding with validation, editing, and
+// deactivating only after the confirmation dialog. A manager (pp.view only) is kept off the screen.
+import type { EmployeeInput, EmployeeRow } from '@hrflow/shared';
+import { expect, test, type Page } from '@playwright/test';
+import { SAMPLE_EMPLOYEE_LIST, SAMPLE_FORM_OPTIONS } from '../visual/employee-fixtures';
+import { mockApi } from '../visual/screen-fixtures';
+
+interface Sent {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+const first = SAMPLE_EMPLOYEE_LIST.items[0] as EmployeeRow;
+
+async function recordWrites(page: Page): Promise<Sent[]> {
+  const sent: Sent[] = [];
+  await page.route(
+    (url) => url.pathname.startsWith('/api/employees'),
+    async (route) => {
+      const request = route.request();
+      if (request.method() === 'GET') return route.fallback();
+      const path = new URL(request.url()).pathname;
+      sent.push({ method: request.method(), path, body: request.postDataJSON() as unknown });
+      const status = path.endsWith('/deactivate') ? 'inactive' : 'active';
+      return route.fulfill({
+        status: request.method() === 'POST' && path === '/api/employees' ? 201 : 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...first, status }),
+      });
+    },
+  );
+  return sent;
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('hrflow.locale', 'en');
+  });
+});
+
+test('a manager (view only) cannot open the employees screen', async ({ page }) => {
+  await mockApi(page, 'manager');
+  await page.goto('/admin/employees');
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test('the list shows every person with the "N of M" footer and filters through the API', async ({
+  page,
+}) => {
+  await mockApi(page, 'admin');
+  const listRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/employees')
+      listRequests.push(new URL(request.url()).search);
+  });
+  await page.goto('/admin/employees');
+  await expect(page.getByRole('row')).toHaveCount(SAMPLE_EMPLOYEE_LIST.items.length + 1);
+  await expect(page.getByText('13 of 13')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Status' }).selectOption('inactive');
+  await page.getByRole('searchbox', { name: 'Search' }).fill('hossam');
+  await expect.poll(() => listRequests.at(-1)).toBe('?q=hossam&status=inactive');
+});
+
+test('adding validates the drawer, then sends the form and confirms', async ({ page }) => {
+  await mockApi(page, 'admin');
+  const sent = await recordWrites(page);
+  await page.goto('/admin/employees');
+  await page.getByRole('button', { name: 'Add employee' }).first().click();
+  const drawer = page.getByRole('dialog', { name: 'Add employee' });
+  await drawer.getByRole('textbox', { name: 'Email' }).fill('not-an-email');
+  await drawer.getByRole('button', { name: 'Add employee' }).click();
+  await expect(drawer.getByText('Enter a name.')).toBeVisible();
+  await expect(drawer.getByText('Enter a valid email address.')).toBeVisible();
+  expect(sent).toEqual([]);
+
+  await drawer.getByRole('textbox', { name: 'Full name (Arabic)' }).fill('منى إبراهيم');
+  await drawer.getByRole('textbox', { name: 'Email' }).fill('mona.new@nile-tech.example');
+  await drawer.getByRole('combobox', { name: 'Department' }).selectOption({ label: 'Sales' });
+  await drawer.getByRole('button', { name: 'Add employee' }).click();
+  await expect(page.getByText('Employee added')).toBeVisible();
+  await expect(drawer).toHaveCount(0);
+  const body = sent[0]?.body as EmployeeInput;
+  expect(sent[0]?.method).toBe('POST');
+  expect(body).toMatchObject({
+    nameAr: 'منى إبراهيم',
+    email: 'mona.new@nile-tech.example',
+    departmentId: SAMPLE_FORM_OPTIONS.departments[1]?.id,
+    roleId: SAMPLE_FORM_OPTIONS.roles.find((role) => role.key === 'employee')?.id,
+    active: true,
+  });
+});
+
+test('editing saves the changed row', async ({ page }) => {
+  await mockApi(page, 'admin');
+  const sent = await recordWrites(page);
+  await page.goto('/admin/employees');
+  await page.getByRole('button', { name: 'Actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Edit employee' });
+  await expect(drawer.getByRole('textbox', { name: 'Full name (English)' })).toHaveValue(
+    first.name.en,
+  );
+  await drawer.getByRole('textbox', { name: 'Mobile' }).fill('+20 100 000 0004');
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Changes saved')).toBeVisible();
+  expect(sent).toEqual([
+    {
+      method: 'PATCH',
+      path: `/api/employees/${first.id}`,
+      body: expect.objectContaining({ phone: '+20 100 000 0004' }),
+    },
+  ]);
+});
+
+test('deactivating asks first and only then calls the API', async ({ page }) => {
+  await mockApi(page, 'admin');
+  const sent = await recordWrites(page);
+  await page.goto('/admin/employees');
+  await page.getByRole('button', { name: 'Actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Deactivate' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText(`Deactivate account ${first.name.en}?`);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect(sent).toEqual([]);
+  await page.getByRole('button', { name: 'Actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Deactivate' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Deactivate' }).click();
+  await expect(page.getByText('Account deactivated')).toBeVisible();
+  expect(sent.map((entry) => entry.path)).toEqual([`/api/employees/${first.id}/deactivate`]);
+});

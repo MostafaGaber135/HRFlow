@@ -3,12 +3,13 @@
 import {
   DEFAULT_ROLE_NAMES,
   DEFAULT_ROLE_PERMISSIONS,
-  LOCKED_ROLE_KEY,
-  ROLE_DISPLAY_ORDER,
   type RoleKey,
-  type RoleSummary,
   type Session,
 } from '@hrflow/shared';
+import { SAMPLE_EMPLOYEE_LIST, SAMPLE_FORM_OPTIONS } from './employee-fixtures';
+import { SAMPLE_ROLES } from './sample-roles';
+
+export { SAMPLE_ROLES };
 import type { Page, Route } from '@playwright/test';
 
 const COMPANY = {
@@ -61,15 +62,6 @@ function sessionFor(role: RoleKey): Session {
   };
 }
 
-/** The default matrix the prototype's roles screen shows. */
-export const SAMPLE_ROLES: RoleSummary[] = ROLE_DISPLAY_ORDER.map((key, index) => ({
-  id: `00000000-0000-4000-8000-00000000010${String(index)}`,
-  key,
-  name: DEFAULT_ROLE_NAMES[key],
-  locked: key === LOCKED_ROLE_KEY,
-  permissions: [...DEFAULT_ROLE_PERMISSIONS[key]],
-}));
-
 function json(route: Route, status: number, body: unknown) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
@@ -89,6 +81,10 @@ export async function mockApi(page: Page, role?: RoleKey): Promise<void> {
       if (path === '/api/notifications/unread-count' && role)
         return json(route, 200, { unread: PEOPLE[role].unread });
       if (path === '/api/roles' && role === 'admin') return json(route, 200, SAMPLE_ROLES);
+      if (path === '/api/employees' && role === 'admin')
+        return json(route, 200, SAMPLE_EMPLOYEE_LIST);
+      if (path === '/api/employees/form-options' && role === 'admin')
+        return json(route, 200, SAMPLE_FORM_OPTIONS);
       return json(route, 404, { error: 'Not found.', code: 'NOT_FOUND' });
     },
   );

@@ -1,0 +1,67 @@
+// The design's sample company as the employees API would return it: the 13 people of HRFlowApp (taken from the
+// API seed data), with ids chosen so each avatar gets the same colour the prototype gives that person.
+import {
+  DEFAULT_DEPARTMENTS,
+  type EmployeeFormOptions,
+  type EmployeeList,
+  type EmployeeRow,
+} from '@hrflow/shared';
+import { EMAIL_DOMAIN, EMPLOYEES } from '../../../api/prisma/seed/sample-data';
+import { toneFromSeed } from '../../src/components/ui/avatar';
+import { SAMPLE_ROLES } from './sample-roles';
+
+const AVATAR_TONES = 5;
+const HEX_RADIX = 16;
+const ID_SUFFIX_LENGTH = 12;
+
+/** HRFlowApp's `hash`: the prototype colours an avatar by hash(personKey) % 5. */
+function prototypeTone(key: string): number {
+  let hash = 7;
+  for (const character of key) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  return hash % AVATAR_TONES;
+}
+
+/** A stable uuid for the person whose avatar colour matches the prototype's. */
+function idWithTone(index: number, tone: number): string {
+  for (let attempt = 0; ; attempt += 1) {
+    const suffix = (index * 1000 + attempt).toString(HEX_RADIX).padStart(ID_SUFFIX_LENGTH, '0');
+    const id = `00000000-0000-4000-9000-${suffix}`;
+    if (toneFromSeed(id) === tone) return id;
+  }
+}
+
+const departmentIds = Object.keys(DEFAULT_DEPARTMENTS);
+const departmentId = (code: string) =>
+  `00000000-0000-4000-a000-${String(departmentIds.indexOf(code) + 1).padStart(ID_SUFFIX_LENGTH, '0')}`;
+
+export const SAMPLE_FORM_OPTIONS: EmployeeFormOptions = {
+  departments: departmentIds.map((code) => ({
+    id: departmentId(code),
+    name: DEFAULT_DEPARTMENTS[code] ?? { ar: code, en: code },
+  })),
+  roles: SAMPLE_ROLES.map((role) => ({ id: role.id, key: role.key, name: role.name })),
+};
+
+const SAMPLE_EMPLOYEES: EmployeeRow[] = EMPLOYEES.map((person, index) => {
+  const role = SAMPLE_ROLES.find((candidate) => candidate.key === person.role) ?? SAMPLE_ROLES[0];
+  if (!role) throw new Error('Sample roles are missing');
+  return {
+    id: idWithTone(index, prototypeTone(person.key)),
+    name: person.name,
+    email: `${person.emailLocalPart}@${EMAIL_DOMAIN}`,
+    phone: person.phone,
+    department: {
+      id: departmentId(person.department),
+      name: DEFAULT_DEPARTMENTS[person.department] ?? person.name,
+    },
+    role: { id: role.id, key: role.key, name: role.name },
+    status: person.active ? 'active' : 'inactive',
+    joinedOn: person.joinedOn,
+  };
+});
+
+export const SAMPLE_EMPLOYEE_LIST: EmployeeList = {
+  items: SAMPLE_EMPLOYEES,
+  total: SAMPLE_EMPLOYEES.length,
+  companyTotal: SAMPLE_EMPLOYEES.length,
+};
