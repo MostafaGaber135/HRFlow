@@ -82,7 +82,7 @@ export const ar = {
     heroGeofence: 'تسجيل حضور بالموقع الجغرافي',
     heroLeave: 'طلبات إجازة بموافقة المدير',
     heroReports: 'تقارير جاهزة للتصدير',
-    heroCheckedIn: 'تم تسجيل الحضور · 08:52 ص',
+    heroCheckedIn: 'تم تسجيل الحضور · {{time}} ص',
     heroInsideZone: 'داخل نطاق المكتب',
   },
   validation: {

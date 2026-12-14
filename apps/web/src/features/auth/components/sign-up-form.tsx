@@ -9,13 +9,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { formatNumberRange } from '@/lib/bidi';
 import { fieldMessage } from '../field-message';
 import type { useSignUpForm } from '../hooks/use-sign-up-form';
 
 type SignUpFormState = ReturnType<typeof useSignUpForm>;
-
-/** "1-10" is stored; the design shows an en dash. */
-const teamSizeLabel = (size: string) => size.replace('-', '–');
 
 function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
   const { t } = useTranslation('auth');
@@ -43,7 +41,7 @@ function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
           <Select {...control} {...state.form.register('teamSize')}>
             {TEAM_SIZES.map((size) => (
               <option key={size} value={size}>
-                {teamSizeLabel(size)}
+                {formatNumberRange(size)}
               </option>
             ))}
           </Select>

@@ -76,7 +76,7 @@ export const en = {
     heroGeofence: 'Geofenced check-in',
     heroLeave: 'Leave requests with manager approval',
     heroReports: 'Reports ready to export',
-    heroCheckedIn: 'Checked in · 08:52 AM',
+    heroCheckedIn: 'Checked in · {{time}} AM',
     heroInsideZone: 'Inside office zone',
   },
   validation: {

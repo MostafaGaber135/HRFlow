@@ -16,6 +16,7 @@ import {
   TableSkeletonRow,
   TableWrap,
 } from '@/components/ui/table';
+import { isolateNumbers } from '@/lib/bidi';
 import type { SampleCopy } from '../../sample-copy';
 import { PaneCaption, PreviewColumns } from '../preview-frame';
 
@@ -67,7 +68,7 @@ function PeopleRows({ copy }: { copy: SampleCopy }) {
               </Badge>
             )}
           </TableCell>
-          <TableCell className="whitespace-nowrap">{person.time}</TableCell>
+          <TableCell className="whitespace-nowrap">{isolateNumbers(person.time)}</TableCell>
           <TableCell className="whitespace-nowrap">
             <IconButton label={copy.actions}>
               <Icon icon={Ellipsis} />
