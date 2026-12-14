@@ -1,6 +1,9 @@
 // Public entry of @hrflow/shared: the single source of truth for validation and domain rules.
 // Import from '@hrflow/shared' in both apps; never duplicate these values.
+export * from './api-errors.js';
 export * from './attendance-rules.js';
+export * from './auth.js';
+export * from './default-names.js';
 export * from './domain.js';
 export * from './permissions.js';
 export * from './policy-defaults.js';
