@@ -69,6 +69,9 @@ Sample users (all `@nile-tech.example`): `hoda.fathy` (company admin), `sara.ali
   with screenshots of the HRFlowApp prototype for Arabic-dark and English-light.
   They run at 1440×900 @2x against a mocked `/api` (no backend needed). Screens whose page body
   belongs to a later phase compare only the shell (sidebar, top bar) with the body masked.
+- Small controls (checkbox in every state, switch, badges, select, language switch, sign-in tabs) also get
+  element-level comparisons: tight crops at 2x with a strict pixel threshold (0.05), in ar/en and
+  light/dark, so a defect too small to move a full-screen diff still fails.
 
 ## Signing in locally
 

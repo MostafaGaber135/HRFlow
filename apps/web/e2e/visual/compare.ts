@@ -26,7 +26,11 @@ function padTo(image: PNG, width: number, height: number): PNG {
   return padded;
 }
 
-export function comparePngs(expectedBuffer: Buffer, actualBuffer: Buffer): ComparisonResult {
+export function comparePngs(
+  expectedBuffer: Buffer,
+  actualBuffer: Buffer,
+  threshold = PIXEL_COLOR_THRESHOLD,
+): ComparisonResult {
   const expected = PNG.sync.read(expectedBuffer);
   const actual = PNG.sync.read(actualBuffer);
   const width = Math.max(expected.width, actual.width);
@@ -38,7 +42,7 @@ export function comparePngs(expectedBuffer: Buffer, actualBuffer: Buffer): Compa
     diff.data,
     width,
     height,
-    { threshold: PIXEL_COLOR_THRESHOLD },
+    { threshold },
   );
   return {
     width,

@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:visual": "playwright test --project=components --project=screens --workers=1"
+    "test:visual": "playwright test --project=components --project=elements --project=screens --workers=1"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
