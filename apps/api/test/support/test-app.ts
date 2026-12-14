@@ -1,5 +1,6 @@
 // Boots the real AppModule (real Postgres and Redis) with the production HTTP setup for integration tests.
 // Rate limits use an in-memory store per app so suites start clean; companies created by a suite are removed after it.
+import { DiscoveryModule } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
@@ -11,6 +12,7 @@ import {
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { ENVIRONMENT, type Environment } from '../../src/config/environment.js';
+import { PasswordHasher } from '../../src/auth/password-hasher.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { MemoryRateLimiterStore } from '../../src/security/memory-rate-limiter.store.js';
 import { RATE_LIMITER_STORE } from '../../src/security/rate-limiter.js';
@@ -29,7 +31,7 @@ export interface TestApp {
 }
 
 export async function createTestApp(): Promise<TestApp> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule, DiscoveryModule] })
     .overrideProvider(RATE_LIMITER_STORE)
     .useValue(new MemoryRateLimiterStore())
     .compile();
@@ -133,4 +135,32 @@ export function withRefreshCookies(
       `${AUTH_COOKIE_NAMES.csrfToken}=${csrfToken}`,
     ])
     .set(CSRF_HEADER_NAME, csrfToken);
+}
+
+/** Adds a user with the given system role to a company and signs them in; returns their access token. */
+export async function signInAs(
+  testApp: TestApp,
+  company: SignedInCompany,
+  roleKey: 'employee' | 'manager' | 'admin',
+): Promise<string> {
+  const companyId = company.session.user.company.id;
+  const role = await testApp.prisma.role.findFirstOrThrow({ where: { companyId, key: roleKey } });
+  const email = uniqueEmail(roleKey);
+  await testApp.prisma.user.create({
+    data: {
+      companyId,
+      email,
+      passwordHash: await testApp.app.get(PasswordHasher).hash(TEST_PASSWORD),
+      nameAr: roleKey,
+      nameEn: roleKey,
+      roleId: role.id,
+      joinedOn: new Date('2026-01-01T00:00:00Z'),
+    },
+  });
+  const response = await testApp.http
+    .post('/api/auth/sign-in')
+    .set('X-Forwarded-For', uniqueClientIp())
+    .send({ email, password: TEST_PASSWORD, remember: false })
+    .expect(200);
+  return (response.body as Session).accessToken;
 }
