@@ -21,6 +21,7 @@ function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
   return (
     <div className="grid grid-cols-2 gap-4">
       <Field
+        className="gap-(--auth-label-gap)"
         label={t('password')}
         help={t('passwordHelp')}
         error={fieldMessage(errors.password, state.messages.password)}
@@ -36,7 +37,7 @@ function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
           />
         )}
       </Field>
-      <Field label={t('teamSize')}>
+      <Field className="gap-(--auth-label-gap)" label={t('teamSize')}>
         {(control) => (
           <Select {...control} {...state.form.register('teamSize')}>
             {TEAM_SIZES.map((size) => (
@@ -57,7 +58,7 @@ function AcceptTerms({ state }: { state: SignUpFormState }) {
   const checkboxId = useId();
   const errorId = useId();
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-(--auth-terms-gap)">
       <label htmlFor={checkboxId} className="flex items-center gap-2">
         <Controller
           control={state.form.control}
@@ -89,7 +90,11 @@ function WorkEmailField({ state }: { state: SignUpFormState }) {
   const { t } = useTranslation('auth');
   const { errors } = state.form.formState;
   return (
-    <Field label={t('workEmail')} error={fieldMessage(errors.email, state.messages.email)}>
+    <Field
+      className="gap-(--auth-label-gap)"
+      label={t('workEmail')}
+      error={fieldMessage(errors.email, state.messages.email)}
+    >
       {(control) => (
         <Input
           {...control}
@@ -110,6 +115,7 @@ function IdentityFields({ state }: { state: SignUpFormState }) {
   return (
     <>
       <Field
+        className="gap-(--auth-label-gap)"
         label={t('companyName')}
         error={fieldMessage(errors.companyName, state.messages.companyName)}
       >
@@ -122,7 +128,11 @@ function IdentityFields({ state }: { state: SignUpFormState }) {
           />
         )}
       </Field>
-      <Field label={t('fullName')} error={fieldMessage(errors.fullName, state.messages.fullName)}>
+      <Field
+        className="gap-(--auth-label-gap)"
+        label={t('fullName')}
+        error={fieldMessage(errors.fullName, state.messages.fullName)}
+      >
         {(control) => (
           <Input
             {...control}
@@ -141,7 +151,7 @@ export function SignUpForm({ state }: { state: SignUpFormState }) {
   const { t } = useTranslation('auth');
   return (
     <form
-      className="grid gap-4 short:gap-3"
+      className="grid gap-(--auth-form-gap)"
       noValidate
       onSubmit={(event) => {
         void state.submit(event);
@@ -150,7 +160,7 @@ export function SignUpForm({ state }: { state: SignUpFormState }) {
       <IdentityFields state={state} />
       <PasswordAndTeamSize state={state} />
       <AcceptTerms state={state} />
-      <Button type="submit" size="lg" disabled={state.pending}>
+      <Button type="submit" size="lg" className="h-(--auth-button-h)" disabled={state.pending}>
         {t('createCompany')}
       </Button>
     </form>

@@ -1,9 +1,10 @@
 // Two-column auth screen from the prototype: form column (brand, language, theme, card, demo row) and the
-// brand hero. Used by the sign-in and sign-up pages; the card content comes in as children.
-import { useEffect, type ReactNode } from 'react';
+// brand hero, exactly one viewport tall with no scrolling (metrics in auth-page.css). Card content comes in as children.
+import type { ReactNode } from 'react';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { LanguageSwitch } from '@/features/preferences/components/language-switch';
 import { ThemeToggle } from '@/features/preferences/components/theme-toggle';
+import '../auth-page.css';
 import { AuthHero } from './auth-hero';
 
 function AuthTopBar() {
@@ -20,17 +21,6 @@ function AuthTopBar() {
   );
 }
 
-/** Auth pages scroll the document (no nested scroll panel); see html[data-scroll] in globals.css. */
-function useDocumentScroll(): void {
-  useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.scroll = 'document';
-    return () => {
-      delete root.dataset.scroll;
-    };
-  }, []);
-}
-
 interface AuthLayoutProps {
   title: string;
   subtitle: string;
@@ -39,14 +29,17 @@ interface AuthLayoutProps {
 }
 
 export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {
-  useDocumentScroll();
   return (
-    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-surface max-wide:grid-cols-1">
-      <main className="flex min-h-dvh flex-col gap-5 bg-bg px-10 py-5 short:gap-3 short:py-3 max-phone:p-4">
+    <div className="auth-page grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-surface max-wide:grid-cols-1">
+      <main className="flex min-h-0 flex-col gap-(--auth-stack-gap) bg-bg px-(--auth-pad-x) py-(--auth-pad-y)">
         <AuthTopBar />
-        <div className="m-auto w-110 max-w-full rounded-xl border border-border bg-surface p-7 shadow-md short:p-5 max-phone:p-5">
-          <h1 className="m-0 text-title-lg max-phone:text-title-phone">{title}</h1>
-          <p className="m-0 mt-1 mb-5 text-ink-muted short:mb-4">{subtitle}</p>
+        <div className="m-auto w-110 max-w-full rounded-xl border border-border bg-surface p-(--auth-card-pad) shadow-md">
+          <h1 className="m-0 text-(length:--auth-title-size) leading-(--auth-title-leading) font-bold">
+            {title}
+          </h1>
+          <p data-compact-hide className="m-0 mt-1 mb-(--auth-subtitle-gap) text-ink-muted">
+            {subtitle}
+          </p>
           {children}
         </div>
         {footer}

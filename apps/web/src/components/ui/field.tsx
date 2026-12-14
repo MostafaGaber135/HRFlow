@@ -27,7 +27,7 @@ export function Field({ label, help, error, className, children }: FieldProps) {
   const messageId = `${id}-message`;
   const message = error ?? help;
   return (
-    <div className={cn('grid content-start gap-1.5', className)}>
+    <div data-slot="field" className={cn('grid content-start gap-1.5', className)}>
       <Label htmlFor={id}>{label}</Label>
       {children({
         id,
@@ -37,6 +37,7 @@ export function Field({ label, help, error, className, children }: FieldProps) {
       {message ? (
         <span
           id={messageId}
+          data-slot={error ? 'field-error' : 'field-help'}
           className={cn(
             'text-caption font-normal text-ink-muted',
             error && 'font-medium text-danger',

@@ -1,5 +1,5 @@
 // Brand panel beside the auth card (prototype `auth-hero`): headline, three product points, a sample
-// check-in card and the clock rings. Sticky at full viewport height while the form scrolls; hidden below 1100px.
+// check-in card and the clock rings. Fills the viewport height; hidden below 1100px, trimmed on short screens.
 import { Calendar, ChartNoAxesColumn, Check, MapPin, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/icon';
@@ -46,7 +46,10 @@ function HeroPoint({ icon, label }: { icon: LucideIcon; label: string }) {
 function SampleCheckIn() {
   const { t } = useTranslation('auth');
   return (
-    <div className="mt-4 flex w-fit items-center gap-3 rounded-lg bg-surface px-4 py-3.5 text-ink shadow-lg">
+    <div
+      data-compact-hide
+      className="mt-4 flex w-fit items-center gap-3 rounded-lg bg-surface px-4 py-3.5 text-ink shadow-lg"
+    >
       <span className="grid size-9 place-items-center rounded-full bg-success text-success-fg">
         <Icon icon={Check} />
       </span>
@@ -61,11 +64,13 @@ function SampleCheckIn() {
 export function AuthHero() {
   const { t } = useTranslation('auth');
   return (
-    <section className="sticky top-0 grid h-dvh items-center self-start overflow-hidden bg-hero p-12 text-hero-fg max-wide:hidden">
+    <section className="relative grid min-h-0 items-center overflow-hidden bg-hero p-(--auth-hero-pad) text-hero-fg max-wide:hidden">
       <ClockRings />
       <div className="relative grid max-w-115 gap-4">
         <h2 className="m-0 text-hero-title">{t('heroTitle')}</h2>
-        <p className="m-0 text-hero-body text-hero-muted">{t('heroBody')}</p>
+        <p data-compact-hide className="m-0 text-hero-body text-hero-muted">
+          {t('heroBody')}
+        </p>
         <ul className="m-0 mt-2 grid list-none gap-3 p-0">
           <HeroPoint icon={MapPin} label={t('heroGeofence')} />
           <HeroPoint icon={Calendar} label={t('heroLeave')} />
