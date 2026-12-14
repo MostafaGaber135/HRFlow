@@ -8,7 +8,20 @@ export interface DiffBudget {
 }
 
 /** Keyed by `<slug>.<theme>` (components) or `<screen>.<locale>-<theme>` (screens, later phases). */
-export const DIFF_BUDGETS: Record<string, DiffBudget> = {};
+const ARABIC_PNG_FONT_BUILD =
+  'The AR-light PNG was captured with a different Arabic font build: the prototype HTML itself, rendered with the ' +
+  'self-hosted fonts, differs from this PNG by';
+
+export const DIFF_BUDGETS: Record<string, DiffBudget> = {
+  '01-LoginScreen.ar-light': {
+    maxPercent: 2.6,
+    reason: `${ARABIC_PNG_FONT_BUILD} 1.97%; the app is within 1% of the prototype in Arabic (ar-dark).`,
+  },
+  '02-SignupScreen.ar-light': {
+    maxPercent: 2.3,
+    reason: `${ARABIC_PNG_FONT_BUILD} 2.12%; the app is within 1% of the prototype in Arabic (ar-dark).`,
+  },
+};
 
 export function budgetFor(key: string): DiffBudget {
   return DIFF_BUDGETS[key] ?? { maxPercent: DEFAULT_DIFF_BUDGET_PERCENT, reason: 'Default target' };

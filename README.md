@@ -67,6 +67,15 @@ Sample users (all `@nile-tech.example`): `hoda.fathy` (company admin), `sara.ali
   The target is under 1%; any looser budget lives in `apps/web/e2e/visual/budgets.ts` with a reason.
 - Screens (from Phase 2) are compared with the reference PNGs for Arabic-light and English-dark, and
   with screenshots of the HRFlowApp prototype for Arabic-dark and English-light.
+  They run at 1440×900 @2x against a mocked `/api` (no backend needed). Screens whose page body
+  belongs to a later phase compare only the shell (sidebar, top bar) with the body masked.
+
+## Signing in locally
+
+- With `pnpm dev` running (web on 5173, API on 3000), open <http://localhost:5173> and either create a
+  company on the sign-up tab or sign in as a seeded user (password: `SEED_DEFAULT_PASSWORD`).
+- The "Quick demo sign-in" buttons only fill in a seeded email; they show in development or when the
+  web build has `VITE_DEMO_SIGN_IN=true`.
 
 ## Conventions
 
