@@ -20,10 +20,31 @@ function dateParts(instant: Date, locale: Locale, timeZone: string) {
   return { day: find('day'), month: find('month'), year: find('year') };
 }
 
+/** The design's English month abbreviations; ICU's en-GB writes "Sept", the design "Sep". */
+const ENGLISH_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+function englishMonth(instant: Date, timeZone: string): string {
+  const month = new Intl.DateTimeFormat('en-GB', { timeZone, month: 'numeric' }).format(instant);
+  return ENGLISH_MONTHS[Number(month) - 1] ?? month;
+}
+
 /** "14 ديسمبر 2026" or "14 Dec 2026". */
 export function formatDate(instant: Date, locale: Locale, timeZone = DEFAULT_TIME_ZONE): string {
   const { day, month, year } = dateParts(instant, locale, timeZone);
-  return `${day} ${month} ${year}`;
+  return `${day} ${locale === 'en' ? englishMonth(instant, timeZone) : month} ${year}`;
 }
 
 /** "08:52 ص" or "08:52 AM": two-digit hour, 12-hour clock. */

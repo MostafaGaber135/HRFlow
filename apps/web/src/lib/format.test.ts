@@ -13,6 +13,10 @@ describe('formatDate', () => {
     expect(formatDate(demoMorning, 'en')).toBe('14 Dec 2026');
   });
 
+  it('writes September as the design does (Sep, not Sept)', () => {
+    expect(formatDate(new Date('2021-09-01T12:00:00Z'), 'en')).toBe('1 Sep 2021');
+  });
+
   it('uses the Cairo date just after local midnight', () => {
     expect(formatDate(new Date('2026-12-13T22:30:00Z'), 'en')).toBe('14 Dec 2026');
   });

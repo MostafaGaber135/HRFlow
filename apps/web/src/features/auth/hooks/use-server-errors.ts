@@ -1,4 +1,4 @@
-// Shows an API failure on an auth form: field problems under their fields, everything else as an error toast.
+// Shows an API failure on a form (auth, employee drawer): field problems under their fields, everything else as an error toast.
 // const showServerError = useServerErrors(form.setError, FIELD_MESSAGES); mutation.mutate(values, { onError: showServerError }).
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,8 @@ type ErrorKey =
   | 'EMAIL_TAKEN'
   | 'SESSION_EXPIRED'
   | 'NETWORK'
+  | 'FORBIDDEN'
+  | 'CANNOT_CHANGE_SELF'
   | 'GENERIC';
 const TOAST_CODES = new Set<string>([
   'INVALID_CREDENTIALS',
@@ -20,6 +22,8 @@ const TOAST_CODES = new Set<string>([
   'RATE_LIMITED',
   'SESSION_EXPIRED',
   'NETWORK',
+  'FORBIDDEN',
+  'CANNOT_CHANGE_SELF',
 ]);
 
 export function useServerErrors<Values extends FieldValues>(

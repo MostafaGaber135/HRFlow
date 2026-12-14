@@ -11,6 +11,7 @@ import {
 import { Toaster } from '@/components/ui/toast';
 import { isPreviewSlug } from '@/features/design-system/preview-catalog';
 import { THEMES, type Theme } from './providers/theme-provider';
+import { EmployeesPage } from '@/features/employees/pages/employees-page';
 import { RolesPermissionsPage } from '@/features/roles/pages/roles-permissions-page';
 import {
   createAppLayoutRoute,
@@ -41,7 +42,7 @@ const appPageRoutes = [
   createUpcomingRoute(appLayoutRoute, '/approvals', 'approvals', 6),
   createUpcomingRoute(appLayoutRoute, '/team', 'teamAttendance', 5),
   createUpcomingRoute(appLayoutRoute, '/reports', 'reports', 7),
-  createUpcomingRoute(appLayoutRoute, '/admin/employees', 'employees', 4),
+  createPageRoute(appLayoutRoute, '/admin/employees', EmployeesPage),
   createPageRoute(appLayoutRoute, '/admin/roles', RolesPermissionsPage),
   createUpcomingRoute(appLayoutRoute, '/admin/settings', 'settings', 7),
 ] as const;
