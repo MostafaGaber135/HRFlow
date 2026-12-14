@@ -2,17 +2,20 @@
 // Each step returns the id maps the next steps need (department code -> id, employee key -> id ...).
 import {
   DEFAULT_LEAVE_ALLOWANCE_DAYS,
-  DEFAULT_ROLE_PERMISSIONS,
-  DEFAULT_TIME_ZONE,
   LEAVE_TYPE_KEYS,
+  DEFAULT_TIME_ZONE,
   PERMISSION_GROUPS,
-  ROLE_KEYS,
   countWorkingDays,
   zonedTimeToUtc,
+  type Bilingual,
   type LeaveTypeKey,
   type RoleKey,
   type WorkCalendar,
 } from '@hrflow/shared';
+import {
+  createDefaultLeaveTypes,
+  createSystemRoles,
+} from '../../src/companies/company-provisioning.js';
 import type { Prisma } from '../../src/generated/prisma/client.js';
 import {
   COMPANY,
@@ -23,11 +26,8 @@ import {
   EMPLOYEES,
   HOLIDAYS,
   LEAVE_REQUESTS,
-  LEAVE_TYPE_NAMES,
   NEXT_REQUEST_NUMBER,
-  ROLE_NAMES,
   USED_LEAVE_DAYS,
-  type Bilingual,
   type SampleRequest,
 } from './sample-data.js';
 
@@ -91,40 +91,11 @@ export async function createDepartments(tx: Transaction, companyId: string): Pro
 }
 
 export async function createRoles(tx: Transaction, companyId: string): Promise<IdMap> {
-  const ids: IdMap = new Map();
-  for (const key of ROLE_KEYS) {
-    const role = await tx.role.create({
-      data: { companyId, key, nameAr: ROLE_NAMES[key].ar, nameEn: ROLE_NAMES[key].en },
-    });
-    await tx.rolePermission.createMany({
-      data: DEFAULT_ROLE_PERMISSIONS[key].map((permissionKey) => ({
-        companyId,
-        roleId: role.id,
-        permissionKey,
-      })),
-    });
-    ids.set(key, role.id);
-  }
-  return ids;
+  return new Map(await createSystemRoles(tx, companyId));
 }
 
 export async function createLeaveTypes(tx: Transaction, companyId: string): Promise<IdMap> {
-  const ids: IdMap = new Map();
-  for (const key of LEAVE_TYPE_KEYS) {
-    const leaveType = await tx.leaveType.create({
-      data: {
-        companyId,
-        key,
-        nameAr: LEAVE_TYPE_NAMES[key].ar,
-        nameEn: LEAVE_TYPE_NAMES[key].en,
-        yearlyAllowance: DEFAULT_LEAVE_ALLOWANCE_DAYS[key],
-        isPaid: key !== 'unpaid',
-        requiresAttachment: false,
-      },
-    });
-    ids.set(key, leaveType.id);
-  }
-  return ids;
+  return new Map(await createDefaultLeaveTypes(tx, companyId));
 }
 
 export async function createHolidays(tx: Transaction, companyId: string): Promise<void> {

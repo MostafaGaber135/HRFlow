@@ -1,0 +1,103 @@
+// Refresh-token rotation with reuse detection. Each use marks the token used and issues the next one in the
+// same family; presenting a used token again means it was stolen, so the whole family is revoked.
+import { Inject, Injectable } from '@nestjs/common';
+import { ENVIRONMENT, type Environment } from '../config/environment.js';
+import { ApiException } from '../common/api-exception.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { digestOf, newOpaqueToken } from './token-hash.js';
+
+const MILLISECONDS_PER_HOUR = 60 * 60 * 1000;
+const HOURS_PER_DAY = 24;
+/** Without "remember me" a sign-in lasts one working day at most. */
+export const SESSION_ONLY_TTL_HOURS = 12;
+
+export interface SessionOwner {
+  userId: string;
+  companyId: string;
+}
+
+export interface IssuedRefreshToken extends SessionOwner {
+  token: string;
+  persistent: boolean;
+  expiresAt: Date;
+}
+
+@Injectable()
+export class RefreshTokenService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(ENVIRONMENT) private readonly environment: Environment,
+  ) {}
+
+  private lifetimeHours(persistent: boolean): number {
+    return persistent
+      ? this.environment.REFRESH_TOKEN_TTL_DAYS * HOURS_PER_DAY
+      : SESSION_ONLY_TTL_HOURS;
+  }
+
+  async issue(
+    owner: SessionOwner,
+    persistent: boolean,
+    familyId: string = crypto.randomUUID(),
+  ): Promise<IssuedRefreshToken> {
+    const token = newOpaqueToken();
+    const expiresAt = new Date(Date.now() + this.lifetimeHours(persistent) * MILLISECONDS_PER_HOUR);
+    await this.prisma.refreshToken.create({
+      data: { ...owner, familyId, tokenHash: digestOf(token), persistent, expiresAt },
+    });
+    return { ...owner, token, persistent, expiresAt };
+  }
+
+  /** Exchanges a valid token for a new one; any problem ends the session with SESSION_EXPIRED. */
+  async rotate(token: string): Promise<IssuedRefreshToken> {
+    const stored = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: digestOf(token) },
+    });
+    if (!stored || stored.revokedAt || stored.expiresAt <= new Date())
+      throw new ApiException('SESSION_EXPIRED');
+    const claimed = await this.prisma.refreshToken.updateMany({
+      where: { id: stored.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      await this.revokeFamily(stored.familyId, stored.companyId, 'session.reuse_detected');
+      throw new ApiException('SESSION_EXPIRED');
+    }
+    return this.issue(
+      { userId: stored.userId, companyId: stored.companyId },
+      stored.persistent,
+      stored.familyId,
+    );
+  }
+
+  /** Sign-out: revokes the presented token's family. Unknown tokens are ignored (sign-out always succeeds). */
+  async revokeByToken(token: string): Promise<void> {
+    const stored = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: digestOf(token) },
+    });
+    if (stored)
+      await this.revokeFamily(
+        stored.familyId,
+        stored.companyId,
+        'session.signed_out',
+        stored.userId,
+      );
+  }
+
+  private async revokeFamily(
+    familyId: string,
+    companyId: string,
+    action: string,
+    actorId?: string,
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.refreshToken.updateMany({
+        where: { familyId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+      this.prisma.auditLog.create({
+        data: { companyId, actorId, action, entityType: 'session', entityId: familyId },
+      }),
+    ]);
+  }
+}

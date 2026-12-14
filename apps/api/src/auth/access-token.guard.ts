@@ -1,0 +1,49 @@
+// Global guard: every route needs a valid Bearer access token unless marked @Public(). It re-checks that the
+// user still exists and is active, then records the caller and tenant in the request context.
+import { Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { ApiException } from '../common/api-exception.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { currentRequestContext } from '../tenancy/request-context.js';
+import { AccessTokenService } from './access-token.service.js';
+import type { AuthenticatedRequest } from './authenticated-user.js';
+import { IS_PUBLIC } from './public.decorator.js';
+
+const BEARER_PREFIX = 'Bearer ';
+
+function bearerToken(request: AuthenticatedRequest): string | undefined {
+  const header = request.headers.authorization;
+  return header?.startsWith(BEARER_PREFIX) ? header.slice(BEARER_PREFIX.length) : undefined;
+}
+
+@Injectable()
+export class AccessTokenGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly tokens: AccessTokenService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) return true;
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const token = bearerToken(request);
+    const claims = token ? await this.tokens.verify(token) : null;
+    if (!claims) throw new ApiException('UNAUTHENTICATED');
+    const user = await this.prisma.user.findFirst({
+      where: { id: claims.userId, companyId: claims.companyId, status: 'active' },
+      select: { id: true, companyId: true },
+    });
+    if (!user) throw new ApiException('UNAUTHENTICATED');
+    request.user = user;
+    const requestContext = currentRequestContext();
+    if (!requestContext)
+      throw new Error('Request context is missing: RequestContextMiddleware must run first');
+    Object.assign(requestContext, { userId: user.id, companyId: user.companyId });
+    return true;
+  }
+}
