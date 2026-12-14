@@ -95,12 +95,29 @@
   --spacing-toast-min: 280px;
   --spacing-toast-max: 420px;
   --spacing-menu: 200px;
+  --container-page: 1240px;
   --text-brand: 16px;
   --text-rail-count: 10px;
   /* 14px that keeps the inherited 22px (LTR) / 24px (RTL) line height, like bundle.css controls. */
   --text-ui: 14px;
   --leading-ltr: 22px;
   --radius-segment: 8px;
+  /* Auth hero (.hero-in h2, .hero-in p), the phone page title (.h1 under 760px) and 11px nav captions. */
+  --text-hero-title: 32px;
+  --text-hero-title--line-height: 44px;
+  --text-hero-title--font-weight: 700;
+  --text-hero-body: 16px;
+  --text-hero-body--line-height: 28px;
+  --text-title-phone: 20px;
+  --text-title-phone--line-height: 28px;
+  --text-title-phone--font-weight: 700;
+  --text-micro: 11px;
+  --text-micro--line-height: 16px;
+  /* 13px link buttons (.linkbtn) that keep the inherited line height. */
+  --text-ui-sm: 13px;
+  /* Prototype layout breakpoints (container queries on the app): phone layout and hidden auth hero. */
+  --breakpoint-phone: 760px;
+  --breakpoint-wide: 1100px;
 
   --animate-skeleton: skeleton-pulse 1.4s ease-in-out infinite;
   --animate-drawer-in: drawer-in 0.18s ease-out;

@@ -1,0 +1,55 @@
+// Phone navigation (bundle.css `bottomnav`, under 760px): the first four menu items; self-service users,
+// whose menu has three, get Alerts as the fourth with the unread badge.
+import { Link, useRouterState } from '@tanstack/react-router';
+import { Bell } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/icon';
+import { cn } from '@/lib/cn';
+import { useSignedInUser } from '../hooks/use-signed-in-user';
+import { useUnreadCount } from '../hooks/use-unread-count';
+import { BOTTOM_BAR_SLOTS, navigationFor, workspaceFor } from '../navigation';
+import { UnreadBadge } from './notification-bell';
+
+const ITEM_CLASS =
+  'relative grid flex-1 cursor-pointer justify-items-center gap-0.5 rounded-md border-0 bg-transparent px-0.5 py-1.5 text-micro font-semibold text-ink-muted no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+const ACTIVE_CLASS = 'bg-primary-soft text-primary-soft-fg';
+const BADGE_POSITION = 'top-0.5 end-[calc(50%-18px)]';
+
+export function BottomBar() {
+  const { t } = useTranslation(['shell', 'common']);
+  const { user } = useSignedInUser();
+  const unread = useUnreadCount();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const selfService = workspaceFor(user.permissions) === 'self';
+  const items = navigationFor(user.permissions)
+    .flatMap((group) => group.items)
+    .slice(0, selfService ? BOTTOM_BAR_SLOTS - 1 : BOTTOM_BAR_SLOTS);
+  return (
+    <nav
+      aria-label={t('bottomNavigation')}
+      className="hidden flex-none justify-around border-t border-border bg-surface px-1 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom,0px))] max-phone:flex"
+    >
+      {items.map((item) => {
+        const active = pathname.startsWith(item.path);
+        return (
+          <Link
+            key={item.path}
+            to={item.path}
+            aria-current={active ? 'page' : undefined}
+            className={cn(ITEM_CLASS, active && ACTIVE_CLASS)}
+          >
+            <Icon icon={item.icon} />
+            <span>{t(item.labelKey)}</span>
+          </Link>
+        );
+      })}
+      {selfService ? (
+        <button type="button" className={ITEM_CLASS} aria-label={t('common:notifications')}>
+          <Icon icon={Bell} />
+          <span aria-hidden="true">{t('alerts')}</span>
+          <UnreadBadge count={unread} className={BADGE_POSITION} />
+        </button>
+      ) : null}
+    </nav>
+  );
+}
