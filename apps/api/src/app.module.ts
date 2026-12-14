@@ -6,13 +6,22 @@ import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { NotificationsController } from './notifications/notifications.controller.js';
+import { EmployeesModule } from './employees/employees.module.js';
 import { RolesModule } from './roles/roles.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { RequestContextMiddleware } from './tenancy/request-context.middleware.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, TenancyModule, SecurityModule, AuthModule, RolesModule],
+  imports: [
+    ConfigModule,
+    DatabaseModule,
+    TenancyModule,
+    SecurityModule,
+    AuthModule,
+    RolesModule,
+    EmployeesModule,
+  ],
   controllers: [HealthController, NotificationsController],
 })
 export class AppModule implements NestModule {

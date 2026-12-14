@@ -1,6 +1,12 @@
 // Sample tenant from the design (docs/design/screens.md and the HRFlowApp prototype seed).
 // Keys like 'e1' only link rows inside the seed; the database generates its own UUIDs.
-import type { Bilingual, LeaveTypeKey, RequestStatus, RoleKey } from '@hrflow/shared';
+import {
+  DEFAULT_DEPARTMENTS,
+  type Bilingual,
+  type LeaveTypeKey,
+  type RequestStatus,
+  type RoleKey,
+} from '@hrflow/shared';
 
 export type { Bilingual };
 
@@ -19,14 +25,8 @@ export const COMPANY = {
   officeLongitude: 31.4913,
 } as const;
 
-export const DEPARTMENTS: Record<string, Bilingual> = {
-  it: { ar: 'تقنية المعلومات', en: 'IT' },
-  sales: { ar: 'المبيعات', en: 'Sales' },
-  cs: { ar: 'خدمة العملاء', en: 'Customer Service' },
-  ops: { ar: 'العمليات', en: 'Operations' },
-  hr: { ar: 'الموارد البشرية', en: 'Human Resources' },
-  fin: { ar: 'المالية', en: 'Finance' },
-};
+/** The sample company uses the default departments every company starts with. */
+export const DEPARTMENTS = DEFAULT_DEPARTMENTS;
 
 export const HOLIDAYS: { date: string; name: Bilingual }[] = [
   { date: '2027-01-07', name: { ar: 'عيد الميلاد المجيد', en: 'Coptic Christmas' } },

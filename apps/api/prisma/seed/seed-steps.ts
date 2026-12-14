@@ -13,6 +13,7 @@ import {
   type WorkCalendar,
 } from '@hrflow/shared';
 import {
+  createDefaultDepartments,
   createDefaultLeaveTypes,
   createSystemRoles,
 } from '../../src/companies/company-provisioning.js';
@@ -21,7 +22,6 @@ import {
   COMPANY,
   DEFAULT_USED_LEAVE_DAYS,
   DEMO_YEAR,
-  DEPARTMENTS,
   EMAIL_DOMAIN,
   EMPLOYEES,
   HOLIDAYS,
@@ -80,14 +80,7 @@ export async function createCompany(tx: Transaction): Promise<string> {
 }
 
 export async function createDepartments(tx: Transaction, companyId: string): Promise<IdMap> {
-  const ids: IdMap = new Map();
-  for (const [code, name] of Object.entries(DEPARTMENTS)) {
-    const department = await tx.department.create({
-      data: { companyId, code, nameAr: name.ar, nameEn: name.en },
-    });
-    ids.set(code, department.id);
-  }
-  return ids;
+  return createDefaultDepartments(tx, companyId);
 }
 
 export async function createRoles(tx: Transaction, companyId: string): Promise<IdMap> {

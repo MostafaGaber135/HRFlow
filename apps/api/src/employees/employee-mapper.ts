@@ -1,0 +1,48 @@
+// Turns a stored user (with department and role) into the EmployeeRow the screen shows; the password hash
+// and login counters are never selected, so they cannot leak into a response.
+import { roleKeySchema, type EmployeeRow } from '@hrflow/shared';
+
+const ISO_DATE_LENGTH = 10;
+
+export const EMPLOYEE_ROW_SELECT = {
+  id: true,
+  nameAr: true,
+  nameEn: true,
+  email: true,
+  phone: true,
+  status: true,
+  joinedOn: true,
+  department: { select: { id: true, nameAr: true, nameEn: true } },
+  role: { select: { id: true, key: true, nameAr: true, nameEn: true } },
+} as const;
+
+export interface StoredEmployee {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  email: string;
+  phone: string | null;
+  status: 'active' | 'inactive';
+  joinedOn: Date;
+  department: { id: string; nameAr: string; nameEn: string } | null;
+  role: { id: string; key: string; nameAr: string; nameEn: string };
+}
+
+export function toEmployeeRow(user: StoredEmployee): EmployeeRow {
+  return {
+    id: user.id,
+    name: { ar: user.nameAr, en: user.nameEn },
+    email: user.email,
+    phone: user.phone,
+    department: user.department
+      ? { id: user.department.id, name: { ar: user.department.nameAr, en: user.department.nameEn } }
+      : null,
+    role: {
+      id: user.role.id,
+      key: roleKeySchema.parse(user.role.key),
+      name: { ar: user.role.nameAr, en: user.role.nameEn },
+    },
+    status: user.status,
+    joinedOn: user.joinedOn.toISOString().slice(0, ISO_DATE_LENGTH),
+  };
+}

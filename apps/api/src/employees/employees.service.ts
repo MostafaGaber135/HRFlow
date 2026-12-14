@@ -1,0 +1,246 @@
+// Employees of the caller's company: list with filters, add, edit and (de)activate. Every query goes through
+// the tenant client, ids from the request are checked against the company, and each change is audited.
+import { randomBytes } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import {
+  EMPLOYEE_PAGE_SIZE,
+  roleKeySchema,
+  type EmployeeFormOptions,
+  type EmployeeInput,
+  type EmployeeList,
+  type EmployeeListQuery,
+  type EmployeeRow,
+} from '@hrflow/shared';
+import type { AuthenticatedUser } from '../auth/authenticated-user.js';
+import { knownPermissions } from '../auth/known-permissions.js';
+import { PasswordHasher } from '../auth/password-hasher.js';
+import { ApiException } from '../common/api-exception.js';
+import { isUniqueViolation } from '../common/prisma-errors.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { requireCompanyId } from '../tenancy/request-context.js';
+import { TenantPrismaService, type TenantClient } from '../tenancy/tenant-prisma.service.js';
+import { assertCanManageRole } from './employee-access.js';
+import { EMPLOYEE_ROW_SELECT, toEmployeeRow } from './employee-mapper.js';
+
+type TenantTransaction = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
+
+/** New accounts get an unguessable password nobody knows; the person signs in after a password reset. */
+const UNUSABLE_PASSWORD_BYTES = 32;
+
+function searchFilter(q: string | undefined): Prisma.UserWhereInput {
+  if (!q) return {};
+  return {
+    OR: [
+      { nameAr: { contains: q } },
+      { nameEn: { contains: q, mode: 'insensitive' } },
+      { email: { contains: q.toLowerCase() } },
+    ],
+  };
+}
+
+function listFilter(query: EmployeeListQuery): Prisma.UserWhereInput {
+  return {
+    ...searchFilter(query.q),
+    ...(query.departmentId ? { departmentId: query.departmentId } : {}),
+    ...(query.role ? { role: { key: query.role } } : {}),
+    ...(query.status ? { status: query.status } : {}),
+  };
+}
+
+function storedFields(input: EmployeeInput) {
+  return {
+    nameAr: input.nameAr,
+    nameEn: input.nameEn || input.nameAr,
+    email: input.email,
+    phone: input.phone || null,
+    departmentId: input.departmentId,
+    roleId: input.roleId,
+    joinedOn: new Date(`${input.joinedOn}T00:00:00Z`),
+    status: input.active ? ('active' as const) : ('inactive' as const),
+  };
+}
+
+/** What the audit log keeps about an employee: never the password hash. */
+function auditView(row: EmployeeRow) {
+  return {
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    departmentId: row.department?.id ?? null,
+    roleKey: row.role.key,
+    status: row.status,
+    joinedOn: row.joinedOn,
+  };
+}
+
+@Injectable()
+export class EmployeesService {
+  constructor(
+    private readonly tenant: TenantPrismaService,
+    private readonly hasher: PasswordHasher,
+  ) {}
+
+  async list(query: EmployeeListQuery): Promise<EmployeeList> {
+    const where = listFilter(query);
+    const [users, total, companyTotal] = await Promise.all([
+      this.tenant.db.user.findMany({
+        where,
+        select: EMPLOYEE_ROW_SELECT,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: EMPLOYEE_PAGE_SIZE,
+      }),
+      this.tenant.db.user.count({ where }),
+      this.tenant.db.user.count(),
+    ]);
+    return { items: users.map(toEmployeeRow), total, companyTotal };
+  }
+
+  async formOptions(): Promise<EmployeeFormOptions> {
+    const [departments, roles] = await Promise.all([
+      this.tenant.db.department.findMany({ orderBy: { createdAt: 'asc' } }),
+      this.tenant.db.role.findMany({ orderBy: { createdAt: 'asc' } }),
+    ]);
+    return {
+      departments: departments.map((department) => ({
+        id: department.id,
+        name: { ar: department.nameAr, en: department.nameEn },
+      })),
+      roles: roles.flatMap((role) => {
+        const key = roleKeySchema.safeParse(role.key);
+        return key.success
+          ? [{ id: role.id, key: key.data, name: { ar: role.nameAr, en: role.nameEn } }]
+          : [];
+      }),
+    };
+  }
+
+  async create(input: EmployeeInput, actor: AuthenticatedUser): Promise<EmployeeRow> {
+    await this.assertReferences(input, actor);
+    const passwordHash = await this.hasher.hash(
+      randomBytes(UNUSABLE_PASSWORD_BYTES).toString('base64url'),
+    );
+    const companyId = requireCompanyId();
+    try {
+      return await this.tenant.db.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: { companyId, passwordHash, ...storedFields(input) },
+          select: EMPLOYEE_ROW_SELECT,
+        });
+        const row = toEmployeeRow(created);
+        await this.audit(tx, actor, 'employee.created', row.id, null, auditView(row));
+        return row;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ApiException('EMAIL_TAKEN');
+      throw error;
+    }
+  }
+
+  async update(id: string, input: EmployeeInput, actor: AuthenticatedUser): Promise<EmployeeRow> {
+    const before = await this.manageable(id, actor);
+    const changesOwnAccess =
+      before.role.id !== input.roleId || (before.status === 'active') !== input.active;
+    if (id === actor.id && changesOwnAccess) throw new ApiException('CANNOT_CHANGE_SELF');
+    await this.assertReferences(input, actor);
+    try {
+      return await this.tenant.db.$transaction(async (tx) => {
+        const updated = await tx.user.update({
+          where: { id },
+          data: storedFields(input),
+          select: EMPLOYEE_ROW_SELECT,
+        });
+        const row = toEmployeeRow(updated);
+        if (!input.active) await this.revokeSessions(tx, id);
+        await this.audit(tx, actor, 'employee.updated', id, auditView(before), auditView(row));
+        return row;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ApiException('EMAIL_TAKEN');
+      throw error;
+    }
+  }
+
+  async setActive(id: string, active: boolean, actor: AuthenticatedUser): Promise<EmployeeRow> {
+    if (id === actor.id) throw new ApiException('CANNOT_CHANGE_SELF');
+    const before = await this.manageable(id, actor);
+    return this.tenant.db.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id },
+        data: { status: active ? 'active' : 'inactive' },
+        select: EMPLOYEE_ROW_SELECT,
+      });
+      if (!active) await this.revokeSessions(tx, id);
+      const action = active ? 'employee.activated' : 'employee.deactivated';
+      await this.audit(
+        tx,
+        actor,
+        action,
+        id,
+        { status: before.status },
+        { status: updated.status },
+      );
+      return toEmployeeRow(updated);
+    });
+  }
+
+  /** The employee, if they belong to the caller's company and the caller may manage their role. */
+  private async manageable(id: string, actor: AuthenticatedUser): Promise<EmployeeRow> {
+    const user = await this.tenant.db.user.findFirst({
+      where: { id },
+      select: EMPLOYEE_ROW_SELECT,
+    });
+    if (!user) throw new ApiException('NOT_FOUND');
+    await this.assertCanManageRoleId(user.role.id, actor);
+    return toEmployeeRow(user);
+  }
+
+  /** Department and role must be this company's, and the role one the actor may hand out. */
+  private async assertReferences(input: EmployeeInput, actor: AuthenticatedUser): Promise<void> {
+    const department = await this.tenant.db.department.findFirst({
+      where: { id: input.departmentId },
+    });
+    if (!department) throw new ApiException('VALIDATION_FAILED', { departmentId: 'invalid' });
+    await this.assertCanManageRoleId(input.roleId, actor);
+  }
+
+  private async assertCanManageRoleId(roleId: string, actor: AuthenticatedUser): Promise<void> {
+    const role = await this.tenant.db.role.findFirst({
+      where: { id: roleId },
+      select: { permissions: { select: { permissionKey: true } } },
+    });
+    if (!role) throw new ApiException('VALIDATION_FAILED', { roleId: 'invalid' });
+    assertCanManageRole(
+      actor.permissions,
+      knownPermissions(role.permissions.map((grant) => grant.permissionKey)),
+    );
+  }
+
+  /** A deactivated person is signed out everywhere: their refresh tokens stop working at once. */
+  private async revokeSessions(tx: TenantTransaction, userId: string): Promise<void> {
+    await tx.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  private async audit(
+    tx: TenantTransaction,
+    actor: AuthenticatedUser,
+    action: string,
+    entityId: string,
+    before: Prisma.InputJsonValue | null,
+    after: Prisma.InputJsonValue,
+  ): Promise<void> {
+    await tx.auditLog.create({
+      data: {
+        companyId: requireCompanyId(),
+        actorId: actor.id,
+        action,
+        entityType: 'employee',
+        entityId,
+        ...(before ? { before } : {}),
+        after,
+      },
+    });
+  }
+}
