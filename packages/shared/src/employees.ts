@@ -1,6 +1,7 @@
 // Contracts for the employees screen: the list query and row, the add/edit form, and the filter options.
 // The same Zod schemas validate the drawer in the browser and the request body on the server.
 import { z } from 'zod';
+import { bilingualSchema, optionalFilter } from './common-schemas.js';
 import { emailSchema } from './auth.js';
 import { employeeStatusSchema, roleKeySchema } from './domain.js';
 import { isoDateSchema } from './working-days.js';
@@ -12,11 +13,6 @@ export const PHONE_MAX_LENGTH = 32;
 export const EMPLOYEE_PAGE_SIZE = 200;
 /** Digits with an optional leading +, spaces and dashes, as the design's "+20 100 000 0000". */
 const PHONE_PATTERN = /^\+?[0-9][0-9 -]{5,}$/;
-
-const bilingualSchema = z.object({ ar: z.string(), en: z.string() });
-
-const optionalFilter = <Schema extends z.ZodType>(schema: Schema) =>
-  z.preprocess((value) => (value === '' || value === 'all' ? undefined : value), schema.optional());
 
 export const employeeListQuerySchema = z.object({
   q: z.string().trim().max(EMPLOYEE_SEARCH_MAX_LENGTH).optional(),

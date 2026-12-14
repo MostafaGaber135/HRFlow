@@ -53,3 +53,10 @@ export function isoDateInTimeZone(instant: Date, timeZone: string): IsoDate {
   const twoDigits = (value: number | undefined) => String(value ?? 0).padStart(2, '0');
   return `${String(parts.year)}-${twoDigits(parts.month)}-${twoDigits(parts.day)}`;
 }
+
+/** The wall-clock time (HH:MM, 24-hour) of an instant as seen in the time zone. */
+export function clockTimeInTimeZone(instant: Date, timeZone: string): string {
+  const parts = partsInTimeZone(instant, timeZone);
+  const twoDigits = (value: number | undefined) => String(value ?? 0).padStart(2, '0');
+  return `${twoDigits(parts.hour)}:${twoDigits(parts.minute)}`;
+}

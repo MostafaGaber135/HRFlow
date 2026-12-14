@@ -1,6 +1,7 @@
 // Validation for sign-up, sign-in and the session the API returns, shared by the web forms and the API.
 // The API parses every request body with these schemas; the web reuses them in React Hook Form.
 import { z } from 'zod';
+import { bilingualSchema } from './common-schemas.js';
 import { permissionKeySchema } from './permissions.js';
 
 /** "8 أحرف على الأقل / At least 8 characters" in the sign-up design. */
@@ -47,8 +48,6 @@ export const signInSchema = z.object({
   remember: z.boolean(),
 });
 export type SignInInput = z.infer<typeof signInSchema>;
-
-const bilingualSchema = z.object({ ar: z.string(), en: z.string() });
 
 export const sessionUserSchema = z.object({
   id: z.uuid(),

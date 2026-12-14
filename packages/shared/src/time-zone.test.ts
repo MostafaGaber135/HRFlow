@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isoDateInTimeZone, timeZoneOffsetMinutes, zonedTimeToUtc } from './time-zone.js';
+import {
+  clockTimeInTimeZone,
+  isoDateInTimeZone,
+  timeZoneOffsetMinutes,
+  zonedTimeToUtc,
+} from './time-zone.js';
 
 const CAIRO = 'Africa/Cairo';
 
@@ -26,5 +31,12 @@ describe('timeZoneOffsetMinutes', () => {
 describe('isoDateInTimeZone', () => {
   it('uses the Cairo date, not the UTC date, just after local midnight', () => {
     expect(isoDateInTimeZone(new Date('2026-12-13T22:30:00Z'), CAIRO)).toBe('2026-12-14');
+  });
+});
+
+describe('clockTimeInTimeZone', () => {
+  it('reads the Cairo wall clock of an instant', () => {
+    expect(clockTimeInTimeZone(new Date('2026-12-14T06:52:10Z'), 'Africa/Cairo')).toBe('08:52');
+    expect(clockTimeInTimeZone(new Date('2026-12-13T22:05:00Z'), 'Africa/Cairo')).toBe('00:05');
   });
 });
