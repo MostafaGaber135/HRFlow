@@ -27,6 +27,15 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: COMPONENT_VIEWPORT, deviceScaleFactor: 1 },
     },
     {
+      name: 'elements',
+      testMatch: 'visual/elements.visual.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: SCREEN_VIEWPORT,
+        deviceScaleFactor: SCREEN_DEVICE_SCALE,
+      },
+    },
+    {
       name: 'screens',
       testMatch: 'visual/screens.visual.spec.ts',
       use: {
