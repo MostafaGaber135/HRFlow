@@ -1,4 +1,4 @@
-// Playwright: visual regression (e2e/visual) and, from Phase 8, end-to-end flows (e2e/flows).
+// Playwright: visual regression (e2e/visual), layout guarantees (e2e/layout) and, from Phase 8, flows (e2e/flows).
 // Starts the Vite dev server itself, which also serves the design references under /__design/.
 import { defineConfig, devices } from '@playwright/test';
 
@@ -34,6 +34,11 @@ export default defineConfig({
         viewport: SCREEN_VIEWPORT,
         deviceScaleFactor: SCREEN_DEVICE_SCALE,
       },
+    },
+    {
+      name: 'layout',
+      testMatch: 'layout/*.spec.ts',
+      use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'screens',

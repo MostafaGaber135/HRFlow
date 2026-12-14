@@ -72,6 +72,9 @@ Sample users (all `@nile-tech.example`): `hoda.fathy` (company admin), `sara.ali
 - Small controls (checkbox in every state, switch, badges, select, language switch, sign-in tabs) also get
   element-level comparisons: tight crops at 2x with a strict pixel threshold (0.05), in ar/en and
   light/dark, so a defect too small to move a full-screen diff still fails.
+- `pnpm --filter @hrflow/web test:layout` checks that /login and /signup fit the viewport with no scrolling
+  (1920x1080 down to 360x640, ar/en, light/dark, with and without validation errors). The minimum supported
+  viewport is 320x640; below 640px tall the auth page scrolls instead of cutting off the form.
 
 ## Signing in locally
 

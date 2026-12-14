@@ -77,8 +77,10 @@ jobs:
         run: pnpm build
       - name: Install Chromium for visual regression
         run: pnpm --filter @hrflow/web exec playwright install --with-deps chromium
-      - name: Visual regression (design previews vs components)
+      - name: Visual regression (components, elements and screens vs the design)
         run: pnpm --filter @hrflow/web test:visual
+      - name: Auth pages fit every supported viewport with no scrolling
+        run: pnpm --filter @hrflow/web test:layout
       - name: Upload visual diffs
         if: always()
         uses: actions/upload-artifact@v4
