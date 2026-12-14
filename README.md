@@ -75,6 +75,8 @@ Sample users (all `@nile-tech.example`): `hoda.fathy` (company admin), `sara.ali
 - `pnpm --filter @hrflow/web test:layout` checks that /login and /signup fit the viewport with no scrolling
   (1920x1080 down to 360x640, ar/en, light/dark, with and without validation errors). The minimum supported
   viewport is 320x640; below 640px tall the auth page scrolls instead of cutting off the form.
+- `pnpm --filter @hrflow/web test:flows` runs signed-in flows on a mocked API: permission-gated routes and the
+  roles & permissions matrix (edit, discard, save).
 
 ## Signing in locally
 
