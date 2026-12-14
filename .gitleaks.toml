@@ -1,0 +1,8 @@
+# Secret scanning rules: default gitleaks rules plus an allowlist for the deliberately fake CI/example values.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholder values that are not secrets"
+paths = ['''\.env\.example$''']
+regexes = ['''ci-only-[a-z-]+-\d{4}''', '''CHANGE_ME_[a-z_]+''']

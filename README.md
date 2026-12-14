@@ -1,0 +1,58 @@
+# HRFlow
+
+Multi-tenant HR and attendance SaaS for companies in Egypt and the Arab world. Arabic-first (RTL) with an English (LTR) twin, light and dark themes. The design system and the clickable prototype live in [`docs/design`](docs/design/README-START-HERE.md).
+
+## Stack
+
+| Part     | Technology                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| Monorepo | pnpm workspaces: `apps/web`, `apps/api`, `packages/shared`                                      |
+| Web      | React 19, Vite, TypeScript (strict), TanStack Router/Query/Table, Zustand, Tailwind + shadcn/ui |
+| API      | NestJS 12 (ESM), Prisma 7 + PostgreSQL 17, Redis 7 + BullMQ                                     |
+| Shared   | Zod schemas, domain constants and pure business rules used by both apps                         |
+| Tests    | Vitest (unit/component), Supertest (API integration), Playwright (e2e + visual regression)      |
+| Tooling  | ESLint (type-checked), Prettier, husky + lint-staged, GitHub Actions, Dependabot, gitleaks      |
+
+## Folder map
+
+```
+apps/
+  api/                 NestJS API
+    prisma/            schema.prisma, migrations, seed (Nile Tech Solutions demo tenant)
+    src/               config (env validation), database (Prisma), health, feature modules
+  web/                 React + Vite app (features/<name>/{api,components,hooks,pages,schemas})
+packages/
+  shared/              permissions, domain enums, policy defaults, working-day and lateness rules
+docs/                  design system, prototype, reference screens
+```
+
+## Getting started
+
+Requirements: Node 22+, pnpm 12, Docker.
+
+```bash
+cp .env.example .env        # then replace the JWT secrets (command is in the file)
+pnpm install                # installs, builds @hrflow/shared, generates the Prisma client
+pnpm db:up                  # PostgreSQL + Redis on localhost
+pnpm --filter @hrflow/api db:deploy
+pnpm db:seed                # demo tenant; every sample user gets SEED_DEFAULT_PASSWORD
+pnpm dev                    # API on :3000 (/api/health), web on :5173
+```
+
+Sample users (all `@nile-tech.example`): `hoda.fathy` (company admin), `sara.ali` (IT manager), `ahmed.mohamed` (employee), and ten more from the design. Set `SEED_CONTENT_LANGUAGE=en` before seeding to write request reasons and comments in English (used by the English visual tests).
+
+## Everyday commands
+
+| Command             | What it does                              |
+| ------------------- | ----------------------------------------- |
+| `pnpm lint`         | ESLint across the repo                    |
+| `pnpm format:check` | Prettier check (`pnpm format` to fix)     |
+| `pnpm typecheck`    | `tsc --noEmit` in every package           |
+| `pnpm test`         | Vitest in every package                   |
+| `pnpm db:migrate`   | Create/apply a migration in development   |
+| `pnpm db:seed`      | Recreate the demo tenant (safe to repeat) |
+
+## Conventions
+
+- Branches `feat/...`, `fix/...`; conventional commit messages; small commits.
+- Secrets only through environment variables; the API validates them at startup and refuses to boot when they are missing or weak.
