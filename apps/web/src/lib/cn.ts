@@ -16,6 +16,11 @@ const TOKEN_TEXT_SIZES = [
   'brand',
   'rail-count',
   'ui',
+  'ui-sm',
+  'hero-title',
+  'hero-body',
+  'title-phone',
+  'micro',
 ];
 
 /** Named sizes from globals.css (--spacing-*) so w-sidebar and w-55 are seen as the same property. */

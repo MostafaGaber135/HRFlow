@@ -1,10 +1,12 @@
 // Web entry point: global styles, theme and locale providers (lang/dir/data-theme on <html>), then the router.
-// The query client and auth session join these providers in Phase 2.
+// TanStack Query holds server data; the auth session lives in a Zustand store (features/auth).
 import './styles/globals.css';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LocaleProvider } from './app/providers/locale-provider';
+import { queryClient } from './app/query-client';
 import { ThemeProvider } from './app/providers/theme-provider';
 import { router } from './app/router';
 
@@ -17,7 +19,9 @@ createRoot(rootElement).render(
   <StrictMode>
     <ThemeProvider>
       <LocaleProvider>
-        <RouterProvider router={router} />
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
       </LocaleProvider>
     </ThemeProvider>
   </StrictMode>,

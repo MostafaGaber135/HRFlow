@@ -10,12 +10,14 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:visual": "playwright test --project=components"
+    "test:visual": "playwright test --project=components --project=screens --workers=1"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@fontsource/inter": "^5.3.2",
+    "@hookform/resolvers": "^7.0.15",
     "@hrflow/shared": "workspace:*",
+    "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -24,10 +26,13 @@
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
     "react-i18next": "^18.0.3",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

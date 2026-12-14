@@ -1,4 +1,4 @@
-// Application routes (TanStack Router, code-based). Phase 2 adds the auth and app-shell route trees here.
+// Application routes (TanStack Router, code-based): sign-in/sign-up, the signed-in shell and its destinations.
 // /design-system and /design-system/$slug are development tools, left out of production builds.
 import {
   createRootRoute,
@@ -11,7 +11,7 @@ import {
 import { Toaster } from '@/components/ui/toast';
 import { isPreviewSlug } from '@/features/design-system/preview-catalog';
 import { THEMES, type Theme } from './providers/theme-provider';
-import { App } from './App';
+import { createAppLayoutRoute, createAuthRoutes, createUpcomingRoute } from './routes';
 
 const DESIGN_SYSTEM_ENABLED =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_DESIGN_SYSTEM === 'true';
@@ -25,7 +25,20 @@ const rootRoute = createRootRoute({
   ),
 });
 
-const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: App });
+const authRoutes = createAuthRoutes(rootRoute);
+const appLayoutRoute = createAppLayoutRoute(rootRoute);
+const appPageRoutes = [
+  createUpcomingRoute(appLayoutRoute, '/home', 'home', 5),
+  createUpcomingRoute(appLayoutRoute, '/leave/new', 'newLeave', 6),
+  createUpcomingRoute(appLayoutRoute, '/requests', 'myRequests', 6),
+  createUpcomingRoute(appLayoutRoute, '/dashboard', 'dashboard', 7),
+  createUpcomingRoute(appLayoutRoute, '/approvals', 'approvals', 6),
+  createUpcomingRoute(appLayoutRoute, '/team', 'teamAttendance', 5),
+  createUpcomingRoute(appLayoutRoute, '/reports', 'reports', 7),
+  createUpcomingRoute(appLayoutRoute, '/admin/employees', 'employees', 4),
+  createUpcomingRoute(appLayoutRoute, '/admin/roles', 'roles', 3),
+  createUpcomingRoute(appLayoutRoute, '/admin/settings', 'settings', 7),
+] as const;
 
 const designSystemRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -64,7 +77,8 @@ const componentPreviewRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  indexRoute,
+  ...authRoutes,
+  appLayoutRoute.addChildren(appPageRoutes),
   designSystemRoute.addChildren([designSystemIndexRoute, componentPreviewRoute]),
 ]);
 

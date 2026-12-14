@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Slot } from 'radix-ui';
 import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { Avatar } from './avatar';
 import { BrandMark } from './brand-mark';
 import { Icon } from './icon';
 
@@ -27,12 +28,55 @@ export function Sidebar({ collapsed = false, className, ...props }: SidebarProps
   );
 }
 
-export function SidebarBrand({ name }: { name: string }) {
+interface SidebarBrandProps {
+  name: string;
+  /** Company name under the product name in the app sidebar. */
+  subtitle?: string;
+  className?: string;
+}
+
+/** Collapsed state of the surrounding Sidebar, for content rendered through NavItem asChild. */
+export function useSidebar() {
+  return useContext(SidebarContext);
+}
+
+export function SidebarBrand({ name, subtitle, className }: SidebarBrandProps) {
   const { collapsed } = useContext(SidebarContext);
   return (
-    <div className="flex items-center gap-2.5 px-2 pt-1 pb-3">
+    <div className={cn('flex items-center gap-2.5 px-2 pt-1 pb-3', className)}>
       <BrandMark />
-      {collapsed ? null : <b className="text-brand">{name}</b>}
+      {collapsed ? null : (
+        <div className="grid min-w-0 leading-[1.2]">
+          <b className="text-brand leading-[1.2]">{name}</b>
+          {subtitle ? (
+            <small className="truncate text-micro leading-[1.2] text-ink-muted">{subtitle}</small>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface SidebarUserProps {
+  name: string;
+  roleName: string;
+  seed: string;
+}
+
+/** Signed-in person at the bottom of the sidebar (bundle.css `usercard`). */
+export function SidebarUser({ name, roleName, seed }: SidebarUserProps) {
+  const { collapsed } = useContext(SidebarContext);
+  return (
+    <div className="mt-2 flex items-center gap-2.5 border-t border-border p-3">
+      <Avatar name={name} seed={seed} />
+      {collapsed ? null : (
+        <div className="grid min-w-0 leading-[1.3]">
+          <b className="truncate text-body-sm leading-[1.3]">{name}</b>
+          <small className="truncate text-caption leading-[1.3] font-normal text-ink-muted">
+            {roleName}
+          </small>
+        </div>
+      )}
     </div>
   );
 }
@@ -48,6 +92,8 @@ interface NavItemProps {
   label: string;
   active?: boolean;
   count?: number;
+  /** Mirror the icon in RTL (sign-out arrow). */
+  iconDirectional?: boolean;
   /** Render the child element (a router Link) with nav-item styles. */
   asChild?: boolean;
   children?: ReactNode;
@@ -55,11 +101,24 @@ interface NavItemProps {
   onClick?: () => void;
 }
 
+function navItemClassName(active: boolean, collapsed: boolean, className?: string): string {
+  return cn(
+    'relative flex h-10 w-full cursor-pointer items-center gap-3 rounded-md border-0 bg-transparent px-3 text-start text-ui font-medium text-ink-muted no-underline',
+    'hover:bg-muted hover:text-ink',
+    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+    active &&
+      'bg-primary-soft font-semibold text-primary-soft-fg hover:bg-primary-soft hover:text-primary-soft-fg',
+    collapsed && 'w-12 justify-center p-0',
+    className,
+  );
+}
+
 export function NavItem({
   icon,
   label,
   active = false,
   count,
+  iconDirectional = false,
   asChild = false,
   children,
   className,
@@ -74,20 +133,18 @@ export function NavItem({
       aria-label={collapsed ? label : undefined}
       aria-current={active ? 'page' : undefined}
       onClick={onClick}
-      className={cn(
-        'relative flex h-10 w-full cursor-pointer items-center gap-3 rounded-md border-0 bg-transparent px-3 text-start text-ui font-medium text-ink-muted no-underline',
-        'hover:bg-muted hover:text-ink',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-        active &&
-          'bg-primary-soft font-semibold text-primary-soft-fg hover:bg-primary-soft hover:text-primary-soft-fg',
-        collapsed && 'w-12 justify-center p-0',
-        className,
-      )}
+      className={navItemClassName(active, collapsed, className)}
     >
       {asChild ? (
         children
       ) : (
-        <NavItemContent icon={icon} label={label} count={count} collapsed={collapsed} />
+        <NavItemContent
+          icon={icon}
+          iconDirectional={iconDirectional}
+          label={label}
+          count={count}
+          collapsed={collapsed}
+        />
       )}
     </Component>
   );
@@ -95,15 +152,22 @@ export function NavItem({
 
 interface NavItemContentProps {
   icon: LucideIcon;
+  iconDirectional?: boolean;
   label: string;
   count?: number;
   collapsed: boolean;
 }
 
-export function NavItemContent({ icon, label, count, collapsed }: NavItemContentProps) {
+export function NavItemContent({
+  icon,
+  iconDirectional,
+  label,
+  count,
+  collapsed,
+}: NavItemContentProps) {
   return (
     <>
-      <Icon icon={icon} />
+      <Icon icon={icon} directional={iconDirectional} />
       {collapsed ? null : <span>{label}</span>}
       {count ? <NavCount value={count} collapsed={collapsed} /> : null}
     </>
