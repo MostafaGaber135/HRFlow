@@ -7,5 +7,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts', 'prisma/**/*.test.ts'],
     environment: 'node',
+    setupFiles: ['./test/support/load-env.ts'],
+    /** Integration suites share one Postgres; run files one at a time so timings stay stable. */
+    fileParallelism: false,
   },
 });
