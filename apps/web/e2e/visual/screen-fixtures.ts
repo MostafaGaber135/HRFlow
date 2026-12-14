@@ -46,6 +46,11 @@ const PEOPLE: Record<RoleKey, SamplePerson> = {
   },
 };
 
+/** The id of the person signed in as `role` in the mocked session. */
+export function sessionUserId(role: RoleKey): string {
+  return PEOPLE[role].id;
+}
+
 function sessionFor(role: RoleKey): Session {
   const person = PEOPLE[role];
   return {

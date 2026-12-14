@@ -3,7 +3,7 @@
 import type { EmployeeInput, EmployeeRow } from '@hrflow/shared';
 import { expect, test, type Page } from '@playwright/test';
 import { SAMPLE_EMPLOYEE_LIST, SAMPLE_FORM_OPTIONS } from '../visual/employee-fixtures';
-import { mockApi } from '../visual/screen-fixtures';
+import { mockApi, sessionUserId } from '../visual/screen-fixtures';
 
 interface Sent {
   method: string;
@@ -128,4 +128,45 @@ test('deactivating asks first and only then calls the API', async ({ page }) => 
   await page.getByRole('alertdialog').getByRole('button', { name: 'Deactivate' }).click();
   await expect(page.getByText('Account deactivated')).toBeVisible();
   expect(sent.map((entry) => entry.path)).toEqual([`/api/employees/${first.id}/deactivate`]);
+});
+
+test('your own row offers no Deactivate, and the drawer locks your role and active switch', async ({
+  page,
+}) => {
+  await mockApi(page, 'admin');
+  // The signed-in admin (Hoda Fathy) appears in the list under the session's user id.
+  const self = SAMPLE_EMPLOYEE_LIST.items.find(
+    (row) => row.name.en === 'Hoda Fathy',
+  ) as EmployeeRow;
+  const items = SAMPLE_EMPLOYEE_LIST.items.map((row) =>
+    row === self ? { ...row, id: sessionUserId('admin') } : row,
+  );
+  await page.route('/api/employees', (route) =>
+    route.fulfill({ json: { ...SAMPLE_EMPLOYEE_LIST, items } }),
+  );
+  const sent = await recordWrites(page);
+  await page.goto('/admin/employees');
+
+  const ownRow = page.getByRole('row').filter({ hasText: 'Hoda Fathy' });
+  await ownRow.getByRole('button', { name: 'Actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Deactivate' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+
+  const drawer = page.getByRole('dialog', { name: 'Edit employee' });
+  await expect(drawer.getByRole('combobox', { name: 'Role' })).toBeDisabled();
+  await expect(drawer.getByText('You can’t change your own role.')).toBeVisible();
+  await expect(drawer.getByRole('switch')).toBeDisabled();
+  await drawer.getByRole('textbox', { name: 'Mobile' }).fill('+20 100 000 0002');
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Changes saved')).toBeVisible();
+  expect(sent[0]?.body).toMatchObject({ roleId: self.role.id, active: true });
+
+  // Another person's row still offers Deactivate.
+  await page
+    .getByRole('row')
+    .filter({ hasText: first.name.en })
+    .getByRole('button', { name: 'Actions' })
+    .click();
+  await expect(page.getByRole('menuitem', { name: 'Deactivate' })).toBeVisible();
 });
