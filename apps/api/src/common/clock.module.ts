@@ -1,0 +1,7 @@
+// One Clock for the whole app, so a test that pins "now" pins it everywhere.
+import { Global, Module } from '@nestjs/common';
+import { Clock } from './clock.js';
+
+@Global()
+@Module({ providers: [Clock], exports: [Clock] })
+export class ClockModule {}
