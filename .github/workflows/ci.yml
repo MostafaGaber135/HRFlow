@@ -1,0 +1,89 @@
+# CI: secret scan, lint + format + typecheck + tests (against real Postgres/Redis), and dependency audit.
+# Runs on every push and pull request; a failing job blocks the merge.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  NODE_ENV: test
+  DATABASE_URL: postgresql://hrflow:hrflow_ci_password@localhost:5432/hrflow?schema=public
+  REDIS_URL: redis://localhost:6379
+  JWT_ACCESS_SECRET: ci-only-access-secret-not-used-anywhere-else-0001
+  JWT_REFRESH_SECRET: ci-only-refresh-secret-not-used-anywhere-else-0002
+  CORS_ALLOWED_ORIGINS: http://localhost:5173
+  UPLOAD_DIR: ./uploads
+  SEED_DEFAULT_PASSWORD: ci-only-seed-password-0003
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: hrflow
+          POSTGRES_PASSWORD: hrflow_ci_password
+          POSTGRES_DB: hrflow
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hrflow" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Format check
+        run: pnpm format:check
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Apply migrations
+        run: pnpm --filter @hrflow/api db:deploy
+      - name: Seed sample data
+        run: pnpm db:seed
+      - name: Test
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Audit production and dev dependencies
+        run: pnpm audit --audit-level high
