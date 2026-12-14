@@ -5,6 +5,7 @@ export * from './attendance-rules.js';
 export * from './auth.js';
 export * from './default-names.js';
 export * from './domain.js';
+export * from './employees.js';
 export * from './permissions.js';
 export * from './policy-defaults.js';
 export * from './roles.js';

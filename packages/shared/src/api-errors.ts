@@ -14,6 +14,7 @@ export const API_ERROR_CODES = [
   'FORBIDDEN',
   'NOT_FOUND',
   'ROLE_LOCKED',
+  'CANNOT_CHANGE_SELF',
   'PAYLOAD_TOO_LARGE',
   'INTERNAL',
 ] as const;
