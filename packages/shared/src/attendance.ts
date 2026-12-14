@@ -1,0 +1,120 @@
+// Attendance contract shared by the API and the web app: check-in location, today's state, the monthly
+// calendar, the team table, and the pure geofence and worked-time math both sides need.
+import { z } from 'zod';
+import { attendanceStatusSchema } from './domain.js';
+import { bilingualSchema, optionalFilter } from './common-schemas.js';
+import { isoDateSchema } from './working-days.js';
+
+const EARTH_RADIUS_METERS = 6_371_000;
+const DEGREES_TO_RADIANS = Math.PI / 180;
+const MILLISECONDS_PER_MINUTE = 60_000;
+
+/** A browser fix worse than this cannot tell inside from outside a typical office zone. */
+export const MAX_LOCATION_ACCURACY_METERS = 100;
+export const ATTENDANCE_SEARCH_MAX_LENGTH = 100;
+export const TEAM_ATTENDANCE_PAGE_SIZE = 500;
+
+export const geoPointSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+export type GeoPoint = z.infer<typeof geoPointSchema>;
+
+/** What the browser reports at check-in. The server re-checks the distance and never takes a time from it. */
+export const checkInInputSchema = geoPointSchema.extend({
+  accuracyMeters: z.number().positive().max(100_000),
+});
+export type CheckInInput = z.infer<typeof checkInInputSchema>;
+
+/** Great-circle (haversine) distance in whole meters. */
+export function distanceMeters(from: GeoPoint, to: GeoPoint): number {
+  const deltaLatitude = (to.latitude - from.latitude) * DEGREES_TO_RADIANS;
+  const deltaLongitude = (to.longitude - from.longitude) * DEGREES_TO_RADIANS;
+  const a =
+    Math.sin(deltaLatitude / 2) ** 2 +
+    Math.cos(from.latitude * DEGREES_TO_RADIANS) *
+      Math.cos(to.latitude * DEGREES_TO_RADIANS) *
+      Math.sin(deltaLongitude / 2) ** 2;
+  return Math.round(2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(a))));
+}
+
+/** Whole minutes between check-in and check-out (or `now` while still checked in); never negative. */
+export function workedMinutes(checkInAt: Date, checkOutAt: Date | null, now: Date): number {
+  const end = checkOutAt ?? now;
+  return Math.max(0, Math.floor((end.getTime() - checkInAt.getTime()) / MILLISECONDS_PER_MINUTE));
+}
+
+/** A day on the calendar or in the team table; `none` = no record yet (today or the future). */
+export const dayStatusSchema = z.union([attendanceStatusSchema, z.literal('none')]);
+export type DayStatus = z.infer<typeof dayStatusSchema>;
+
+export const attendanceRecordSchema = z.object({
+  status: attendanceStatusSchema,
+  checkInAt: z.iso.datetime().nullable(),
+  checkOutAt: z.iso.datetime().nullable(),
+  minutesLate: z.number().int().min(0),
+});
+export type AttendanceRecord = z.infer<typeof attendanceRecordSchema>;
+
+export const officeZoneSchema = geoPointSchema.extend({
+  radiusMeters: z.number().int().positive(),
+});
+export type OfficeZone = z.infer<typeof officeZoneSchema>;
+
+export const todayAttendanceSchema = z.object({
+  date: isoDateSchema,
+  /** The server clock; the web clock runs from this offset, not from the device's time. */
+  serverTime: z.iso.datetime(),
+  timeZone: z.string(),
+  workStart: z.string(),
+  workEnd: z.string(),
+  dailyTargetMinutes: z.number().int().positive(),
+  /** null when the company has not placed its office yet: check-in is then not limited by location. */
+  office: officeZoneSchema.nullable(),
+  record: attendanceRecordSchema.nullable(),
+});
+export type TodayAttendance = z.infer<typeof todayAttendanceSchema>;
+
+export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM');
+export const monthAttendanceQuerySchema = z.object({ month: monthSchema });
+
+export const monthAttendanceSchema = z.object({
+  month: monthSchema,
+  today: isoDateSchema,
+  days: z.array(z.object({ date: isoDateSchema, status: dayStatusSchema })),
+});
+export type MonthAttendance = z.infer<typeof monthAttendanceSchema>;
+
+export const TEAM_STATUS_FILTERS = ['present', 'late', 'absent', 'leave', 'none'] as const;
+
+export const teamAttendanceQuerySchema = z.object({
+  date: isoDateSchema.optional(),
+  q: z.string().trim().max(ATTENDANCE_SEARCH_MAX_LENGTH).optional(),
+  departmentId: optionalFilter(z.uuid()),
+  status: optionalFilter(z.enum(TEAM_STATUS_FILTERS)),
+});
+export type TeamAttendanceQuery = z.input<typeof teamAttendanceQuerySchema>;
+
+export const teamAttendanceRowSchema = z.object({
+  employee: z.object({
+    id: z.uuid(),
+    name: bilingualSchema,
+    role: z.object({ key: z.string(), name: bilingualSchema }),
+    department: z.object({ id: z.uuid(), name: bilingualSchema }).nullable(),
+  }),
+  status: dayStatusSchema,
+  checkInAt: z.iso.datetime().nullable(),
+  checkOutAt: z.iso.datetime().nullable(),
+  workedMinutes: z.number().int().min(0).nullable(),
+});
+export type TeamAttendanceRow = z.infer<typeof teamAttendanceRowSchema>;
+
+export const teamAttendanceSchema = z.object({
+  date: isoDateSchema,
+  /** `team`: you and the people who report to you; `company`: everyone (needs att.edit). */
+  scope: z.enum(['team', 'company']),
+  /** The department shown in the locked filter for a team scope. */
+  department: z.object({ id: z.uuid(), name: bilingualSchema }).nullable(),
+  items: z.array(teamAttendanceRowSchema),
+});
+export type TeamAttendance = z.infer<typeof teamAttendanceSchema>;
