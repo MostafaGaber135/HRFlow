@@ -1,0 +1,342 @@
+// HRFlow database schema. Every tenant-owned table carries `companyId` and an index that starts
+// with it; the repository layer (Phase 2) adds the tenant filter so it is never taken from the client.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EmployeeStatus {
+  active
+  inactive
+}
+
+enum AttendanceStatus {
+  present
+  late
+  absent
+  leave
+}
+
+enum RequestStatus {
+  draft
+  pending
+  approved
+  rejected
+}
+
+enum NotificationTone {
+  info
+  success
+  warning
+  danger
+}
+
+enum ApprovalFlow {
+  manager
+  manager_then_hr
+}
+
+model Company {
+  id                     String       @id @default(uuid()) @db.Uuid
+  nameAr                 String
+  nameEn                 String
+  timeZone               String       @default("Africa/Cairo")
+  workingWeekdays        Int[]        @default([0, 1, 2, 3, 4])
+  workStart              String       @default("09:00") @db.VarChar(5)
+  workEnd                String       @default("17:00") @db.VarChar(5)
+  gracePeriodMinutes     Int          @default(15)
+  officeLatitude         Decimal?     @db.Decimal(9, 6)
+  officeLongitude        Decimal?     @db.Decimal(9, 6)
+  geofenceRadiusMeters   Int          @default(150)
+  addressAr              String?
+  addressEn              String?
+  carryOverEnabled       Boolean      @default(true)
+  carryOverMaxDays       Int          @default(5)
+  attachmentsAllowed     Boolean      @default(true)
+  approvalFlow           ApprovalFlow @default(manager)
+  nextLeaveRequestNumber Int          @default(1001)
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  departments     Department[]
+  users           User[]
+  roles           Role[]
+  rolePermissions RolePermission[]
+  attendance      Attendance[]
+  leaveTypes      LeaveType[]
+  leaveBalances   LeaveBalance[]
+  leaveRequests   LeaveRequest[]
+  comments        RequestComment[]
+  auditLogs       AuditLog[]
+  notifications   Notification[]
+  holidays        Holiday[]
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  code      String   @db.VarChar(32)
+  nameAr    String
+  nameEn    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  users   User[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+}
+
+/// A role belongs to one company; `key` is employee, manager or admin for the system roles.
+model Role {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  key       String   @db.VarChar(32)
+  nameAr    String
+  nameEn    String
+  isSystem  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  users       User[]
+  permissions RolePermission[]
+
+  @@unique([companyId, key])
+  @@index([companyId])
+}
+
+/// Global catalogue of permission keys (att.self, lv.team ...). Not tenant data.
+model Permission {
+  key       String @id @db.VarChar(32)
+  groupKey  String @db.VarChar(16)
+  sortOrder Int
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  companyId     String   @db.Uuid
+  roleId        String   @db.Uuid
+  permissionKey String   @db.VarChar(32)
+  grantedAt     DateTime @default(now())
+
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionKey], references: [key], onDelete: NoAction)
+
+  @@id([roleId, permissionKey])
+  @@index([companyId])
+}
+
+model User {
+  id                  String         @id @default(uuid()) @db.Uuid
+  companyId           String         @db.Uuid
+  /// Stored lower-cased. Unique across the platform so sign-in needs no company picker.
+  email               String         @unique
+  passwordHash        String
+  nameAr              String
+  nameEn              String
+  phone               String?        @db.VarChar(32)
+  departmentId        String?        @db.Uuid
+  roleId              String         @db.Uuid
+  managerId           String?        @db.Uuid
+  status              EmployeeStatus @default(active)
+  joinedOn            DateTime       @db.Date
+  failedLoginAttempts Int            @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  company          Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department       Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  role             Role             @relation(fields: [roleId], references: [id], onDelete: NoAction)
+  manager          User?            @relation("ManagerReports", fields: [managerId], references: [id], onDelete: SetNull)
+  reports          User[]           @relation("ManagerReports")
+  attendance       Attendance[]
+  leaveBalances    LeaveBalance[]
+  leaveRequests    LeaveRequest[]   @relation("RequestOwner")
+  decidedRequests  LeaveRequest[]   @relation("RequestDecider")
+  comments         RequestComment[]
+  auditLogs        AuditLog[]
+  notifications    Notification[]
+
+  @@index([companyId])
+  @@index([companyId, departmentId])
+  @@index([companyId, status])
+  @@index([companyId, managerId])
+}
+
+/// One row per employee per work date; the unique key blocks a double check-in.
+model Attendance {
+  id                     String           @id @default(uuid()) @db.Uuid
+  companyId              String           @db.Uuid
+  userId                 String           @db.Uuid
+  workDate               DateTime         @db.Date
+  status                 AttendanceStatus
+  checkInAt              DateTime?
+  checkOutAt             DateTime?
+  checkInLatitude        Decimal?         @db.Decimal(9, 6)
+  checkInLongitude       Decimal?         @db.Decimal(9, 6)
+  checkInDistanceMeters  Int?
+  minutesLate            Int              @default(0)
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workDate])
+  @@index([companyId, workDate])
+  @@index([companyId, userId, workDate])
+}
+
+model LeaveType {
+  id                 String   @id @default(uuid()) @db.Uuid
+  companyId          String   @db.Uuid
+  key                String   @db.VarChar(32)
+  nameAr             String
+  nameEn             String
+  /// Yearly allowance in working days; null means unlimited (unpaid leave).
+  yearlyAllowance    Int?
+  isPaid             Boolean  @default(true)
+  requiresAttachment Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  company  Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  balances LeaveBalance[]
+  requests LeaveRequest[]
+
+  @@unique([companyId, key])
+  @@index([companyId])
+}
+
+model LeaveBalance {
+  id              String   @id @default(uuid()) @db.Uuid
+  companyId       String   @db.Uuid
+  userId          String   @db.Uuid
+  leaveTypeId     String   @db.Uuid
+  year            Int
+  allowanceDays   Int
+  carriedOverDays Int      @default(0)
+  usedDays        Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, leaveTypeId, year])
+  @@index([companyId, year])
+}
+
+model LeaveRequest {
+  id                     String        @id @default(uuid()) @db.Uuid
+  companyId              String        @db.Uuid
+  /// Human-readable id shown in the UI, e.g. R-1051. Unique inside a company.
+  code                   String        @db.VarChar(16)
+  userId                 String        @db.Uuid
+  leaveTypeId            String        @db.Uuid
+  startDate              DateTime      @db.Date
+  endDate                DateTime      @db.Date
+  workingDays            Int
+  reason                 String        @db.VarChar(1000)
+  status                 RequestStatus @default(draft)
+  attachmentStorageKey   String?
+  attachmentOriginalName String?
+  attachmentMimeType     String?       @db.VarChar(100)
+  attachmentSizeBytes    Int?
+  submittedAt            DateTime?
+  decidedById            String?       @db.Uuid
+  decidedAt              DateTime?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  company   Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User             @relation("RequestOwner", fields: [userId], references: [id], onDelete: Cascade)
+  leaveType LeaveType        @relation(fields: [leaveTypeId], references: [id], onDelete: NoAction)
+  decidedBy User?            @relation("RequestDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  comments  RequestComment[]
+
+  @@unique([companyId, code])
+  @@index([companyId, status])
+  @@index([companyId, userId, startDate])
+}
+
+model RequestComment {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  requestId String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String   @db.VarChar(2000)
+  createdAt DateTime @default(now())
+
+  company Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  request LeaveRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  author  User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, requestId])
+}
+
+/// Append-only history of leave, attendance and permission changes. Never stores secrets.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @db.Uuid
+  /// Null when the system acted (a scheduled job).
+  actorId    String?  @db.Uuid
+  action     String   @db.VarChar(64)
+  entityType String   @db.VarChar(32)
+  entityId   String   @db.VarChar(64)
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  actor   User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, entityType, entityId])
+  @@index([companyId, createdAt])
+}
+
+/// Stored as a message key plus parameters so the web app renders it in Arabic or English.
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  companyId   String           @db.Uuid
+  recipientId String           @db.Uuid
+  messageKey  String           @db.VarChar(64)
+  params      Json             @default("{}")
+  tone        NotificationTone @default(info)
+  entityType  String?          @db.VarChar(32)
+  entityId    String?          @db.VarChar(64)
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  recipient User    @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, recipientId, readAt])
+  @@index([companyId, createdAt])
+}
+
+model Holiday {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  date      DateTime @db.Date
+  nameAr    String
+  nameEn    String
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, date])
+  @@index([companyId])
+}
