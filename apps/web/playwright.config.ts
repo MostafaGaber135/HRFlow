@@ -36,6 +36,11 @@ export default defineConfig({
       },
     },
     {
+      name: 'flows',
+      testMatch: 'flows/*.spec.ts',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
       name: 'layout',
       testMatch: 'layout/*.spec.ts',
       use: { ...devices['Desktop Chrome'] },

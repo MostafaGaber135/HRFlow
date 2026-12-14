@@ -44,6 +44,7 @@ const SCREENS: readonly ScreenCase[] = [
   { screen: '03-EmployeeHome', path: '/home', role: 'employee', shellOnly: true },
   { screen: '07-ManagerDashboard', path: '/dashboard', role: 'manager', shellOnly: true },
   { screen: '15-AdminDashboard', path: '/dashboard', role: 'admin', shellOnly: true },
+  { screen: '18-RolesPermissions', path: '/admin/roles', role: 'admin' },
 ];
 
 async function settle(page: Page): Promise<void> {

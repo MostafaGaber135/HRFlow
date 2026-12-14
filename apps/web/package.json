@@ -11,7 +11,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:visual": "playwright test --project=components --project=elements --project=screens --workers=1",
-    "test:layout": "playwright test --project=layout"
+    "test:layout": "playwright test --project=layout",
+    "test:flows": "playwright test --project=flows"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
