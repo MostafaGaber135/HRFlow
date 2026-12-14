@@ -1,0 +1,57 @@
+// English copy (LTR twin). Keys mirror ar.ts; full sentences only, never concatenated fragments.
+// Add a key here first: its shape is the type every other locale must satisfy.
+export const en = {
+  common: {
+    appName: 'HRFlow',
+    companyName: 'Nile Tech Solutions',
+    close: 'Close',
+    cancel: 'Cancel',
+    actions: 'Actions',
+    notifications: 'Notifications',
+    retry: 'Try again',
+    languageArabic: 'العربية',
+    languageEnglish: 'English',
+    themeDark: 'Dark mode',
+    themeLight: 'Light mode',
+    dayCount_one: '{{count}} day',
+    dayCount_other: '{{count}} days',
+  },
+  designSystem: {
+    title: 'Design system',
+    subtitle: 'Every HRFlow primitive in the current language and theme.',
+    language: 'Language',
+    theme: 'Theme',
+    references: 'Compare with the design previews',
+    overlays: 'Overlays',
+    openDialog: 'Open confirmation',
+    openDrawer: 'Open drawer',
+    showToast: 'Show toast',
+    rowMenu: 'Row menu',
+    view: 'View',
+    chart: 'Chart',
+    table: 'Table',
+    progress: 'Progress',
+    dialogTitle: 'Deactivate this employee?',
+    dialogBody: 'They will no longer be able to sign in. You can reactivate them later.',
+    dialogConfirm: 'Deactivate',
+    drawerTitle: 'Add employee',
+    drawerBody: 'The add-employee form arrives in Phase 4.',
+    save: 'Save',
+    toastTitle: 'Request submitted',
+    toastBody: 'Sent to Sara Ali for review.',
+    edit: 'Edit',
+    deactivate: 'Deactivate',
+    annualLeaveUsed: 'Annual leave used',
+  },
+  table: {
+    emptyTitle: 'No results',
+    emptyBody: 'No employees match the current filters.',
+    clearFilters: 'Clear filters',
+    errorTitle: "Couldn't load data",
+    errorBody: 'Something went wrong while contacting the server.',
+    loading: 'Loading',
+  },
+} as const;
+
+type Widen<T> = { [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };
+export type Messages = Widen<typeof en>;
