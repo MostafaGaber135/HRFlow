@@ -42,11 +42,17 @@ export const SAMPLE_FORM_OPTIONS: EmployeeFormOptions = {
   roles: SAMPLE_ROLES.map((role) => ({ id: role.id, key: role.key, name: role.name })),
 };
 
-const SAMPLE_EMPLOYEES: EmployeeRow[] = EMPLOYEES.map((person, index) => {
+/** The fixture id of a sample person ('e1' … 'e13'), shared by every mocked list so avatars keep one colour. */
+export function sampleEmployeeId(key: string): string {
+  const index = EMPLOYEES.findIndex((person) => person.key === key);
+  return idWithTone(index, prototypeTone(key));
+}
+
+const SAMPLE_EMPLOYEES: EmployeeRow[] = EMPLOYEES.map((person) => {
   const role = SAMPLE_ROLES.find((candidate) => candidate.key === person.role) ?? SAMPLE_ROLES[0];
   if (!role) throw new Error('Sample roles are missing');
   return {
-    id: idWithTone(index, prototypeTone(person.key)),
+    id: sampleEmployeeId(person.key),
     name: person.name,
     email: `${person.emailLocalPart}@${EMAIL_DOMAIN}`,
     phone: person.phone,

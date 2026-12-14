@@ -47,7 +47,7 @@ export default defineConfig({
     },
     {
       name: 'screens',
-      testMatch: 'visual/screens.visual.spec.ts',
+      testMatch: ['visual/screens.visual.spec.ts', 'visual/phone.visual.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         viewport: SCREEN_VIEWPORT,

@@ -1,15 +1,14 @@
 // Visual regression for whole screens at 1440x900 @2x. AR-light and EN-dark compare with the reference PNGs
 // in docs/design/screens/png; AR-dark and EN-light with the prototype screen HTML switched to that mode.
-import { readFileSync } from 'node:fs';
 import type { RoleKey } from '@hrflow/shared';
 import { expect, test, type Page } from '@playwright/test';
 import { budgetFor } from './budgets';
 import { comparePngs, maskRegions, type Region } from './compare';
 import { recordResult, saveImages } from './report';
-import { mockApi, SIGN_IN_SAMPLE } from './screen-fixtures';
+import { MODES, openPrototype, prepareApp, referencePng, settle, type Mode } from './screen-steps';
+import { mockApi, SIGN_IN_SAMPLE, type MockScenario } from './screen-fixtures';
 
 const DEVICE_SCALE = 2;
-const PNG_DIRECTORY = new URL('../../../../docs/design/screens/png/', import.meta.url);
 
 interface ScreenCase {
   screen: string;
@@ -18,20 +17,8 @@ interface ScreenCase {
   /** Shell screens: the page body is a later phase, so only the sidebar, top bar and bottom bar are compared. */
   shellOnly?: boolean;
   fill?: (page: Page) => Promise<void>;
+  scenario?: MockScenario;
 }
-
-interface Mode {
-  locale: 'ar' | 'en';
-  theme: 'light' | 'dark';
-  reference: 'png' | 'prototype';
-}
-
-const MODES: readonly Mode[] = [
-  { locale: 'ar', theme: 'light', reference: 'png' },
-  { locale: 'en', theme: 'dark', reference: 'png' },
-  { locale: 'ar', theme: 'dark', reference: 'prototype' },
-  { locale: 'en', theme: 'light', reference: 'prototype' },
-];
 
 async function fillSignIn(page: Page): Promise<void> {
   await page.locator('input[type=email]').fill(SIGN_IN_SAMPLE.email);
@@ -43,11 +30,54 @@ async function openAddEmployee(page: Page): Promise<void> {
   await page.getByRole('dialog').waitFor();
 }
 
+/** Home is ready once the clock ticks and the location badge says inside the zone. */
+async function waitForHome(page: Page): Promise<void> {
+  await page.getByText(/42 (m|م)/).waitFor();
+  await page.getByText(/08:52/).first().waitFor();
+}
+
+async function openCheckout(page: Page): Promise<void> {
+  await waitForHome(page);
+  await page.getByRole('button', { name: /^(Check out|تسجيل انصراف)$/ }).click();
+  await page.getByRole('alertdialog').waitFor();
+}
+
+async function waitForTeam(page: Page): Promise<void> {
+  await page.getByRole('row').nth(7).waitFor();
+}
+
+/** The table retries a failed load before it shows the error panel. */
+async function waitForRetryButton(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^(Try again|إعادة المحاولة)$/ }).waitFor();
+}
+
 const SCREENS: readonly ScreenCase[] = [
   { screen: '01-LoginScreen', path: '/login', fill: fillSignIn },
   { screen: '02-SignupScreen', path: '/signup' },
-  { screen: '03-EmployeeHome', path: '/home', role: 'employee', shellOnly: true },
+  { screen: '03-EmployeeHome', path: '/home', role: 'employee', fill: waitForHome },
+  {
+    screen: '04-CheckoutConfirm',
+    path: '/home',
+    role: 'employee',
+    scenario: { checkedIn: true },
+    fill: openCheckout,
+  },
   { screen: '07-ManagerDashboard', path: '/dashboard', role: 'manager', shellOnly: true },
+  { screen: '09-TeamAttendance', path: '/team', role: 'manager', fill: waitForTeam },
+  {
+    screen: '10-TeamAttendanceLoading',
+    path: '/team',
+    role: 'manager',
+    scenario: { team: 'loading' },
+  },
+  { screen: '11-TeamAttendanceEmpty', path: '/team', role: 'manager', scenario: { team: 'empty' } },
+  {
+    screen: '12-TeamAttendanceError',
+    path: '/team',
+    role: 'manager',
+    scenario: { team: 'error' },
+    fill: waitForRetryButton,
+  },
   { screen: '15-AdminDashboard', path: '/dashboard', role: 'admin', shellOnly: true },
   { screen: '16-Employees', path: '/admin/employees', role: 'admin' },
   {
@@ -59,24 +89,8 @@ const SCREENS: readonly ScreenCase[] = [
   { screen: '18-RolesPermissions', path: '/admin/roles', role: 'admin' },
 ];
 
-async function settle(page: Page): Promise<void> {
-  await page.evaluate(() => document.fonts.ready);
-  await page.mouse.move(0, 0);
-}
-
 async function prototypeScreenshot(page: Page, screen: string, mode: Mode): Promise<Buffer> {
-  await page.goto(`/__design/screens/html/${screen}.html`, { waitUntil: 'networkidle' });
-  // A DOM click, not a pointer click: on drawer screens the prototype's scrim covers the top bar.
-  const press = (selector: string) =>
-    page
-      .locator(selector)
-      .first()
-      .evaluate((element) => {
-        (element as HTMLElement).click();
-      });
-  if (mode.locale === 'en') await press('[data-act=lang][data-v=en]');
-  if (mode.theme === 'dark') await press('[data-act=theme]');
-  await settle(page);
+  await openPrototype(page, screen, mode);
   return page.screenshot({ animations: 'disabled', caret: 'hide' });
 }
 
@@ -85,26 +99,17 @@ async function appScreenshot(
   entry: ScreenCase,
   mode: Mode,
 ): Promise<{ png: Buffer; main?: Region }> {
-  await page.addInitScript(
-    ({ locale, theme }) => {
-      localStorage.setItem('hrflow.locale', locale);
-      localStorage.setItem('hrflow.theme', theme);
-    },
-    { locale: mode.locale, theme: mode.theme },
-  );
-  await mockApi(page, entry.role);
-  await page.goto(entry.path, { waitUntil: 'networkidle' });
+  await prepareApp(page, mode);
+  await mockApi(page, entry.role, entry.scenario);
+  await page.goto(entry.path, {
+    waitUntil: entry.scenario?.team === 'loading' ? 'load' : 'networkidle',
+  });
   await entry.fill?.(page);
   await settle(page);
   const main = entry.shellOnly
     ? ((await page.locator('#main').boundingBox()) ?? undefined)
     : undefined;
   return { png: await page.screenshot({ animations: 'disabled', caret: 'hide' }), main };
-}
-
-function referencePng(screen: string, mode: Mode): Buffer {
-  const suffix = `${mode.locale.toUpperCase()}-${mode.theme}`;
-  return readFileSync(new URL(`${screen}-${suffix}.png`, PNG_DIRECTORY));
 }
 
 for (const entry of SCREENS) {
