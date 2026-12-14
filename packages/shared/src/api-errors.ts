@@ -1,0 +1,29 @@
+// The one error shape every API failure returns, { error, code }, and the closed list of codes.
+// The web app maps `code` to a translated message; `error` is a plain English fallback for logs and tools.
+import { z } from 'zod';
+
+export const API_ERROR_CODES = [
+  'VALIDATION_FAILED',
+  'INVALID_CREDENTIALS',
+  'ACCOUNT_LOCKED',
+  'RATE_LIMITED',
+  'EMAIL_TAKEN',
+  'UNAUTHENTICATED',
+  'SESSION_EXPIRED',
+  'CSRF_FAILED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'PAYLOAD_TOO_LARGE',
+  'INTERNAL',
+] as const;
+
+export const apiErrorCodeSchema = z.enum(API_ERROR_CODES);
+export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
+
+export const apiErrorSchema = z.object({
+  error: z.string(),
+  code: apiErrorCodeSchema,
+  /** Field-level problems, only for VALIDATION_FAILED. Messages are codes, never echoed input. */
+  fields: z.record(z.string(), z.string()).optional(),
+});
+export type ApiError = z.infer<typeof apiErrorSchema>;
