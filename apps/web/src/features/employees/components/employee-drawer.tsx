@@ -1,0 +1,203 @@
+// The add/edit drawer from the prototype: Arabic and English names, email, mobile, department and role side
+// by side, hire date and the "Active account" switch; Cancel and Add employee / Save in the footer.
+import type { EmployeeFormOptions, EmployeeInput, EmployeeRow } from '@hrflow/shared';
+import { Controller } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
+import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/checkbox';
+import { Drawer } from '@/components/ui/drawer';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { fieldMessage } from '@/features/auth/field-message';
+import { initialValues, useEmployeeForm } from '../hooks/use-employee-form';
+
+const FORM_ID = 'employee-form';
+
+interface EmployeeDrawerProps {
+  /** undefined: closed; null: adding; a row: editing it. */
+  employee: EmployeeRow | null | undefined;
+  options: EmployeeFormOptions | undefined;
+  onClose: () => void;
+}
+
+export function EmployeeDrawer({ employee, options, onClose }: EmployeeDrawerProps) {
+  const { t } = useTranslation(['employees', 'common']);
+  const open = employee !== undefined;
+  return (
+    <Drawer
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      title={employee ? t('editTitle') : t('addTitle')}
+      closeLabel={t('common:close')}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {t('cancel')}
+          </Button>
+          <Button type="submit" form={FORM_ID}>
+            {employee ? t('submitSave') : t('submitAdd')}
+          </Button>
+        </>
+      }
+    >
+      {open ? (
+        <EmployeeForm
+          key={employee?.id ?? 'new'}
+          defaults={initialValues(options, employee ?? undefined)}
+          employeeId={employee?.id}
+          options={options}
+          onDone={onClose}
+        />
+      ) : null}
+    </Drawer>
+  );
+}
+
+interface EmployeeFormProps {
+  defaults: EmployeeInput;
+  employeeId: string | undefined;
+  options: EmployeeFormOptions | undefined;
+  onDone: () => void;
+}
+
+function EmployeeForm({ defaults, employeeId, options, onDone }: EmployeeFormProps) {
+  const { form, submit, messages } = useEmployeeForm(defaults, employeeId, onDone);
+  const { errors } = form.formState;
+  return (
+    <form id={FORM_ID} noValidate className="grid gap-4" onSubmit={(event) => void submit(event)}>
+      <NameFields form={form} messages={messages} errors={errors} />
+      <ContactFields form={form} messages={messages} errors={errors} />
+      <div className="grid grid-cols-2 gap-4">
+        <OrganisationFields form={form} options={options} />
+      </div>
+      <HireAndStatusFields form={form} />
+    </form>
+  );
+}
+
+type Form = ReturnType<typeof useEmployeeForm>['form'];
+type Messages = ReturnType<typeof useEmployeeForm>['messages'];
+
+interface FieldGroupProps {
+  form: Form;
+  messages: Messages;
+  errors: Form['formState']['errors'];
+}
+
+function NameFields({ form, messages, errors }: FieldGroupProps) {
+  const { t } = useTranslation('employees');
+  return (
+    <>
+      <Field label={t('nameAr')} error={fieldMessage(errors.nameAr, messages.nameAr)}>
+        {(control) => (
+          <Input {...control} {...form.register('nameAr')} placeholder={t('nameArPlaceholder')} />
+        )}
+      </Field>
+      <Field label={t('nameEn')}>
+        {(control) => (
+          <Input
+            {...control}
+            {...form.register('nameEn')}
+            dir="ltr"
+            placeholder={t('nameEnPlaceholder')}
+          />
+        )}
+      </Field>
+    </>
+  );
+}
+
+function ContactFields({ form, messages, errors }: FieldGroupProps) {
+  const { t } = useTranslation('employees');
+  return (
+    <>
+      <Field label={t('email')} error={fieldMessage(errors.email, messages.email)}>
+        {(control) => (
+          <Input
+            {...control}
+            {...form.register('email')}
+            type="email"
+            dir="ltr"
+            placeholder={t('emailPlaceholder')}
+          />
+        )}
+      </Field>
+      <Field label={t('mobile')} error={fieldMessage(errors.phone, messages.phone)}>
+        {(control) => (
+          <Input
+            {...control}
+            {...form.register('phone')}
+            type="tel"
+            dir="ltr"
+            placeholder={t('mobilePlaceholder')}
+          />
+        )}
+      </Field>
+    </>
+  );
+}
+
+function OrganisationFields({
+  form,
+  options,
+}: {
+  form: Form;
+  options: EmployeeFormOptions | undefined;
+}) {
+  const { t } = useTranslation('employees');
+  const { locale } = useLocale();
+  return (
+    <>
+      <Field label={t('department')}>
+        {(control) => (
+          <Select {...control} {...form.register('departmentId')}>
+            {options?.departments.map((department) => (
+              <option key={department.id} value={department.id}>
+                {department.name[locale]}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Field label={t('role')}>
+        {(control) => (
+          <Select {...control} {...form.register('roleId')}>
+            {options?.roles.map((role) => (
+              <option key={role.id} value={role.id}>
+                {role.name[locale]}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+    </>
+  );
+}
+
+function HireAndStatusFields({ form }: { form: Form }) {
+  const { t } = useTranslation('employees');
+  return (
+    <>
+      <Field label={t('hireDate')}>
+        {(control) => <Input {...control} {...form.register('joinedOn')} type="date" dir="ltr" />}
+      </Field>
+      <Controller
+        control={form.control}
+        name="active"
+        render={({ field }) => (
+          <label className="flex items-start gap-3">
+            <Switch className="mt-px" checked={field.value} onCheckedChange={field.onChange} />
+            <span className="grid leading-[1.4]">
+              <b>{t('activeAccount')}</b>
+              <small className="text-ink-muted">{t('activeAccountHelp')}</small>
+            </span>
+          </label>
+        )}
+      />
+    </>
+  );
+}

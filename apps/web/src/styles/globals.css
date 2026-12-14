@@ -73,6 +73,10 @@
   --text-title-md: 18px;
   --text-title-md--line-height: 28px;
   --text-title-md--font-weight: 700;
+  /* HRFlowApp `.h2`: card headings inside the app screens. */
+  --text-card-title: 16px;
+  --text-card-title--line-height: 26px;
+  --text-card-title--font-weight: 700;
   --text-title-sm: 15px;
   --text-title-sm--line-height: 24px;
   --text-title-sm--font-weight: 600;

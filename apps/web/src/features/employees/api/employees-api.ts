@@ -1,0 +1,82 @@
+// Server state for the employees screen: the filtered list, the drawer's department and role options, and the
+// add / edit / (de)activate mutations, which refresh the list when they succeed.
+import {
+  employeeFormOptionsSchema,
+  employeeListSchema,
+  employeeRowSchema,
+  type EmployeeInput,
+} from '@hrflow/shared';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/api-client';
+
+export interface EmployeeFilters {
+  q: string;
+  departmentId: string;
+  role: string;
+  status: string;
+}
+
+export const ALL = 'all';
+export const EMPTY_FILTERS: EmployeeFilters = { q: '', departmentId: ALL, role: ALL, status: ALL };
+
+const EMPLOYEES_KEY = ['employees'] as const;
+
+function listPath(filters: EmployeeFilters): string {
+  const params = new URLSearchParams();
+  const keys: (keyof EmployeeFilters)[] = ['q', 'departmentId', 'role', 'status'];
+  for (const key of keys) {
+    const value = filters[key];
+    if (value && value !== ALL) params.set(key, value);
+  }
+  const query = params.toString();
+  return query ? `/employees?${query}` : '/employees';
+}
+
+export function useEmployees(filters: EmployeeFilters) {
+  return useQuery({
+    queryKey: [...EMPLOYEES_KEY, 'list', filters],
+    queryFn: () => apiRequest(listPath(filters), { schema: employeeListSchema }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useEmployeeFormOptions() {
+  return useQuery({
+    queryKey: [...EMPLOYEES_KEY, 'form-options'],
+    queryFn: () => apiRequest('/employees/form-options', { schema: employeeFormOptionsSchema }),
+    staleTime: Infinity,
+  });
+}
+
+function useRefreshEmployees() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: [...EMPLOYEES_KEY, 'list'] });
+}
+
+/** Adds an employee when `id` is undefined, otherwise saves the edit. */
+export function useSaveEmployee() {
+  const refresh = useRefreshEmployees();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: EmployeeInput }) =>
+      id
+        ? apiRequest(`/employees/${id}`, {
+            method: 'PATCH',
+            body: input,
+            schema: employeeRowSchema,
+          })
+        : apiRequest('/employees', { method: 'POST', body: input, schema: employeeRowSchema }),
+    onSuccess: refresh,
+  });
+}
+
+export function useSetEmployeeActive() {
+  const refresh = useRefreshEmployees();
+  return useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+      apiRequest(`/employees/${id}/${active ? 'activate' : 'deactivate'}`, {
+        method: 'POST',
+        schema: employeeRowSchema,
+      }),
+    onSuccess: refresh,
+  });
+}
