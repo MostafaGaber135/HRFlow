@@ -73,3 +73,7 @@ export function TableSkeletonRow({ columns }: { columns: SkeletonColumn[] }) {
     </TableRow>
   );
 }
+
+/** HRFlowApp's tables inset the first and last columns by 20px instead of 16px. */
+export const TABLE_EDGE_INSET =
+  '[&_td:first-child]:ps-5 [&_th:first-child]:ps-5 [&_td:last-child]:pe-5 [&_th:last-child]:pe-5';

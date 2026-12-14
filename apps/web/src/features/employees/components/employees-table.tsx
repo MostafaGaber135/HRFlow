@@ -30,6 +30,7 @@ import {
   TableRow,
   TableSkeletonRow,
   TableWrap,
+  TABLE_EDGE_INSET,
 } from '@/components/ui/table';
 import { Ltr } from '@/lib/bidi';
 import { formatDate } from '@/lib/format';
@@ -143,13 +144,9 @@ function EmployeeTableRow({ employee, actions }: { employee: EmployeeRow; action
   );
 }
 
-/** HRFlowApp's tables inset the first and last columns by 20px instead of 16px. */
-const EDGE_INSET =
-  '[&_td:first-child]:ps-5 [&_th:first-child]:ps-5 [&_td:last-child]:pe-5 [&_th:last-child]:pe-5';
-
 export function EmployeesSkeleton() {
   return (
-    <TableWrap aria-busy="true" className={EDGE_INSET}>
+    <TableWrap aria-busy="true" className={TABLE_EDGE_INSET}>
       <Table>
         <TableHeader />
         <tbody>
@@ -213,7 +210,7 @@ export function EmployeesTable({ list, actions }: { list: EmployeeList; actions:
   const { t } = useTranslation('employees');
   return (
     <>
-      <TableWrap className={EDGE_INSET}>
+      <TableWrap className={TABLE_EDGE_INSET}>
         <Table>
           <TableHeader />
           <tbody>

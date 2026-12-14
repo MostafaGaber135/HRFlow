@@ -40,11 +40,12 @@ export function useEmployees(filters: EmployeeFilters) {
   });
 }
 
-export function useEmployeeFormOptions() {
+export function useEmployeeFormOptions(enabled = true) {
   return useQuery({
     queryKey: [...EMPLOYEES_KEY, 'form-options'],
     queryFn: () => apiRequest('/employees/form-options', { schema: employeeFormOptionsSchema }),
     staleTime: Infinity,
+    enabled,
   });
 }
 

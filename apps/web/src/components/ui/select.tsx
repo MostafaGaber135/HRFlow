@@ -7,9 +7,10 @@ import { controlClassName } from './input';
 
 const CHEVRON_STROKE_WIDTH = 2.4;
 
+/** A disabled select fades to 70% like the browser's own select in the design, chevron included. */
 export function Select({ className, children, ...props }: ComponentProps<'select'>) {
   return (
-    <div className="relative">
+    <div className="relative has-disabled:opacity-70">
       <select
         className={cn(
           controlClassName,
