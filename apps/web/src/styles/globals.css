@@ -96,6 +96,8 @@
   --spacing-toast-max: 420px;
   --spacing-menu: 200px;
   --container-page: 1240px;
+  /* .wrap.narrow: settings-style screens (roles, company settings). */
+  --container-narrow: 1080px;
   --text-brand: 16px;
   --text-rail-count: 10px;
   /* 14px that keeps the inherited 22px (LTR) / 24px (RTL) line height, like bundle.css controls. */

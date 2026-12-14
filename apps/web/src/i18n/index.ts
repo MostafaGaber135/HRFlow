@@ -18,7 +18,7 @@ export function createI18n(initialLocale: AppLocale = DEFAULT_LOCALE) {
     lng: initialLocale,
     fallbackLng: DEFAULT_LOCALE,
     defaultNS: 'common',
-    ns: ['common', 'auth', 'validation', 'errors', 'shell', 'designSystem', 'table'],
+    ns: ['common', 'auth', 'validation', 'errors', 'shell', 'designSystem', 'table', 'roles'],
     interpolation: { escapeValue: false },
     initAsync: false,
     returnNull: false,
