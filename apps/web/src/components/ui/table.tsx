@@ -1,0 +1,75 @@
+// Data table primitives from bundle.css `tbl`: muted header, 12px x 16px cells, hover rows, skeleton rows.
+// Compose <TableWrap><Table><thead><TableRow><TableHead/>…; pair with TanStack Table for sorting and paging.
+import type { ComponentProps } from 'react';
+import { cn } from '@/lib/cn';
+import { Skeleton } from './skeleton';
+
+export function TableWrap({ className, ...props }: ComponentProps<'div'>) {
+  return <div className={cn('overflow-auto', className)} {...props} />;
+}
+
+export function Table({ className, ...props }: ComponentProps<'table'>) {
+  return (
+    <table
+      className={cn('w-full border-separate border-spacing-0 text-ui', className)}
+      {...props}
+    />
+  );
+}
+
+export function TableHead({ className, ...props }: ComponentProps<'th'>) {
+  return (
+    <th
+      className={cn(
+        'whitespace-nowrap bg-muted px-4 py-2.5 text-start text-caption font-semibold text-ink-muted',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function TableRow({
+  className,
+  clickable = false,
+  ...props
+}: ComponentProps<'tr'> & { clickable?: boolean }) {
+  return (
+    <tr
+      className={cn('[tbody_&]:hover:*:bg-muted', clickable && 'cursor-pointer', className)}
+      {...props}
+    />
+  );
+}
+
+export function TableCell({ className, ...props }: ComponentProps<'td'>) {
+  return (
+    <td className={cn('border-t border-border px-4 py-3 align-middle', className)} {...props} />
+  );
+}
+
+export interface SkeletonColumn {
+  /** Width of the text bar in spacing units' class form, e.g. 'w-17.5'. Empty string leaves the cell blank. */
+  barClassName: string;
+  withAvatar?: boolean;
+}
+
+/** One loading row whose bars match the real columns' widths. */
+export function TableSkeletonRow({ columns }: { columns: SkeletonColumn[] }) {
+  return (
+    <TableRow>
+      {columns.map((column, index) => (
+        <TableCell key={index}>
+          {column.withAvatar ? (
+            <span className="flex items-center gap-3">
+              <Skeleton onTable className="size-9 rounded-full" />
+              <Skeleton onTable className={column.barClassName} />
+            </span>
+          ) : column.barClassName ? (
+            <Skeleton onTable className={column.barClassName} />
+          ) : null}
+        </TableCell>
+      ))}
+    </TableRow>
+  );
+}
