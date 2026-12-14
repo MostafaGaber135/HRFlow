@@ -4,6 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 const DEV_SERVER_URL = 'http://localhost:5173';
 const COMPONENT_VIEWPORT = { width: 1280, height: 800 };
+/** docs/design/screens/png are 2880x1800: a 1440x900 viewport at device scale 2. */
+const SCREEN_VIEWPORT = { width: 1440, height: 900 };
+const SCREEN_DEVICE_SCALE = 2;
 
 export default defineConfig({
   testDir: './e2e',
@@ -22,6 +25,15 @@ export default defineConfig({
       name: 'components',
       testMatch: 'visual/components.visual.spec.ts',
       use: { ...devices['Desktop Chrome'], viewport: COMPONENT_VIEWPORT, deviceScaleFactor: 1 },
+    },
+    {
+      name: 'screens',
+      testMatch: 'visual/screens.visual.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: SCREEN_VIEWPORT,
+        deviceScaleFactor: SCREEN_DEVICE_SCALE,
+      },
     },
   ],
   webServer: {

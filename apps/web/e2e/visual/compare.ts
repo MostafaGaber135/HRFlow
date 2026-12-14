@@ -49,3 +49,30 @@ export function comparePngs(expectedBuffer: Buffer, actualBuffer: Buffer): Compa
     diffPng: PNG.sync.write(diff),
   };
 }
+
+export interface Region {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const MASK_RGBA = [128, 128, 128, 255] as const;
+
+/** Paints CSS-pixel regions one flat color (scaled by the device pixel ratio), so content that belongs to a
+ * later phase is left out of the comparison on both sides. */
+export function maskRegions(pngBuffer: Buffer, regions: readonly Region[], scale: number): Buffer {
+  const image = PNG.sync.read(pngBuffer);
+  for (const region of regions) {
+    const left = Math.max(0, Math.floor(region.x * scale));
+    const top = Math.max(0, Math.floor(region.y * scale));
+    const right = Math.min(image.width, Math.ceil((region.x + region.width) * scale));
+    const bottom = Math.min(image.height, Math.ceil((region.y + region.height) * scale));
+    for (let row = top; row < bottom; row += 1) {
+      for (let column = left; column < right; column += 1) {
+        image.data.set(MASK_RGBA, (row * image.width + column) * 4);
+      }
+    }
+  }
+  return PNG.sync.write(image);
+}
