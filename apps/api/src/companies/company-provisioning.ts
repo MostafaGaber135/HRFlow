@@ -1,6 +1,7 @@
-// Creates what every new company starts with: the three system roles with the default permission matrix
-// and the four leave types with the design's allowances. Used by company sign-up and by the seed.
+// Creates what every new company starts with: the three system roles with the default permission matrix,
+// the design's six departments and the four leave types with the design's allowances. Used by company sign-up and by the seed.
 import {
+  DEFAULT_DEPARTMENTS,
   DEFAULT_LEAVE_ALLOWANCE_DAYS,
   DEFAULT_LEAVE_TYPE_NAMES,
   DEFAULT_ROLE_NAMES,
@@ -32,6 +33,20 @@ export async function createSystemRoles(
       })),
     });
     ids.set(key, role.id);
+  }
+  return ids;
+}
+
+export async function createDefaultDepartments(
+  tx: Transaction,
+  companyId: string,
+): Promise<Map<string, string>> {
+  const ids = new Map<string, string>();
+  for (const [code, name] of Object.entries(DEFAULT_DEPARTMENTS)) {
+    const department = await tx.department.create({
+      data: { companyId, code, nameAr: name.ar, nameEn: name.en },
+    });
+    ids.set(code, department.id);
   }
   return ids;
 }

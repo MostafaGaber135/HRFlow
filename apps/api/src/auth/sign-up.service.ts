@@ -3,23 +3,18 @@
 import { Injectable } from '@nestjs/common';
 import { DEFAULT_TIME_ZONE, isoDateInTimeZone, type SignUpInput } from '@hrflow/shared';
 import { ApiException } from '../common/api-exception.js';
+import { isUniqueViolation } from '../common/prisma-errors.js';
 import {
+  createDefaultDepartments,
   createDefaultLeaveTypes,
   createSystemRoles,
   type Transaction,
 } from '../companies/company-provisioning.js';
 import { PrismaService } from '../database/prisma.service.js';
-import { Prisma } from '../generated/prisma/client.js';
 import { RateLimiter } from '../security/rate-limiter.js';
 import { AUTH_RATE_RULES, throttleKeys } from './auth-throttle.js';
 import { PasswordHasher } from './password-hasher.js';
 import { SessionService, type StartedSession } from './session.service.js';
-
-const UNIQUE_VIOLATION = 'P2002';
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === UNIQUE_VIOLATION;
-}
 
 @Injectable()
 export class SignUpService {
@@ -55,6 +50,7 @@ export class SignUpService {
     });
     const adminRoleId = (await createSystemRoles(tx, company.id)).get('admin');
     if (!adminRoleId) throw new Error('System roles were created without an admin role');
+    await createDefaultDepartments(tx, company.id);
     await createDefaultLeaveTypes(tx, company.id);
     const admin = await tx.user.create({
       data: {

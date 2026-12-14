@@ -15,6 +15,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, HttpStatus> = {
   FORBIDDEN: HttpStatus.FORBIDDEN,
   NOT_FOUND: HttpStatus.NOT_FOUND,
   ROLE_LOCKED: HttpStatus.CONFLICT,
+  CANNOT_CHANGE_SELF: HttpStatus.CONFLICT,
   PAYLOAD_TOO_LARGE: HttpStatus.PAYLOAD_TOO_LARGE,
   INTERNAL: HttpStatus.INTERNAL_SERVER_ERROR,
 };
@@ -31,6 +32,7 @@ const MESSAGE_BY_CODE: Record<ApiErrorCode, string> = {
   FORBIDDEN: 'You do not have permission to do this.',
   NOT_FOUND: 'Not found.',
   ROLE_LOCKED: 'The Company Admin role has full access and cannot be edited.',
+  CANNOT_CHANGE_SELF: 'You cannot change your own role or deactivate your own account.',
   PAYLOAD_TOO_LARGE: 'The request is too large.',
   INTERNAL: 'Something went wrong.',
 };
