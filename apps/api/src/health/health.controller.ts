@@ -1,6 +1,7 @@
 // Liveness endpoint used by Docker and CI: GET /api/health returns { status, database }.
 // It reveals no versions or configuration, only whether the database answers.
 import { Controller, Get } from '@nestjs/common';
+import { Public } from '../auth/public.decorator.js';
 import { PrismaService } from '../database/prisma.service.js';
 
 export interface HealthReport {
@@ -8,6 +9,7 @@ export interface HealthReport {
   database: 'up' | 'down';
 }
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}

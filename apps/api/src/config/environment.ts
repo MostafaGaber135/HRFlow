@@ -6,6 +6,7 @@ const MINIMUM_SECRET_LENGTH = 32;
 const DEFAULT_API_PORT = 3000;
 const DEFAULT_ACCESS_TOKEN_TTL_SECONDS = 900;
 const DEFAULT_REFRESH_TOKEN_TTL_DAYS = 7;
+const DEFAULT_TRUST_PROXY_HOPS = 0;
 
 export const ENVIRONMENT = Symbol('ENVIRONMENT');
 
@@ -21,7 +22,6 @@ export const environmentSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   JWT_ACCESS_SECRET: z.string().min(MINIMUM_SECRET_LENGTH),
-  JWT_REFRESH_SECRET: z.string().min(MINIMUM_SECRET_LENGTH),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce
     .number()
     .int()
@@ -34,6 +34,8 @@ export const environmentSchema = z.object({
     .default(DEFAULT_REFRESH_TOKEN_TTL_DAYS),
   CORS_ALLOWED_ORIGINS: commaSeparatedUrls,
   UPLOAD_DIR: z.string().min(1),
+  /** Reverse proxies in front of the API; client IPs for rate limits are read through this many hops. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(DEFAULT_TRUST_PROXY_HOPS),
 });
 
 export type Environment = z.infer<typeof environmentSchema>;

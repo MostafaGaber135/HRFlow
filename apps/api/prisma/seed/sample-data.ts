@@ -1,6 +1,8 @@
 // Sample tenant from the design (docs/design/screens.md and the HRFlowApp prototype seed).
 // Keys like 'e1' only link rows inside the seed; the database generates its own UUIDs.
-import type { LeaveTypeKey, RequestStatus, RoleKey } from '@hrflow/shared';
+import type { Bilingual, LeaveTypeKey, RequestStatus, RoleKey } from '@hrflow/shared';
+
+export type { Bilingual };
 
 export const DEMO_TODAY = '2026-12-14';
 export const DEMO_CLOCK_START = '08:52';
@@ -8,11 +10,6 @@ export const DEMO_YEAR = 2026;
 export const ATTENDANCE_HISTORY_DAYS = 90;
 export const NEXT_REQUEST_NUMBER = 1056;
 export const EMAIL_DOMAIN = 'nile-tech.example';
-
-export interface Bilingual {
-  ar: string;
-  en: string;
-}
 
 export const COMPANY = {
   name: { ar: 'شركة النيل للحلول التقنية', en: 'Nile Tech Solutions' },
@@ -29,19 +26,6 @@ export const DEPARTMENTS: Record<string, Bilingual> = {
   ops: { ar: 'العمليات', en: 'Operations' },
   hr: { ar: 'الموارد البشرية', en: 'Human Resources' },
   fin: { ar: 'المالية', en: 'Finance' },
-};
-
-export const ROLE_NAMES: Record<RoleKey, Bilingual> = {
-  employee: { ar: 'موظف', en: 'Employee' },
-  manager: { ar: 'مدير', en: 'Manager' },
-  admin: { ar: 'مدير الشركة', en: 'Company Admin' },
-};
-
-export const LEAVE_TYPE_NAMES: Record<LeaveTypeKey, Bilingual> = {
-  annual: { ar: 'سنوية', en: 'Annual' },
-  sick: { ar: 'مرضية', en: 'Sick' },
-  casual: { ar: 'عارضة', en: 'Casual' },
-  unpaid: { ar: 'بدون أجر', en: 'Unpaid' },
 };
 
 export const HOLIDAYS: { date: string; name: Bilingual }[] = [

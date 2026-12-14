@@ -5,7 +5,6 @@ const validSource = {
   DATABASE_URL: 'postgresql://hrflow:hrflow@localhost:5432/hrflow',
   REDIS_URL: 'redis://localhost:6379',
   JWT_ACCESS_SECRET: 'a'.repeat(32),
-  JWT_REFRESH_SECRET: 'b'.repeat(32),
   CORS_ALLOWED_ORIGINS: 'http://localhost:5173, http://127.0.0.1:5173',
   UPLOAD_DIR: './uploads',
 };
@@ -40,10 +39,13 @@ describe('loadEnvironment', () => {
 
   it('never echoes secret values in the error message', () => {
     const leakedSecret = 'tooshort-secret';
+    let message = '';
     try {
-      loadEnvironment({ ...validSource, JWT_REFRESH_SECRET: leakedSecret });
+      loadEnvironment({ ...validSource, JWT_ACCESS_SECRET: leakedSecret });
     } catch (error) {
-      expect(String(error)).not.toContain(leakedSecret);
+      message = String(error);
     }
+    expect(message).toContain('JWT_ACCESS_SECRET');
+    expect(message).not.toContain(leakedSecret);
   });
 });

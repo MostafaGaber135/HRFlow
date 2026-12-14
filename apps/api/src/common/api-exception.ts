@@ -1,0 +1,53 @@
+// The only exception type services throw for expected failures; the global filter turns it into { error, code }.
+// throw new ApiException('INVALID_CREDENTIALS') — the HTTP status comes from the code, never from the caller.
+import { HttpException, HttpStatus } from '@nestjs/common';
+import type { ApiErrorCode } from '@hrflow/shared';
+
+const STATUS_BY_CODE: Record<ApiErrorCode, HttpStatus> = {
+  VALIDATION_FAILED: HttpStatus.BAD_REQUEST,
+  INVALID_CREDENTIALS: HttpStatus.UNAUTHORIZED,
+  ACCOUNT_LOCKED: HttpStatus.TOO_MANY_REQUESTS,
+  RATE_LIMITED: HttpStatus.TOO_MANY_REQUESTS,
+  EMAIL_TAKEN: HttpStatus.CONFLICT,
+  UNAUTHENTICATED: HttpStatus.UNAUTHORIZED,
+  SESSION_EXPIRED: HttpStatus.UNAUTHORIZED,
+  CSRF_FAILED: HttpStatus.FORBIDDEN,
+  FORBIDDEN: HttpStatus.FORBIDDEN,
+  NOT_FOUND: HttpStatus.NOT_FOUND,
+  PAYLOAD_TOO_LARGE: HttpStatus.PAYLOAD_TOO_LARGE,
+  INTERNAL: HttpStatus.INTERNAL_SERVER_ERROR,
+};
+
+const MESSAGE_BY_CODE: Record<ApiErrorCode, string> = {
+  VALIDATION_FAILED: 'The request is not valid.',
+  INVALID_CREDENTIALS: 'Email or password is incorrect.',
+  ACCOUNT_LOCKED: 'Too many failed attempts. Try again later.',
+  RATE_LIMITED: 'Too many requests. Try again later.',
+  EMAIL_TAKEN: 'An account with this email already exists.',
+  UNAUTHENTICATED: 'Sign in to continue.',
+  SESSION_EXPIRED: 'Your session has ended. Sign in again.',
+  CSRF_FAILED: 'The request could not be verified.',
+  FORBIDDEN: 'You do not have permission to do this.',
+  NOT_FOUND: 'Not found.',
+  PAYLOAD_TOO_LARGE: 'The request is too large.',
+  INTERNAL: 'Something went wrong.',
+};
+
+export function statusOf(code: ApiErrorCode): HttpStatus {
+  return STATUS_BY_CODE[code];
+}
+
+export function messageOf(code: ApiErrorCode): string {
+  return MESSAGE_BY_CODE[code];
+}
+
+export class ApiException extends HttpException {
+  constructor(
+    readonly code: ApiErrorCode,
+    readonly fields?: Record<string, string>,
+    /** Seconds the client should wait (RATE_LIMITED, ACCOUNT_LOCKED); sent as Retry-After. */
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(messageOf(code), statusOf(code));
+  }
+}

@@ -62,6 +62,14 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/api/**/*.ts'],
+    rules: {
+      // NestJS declares its factory options as classes (NestApplicationOptions); passing a plain object
+      // literal is the framework's documented usage, so this rule only produces noise here.
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
+    },
+  },
+  {
     files: ['**/*.test.{ts,tsx}', '**/prisma/seed/**/*.ts', '**/prisma/seed.ts'],
     rules: { 'max-lines-per-function': 'off' },
   },

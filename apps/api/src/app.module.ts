@@ -1,12 +1,21 @@
-// Root module: wires configuration, database and feature modules together.
-// Add each new feature module (auth, attendance, leave ...) to `imports`.
-import { Module } from '@nestjs/common';
+// Root module: wires configuration, database, tenancy, security and feature modules together.
+// Add each new feature module (attendance, leave ...) to `imports`; every route is authenticated by default.
+import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
+import { AuthModule } from './auth/auth.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
+import { NotificationsController } from './notifications/notifications.controller.js';
+import { SecurityModule } from './security/security.module.js';
+import { RequestContextMiddleware } from './tenancy/request-context.middleware.js';
+import { TenancyModule } from './tenancy/tenancy.module.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule],
-  controllers: [HealthController],
+  imports: [ConfigModule, DatabaseModule, TenancyModule, SecurityModule, AuthModule],
+  controllers: [HealthController, NotificationsController],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestContextMiddleware).forRoutes('*path');
+  }
+}
