@@ -1,0 +1,112 @@
+// Reads and saves the company's roles & permissions matrix through the tenant client, so only the caller's
+// company is visible. A save is one transaction: grants replaced per role and one AuditLog row per changed role.
+import { Injectable } from '@nestjs/common';
+import {
+  LOCKED_ROLE_KEY,
+  ROLE_DISPLAY_ORDER,
+  roleKeySchema,
+  type PermissionKey,
+  type RoleSummary,
+  type UpdateRolePermissions,
+} from '@hrflow/shared';
+import { knownPermissions } from '../auth/known-permissions.js';
+import { ApiException } from '../common/api-exception.js';
+import { requireCompanyId } from '../tenancy/request-context.js';
+import { TenantPrismaService, type TenantClient } from '../tenancy/tenant-prisma.service.js';
+
+type TenantTransaction = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
+
+const ROLE_WITH_GRANTS = {
+  id: true,
+  key: true,
+  nameAr: true,
+  nameEn: true,
+  permissions: { select: { permissionKey: true } },
+} as const;
+
+interface StoredRole {
+  id: string;
+  key: string;
+  nameAr: string;
+  nameEn: string;
+  permissions: { permissionKey: string }[];
+}
+
+function grantsOf(role: StoredRole): PermissionKey[] {
+  return [...knownPermissions(role.permissions.map((grant) => grant.permissionKey))].sort();
+}
+
+function toSummary(role: StoredRole): RoleSummary | null {
+  const key = roleKeySchema.safeParse(role.key);
+  if (!key.success) return null;
+  return {
+    id: role.id,
+    key: key.data,
+    name: { ar: role.nameAr, en: role.nameEn },
+    locked: key.data === LOCKED_ROLE_KEY,
+    permissions: grantsOf(role),
+  };
+}
+
+const sameGrants = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length &&
+  [...left].sort().every((key, index) => key === [...right].sort()[index]);
+
+@Injectable()
+export class RolesService {
+  constructor(private readonly tenant: TenantPrismaService) {}
+
+  async list(): Promise<RoleSummary[]> {
+    const roles = await this.tenant.db.role.findMany({ select: ROLE_WITH_GRANTS });
+    return roles
+      .flatMap((role) => toSummary(role) ?? [])
+      .sort(
+        (left, right) =>
+          ROLE_DISPLAY_ORDER.indexOf(left.key) - ROLE_DISPLAY_ORDER.indexOf(right.key),
+      );
+  }
+
+  async updatePermissions(input: UpdateRolePermissions, actorId: string): Promise<RoleSummary[]> {
+    await this.tenant.db.$transaction(async (tx) => {
+      const stored = await tx.role.findMany({
+        where: { id: { in: input.roles.map((role) => role.roleId) } },
+        select: ROLE_WITH_GRANTS,
+      });
+      // Another company's role id is simply not found: the tenant client never returns it (no IDOR).
+      if (stored.length !== input.roles.length) throw new ApiException('NOT_FOUND');
+      for (const change of input.roles) {
+        const role = stored.find((candidate) => candidate.id === change.roleId);
+        if (role) await this.replaceGrants(tx, role, change.permissions, actorId);
+      }
+    });
+    return this.list();
+  }
+
+  private async replaceGrants(
+    tx: TenantTransaction,
+    role: StoredRole,
+    permissions: PermissionKey[],
+    actorId: string,
+  ): Promise<void> {
+    const before = grantsOf(role);
+    if (sameGrants(before, permissions)) return;
+    if (role.key === LOCKED_ROLE_KEY) throw new ApiException('ROLE_LOCKED');
+    await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
+    // companyId comes from the verified token (and the tenant client pins it again), never from the request body.
+    const companyId = requireCompanyId();
+    await tx.rolePermission.createMany({
+      data: permissions.map((permissionKey) => ({ companyId, roleId: role.id, permissionKey })),
+    });
+    await tx.auditLog.create({
+      data: {
+        companyId,
+        actorId,
+        action: 'role.permissions_updated',
+        entityType: 'role',
+        entityId: role.id,
+        before: { permissions: before },
+        after: { permissions: [...permissions].sort() },
+      },
+    });
+  }
+}
