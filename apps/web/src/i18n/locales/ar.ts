@@ -168,6 +168,8 @@ export const ar = {
     hireDate: 'تاريخ التعيين',
     activeAccount: 'حساب نشط',
     activeAccountHelp: 'يستطيع الموظف تسجيل الدخول وتسجيل الحضور.',
+    ownRoleLocked: 'لا يمكنك تغيير دورك بنفسك.',
+    ownAccountLocked: 'لا يمكنك إيقاف حسابك بنفسك.',
     cancel: 'إلغاء',
     submitAdd: 'إضافة الموظف',
     submitSave: 'حفظ',

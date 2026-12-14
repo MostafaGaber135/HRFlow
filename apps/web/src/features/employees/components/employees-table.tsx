@@ -12,12 +12,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { EmptyState } from '@/components/hr/empty-state';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useIsSelf } from '../hooks/use-is-self';
 import { DropdownMenu } from '@/components/ui/dropdown-menu';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
@@ -60,23 +62,22 @@ function TableHeader() {
 
 function RowMenu({ employee, actions }: { employee: EmployeeRow; actions: RowActions }) {
   const { t } = useTranslation('employees');
+  const isSelf = useIsSelf()(employee.id);
   const active = employee.status === 'active';
+  const edit = {
+    key: 'edit',
+    label: t('edit'),
+    icon: Pencil,
+    onSelect: () => {
+      actions.onEdit(employee);
+    },
+  };
+  // Your own account cannot be deactivated (or reactivated) from here: only Edit is offered.
+  if (isSelf) return <RowMenuTrigger items={[edit]} />;
   return (
-    <DropdownMenu
-      trigger={
-        <IconButton label={t('actions')}>
-          <Icon icon={Ellipsis} />
-        </IconButton>
-      }
+    <RowMenuTrigger
       items={[
-        {
-          key: 'edit',
-          label: t('edit'),
-          icon: Pencil,
-          onSelect: () => {
-            actions.onEdit(employee);
-          },
-        },
+        edit,
         {
           key: 'toggle',
           label: active ? t('deactivate') : t('activate'),
@@ -87,6 +88,20 @@ function RowMenu({ employee, actions }: { employee: EmployeeRow; actions: RowAct
           },
         },
       ]}
+    />
+  );
+}
+
+function RowMenuTrigger({ items }: { items: ComponentProps<typeof DropdownMenu>['items'] }) {
+  const { t } = useTranslation('employees');
+  return (
+    <DropdownMenu
+      trigger={
+        <IconButton label={t('actions')}>
+          <Icon icon={Ellipsis} />
+        </IconButton>
+      }
+      items={items}
     />
   );
 }

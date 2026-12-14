@@ -162,6 +162,8 @@ export const en = {
     hireDate: 'Hire date',
     activeAccount: 'Active account',
     activeAccountHelp: 'The employee can sign in and check in.',
+    ownRoleLocked: 'You can’t change your own role.',
+    ownAccountLocked: 'You can’t deactivate your own account.',
     cancel: 'Cancel',
     submitAdd: 'Add employee',
     submitSave: 'Save',

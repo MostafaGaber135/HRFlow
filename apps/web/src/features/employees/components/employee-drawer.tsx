@@ -11,6 +11,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { fieldMessage } from '@/features/auth/field-message';
+import { useIsSelf } from '../hooks/use-is-self';
 import { initialValues, useEmployeeForm } from '../hooks/use-employee-form';
 
 const FORM_ID = 'employee-form';
@@ -66,15 +67,16 @@ interface EmployeeFormProps {
 
 function EmployeeForm({ defaults, employeeId, options, onDone }: EmployeeFormProps) {
   const { form, submit, messages } = useEmployeeForm(defaults, employeeId, onDone);
+  const isSelf = useIsSelf()(employeeId);
   const { errors } = form.formState;
   return (
     <form id={FORM_ID} noValidate className="grid gap-4" onSubmit={(event) => void submit(event)}>
       <NameFields form={form} messages={messages} errors={errors} />
       <ContactFields form={form} messages={messages} errors={errors} />
       <div className="grid grid-cols-2 gap-4">
-        <OrganisationFields form={form} options={options} />
+        <OrganisationFields form={form} options={options} isSelf={isSelf} />
       </div>
-      <HireAndStatusFields form={form} />
+      <HireAndStatusFields form={form} isSelf={isSelf} />
     </form>
   );
 }
@@ -144,9 +146,11 @@ function ContactFields({ form, messages, errors }: FieldGroupProps) {
 function OrganisationFields({
   form,
   options,
+  isSelf,
 }: {
   form: Form;
   options: EmployeeFormOptions | undefined;
+  isSelf: boolean;
 }) {
   const { t } = useTranslation('employees');
   const { locale } = useLocale();
@@ -163,22 +167,44 @@ function OrganisationFields({
           </Select>
         )}
       </Field>
-      <Field label={t('role')}>
-        {(control) => (
-          <Select {...control} {...form.register('roleId')}>
-            {options?.roles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.name[locale]}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
+      <RoleField form={form} options={options} isSelf={isSelf} />
     </>
   );
 }
 
-function HireAndStatusFields({ form }: { form: Form }) {
+function RoleField({
+  form,
+  options,
+  isSelf,
+}: {
+  form: Form;
+  options: EmployeeFormOptions | undefined;
+  isSelf: boolean;
+}) {
+  const { t } = useTranslation('employees');
+  const { locale } = useLocale();
+  return (
+    <Field label={t('role')} help={isSelf ? t('ownRoleLocked') : undefined}>
+      {(control) => (
+        // Your own role is shown but not registered, so the form keeps sending the current one unchanged.
+        <Select
+          {...control}
+          {...(isSelf
+            ? { disabled: true, value: form.getValues('roleId') }
+            : form.register('roleId'))}
+        >
+          {options?.roles.map((role) => (
+            <option key={role.id} value={role.id}>
+              {role.name[locale]}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
+  );
+}
+
+function HireAndStatusFields({ form, isSelf }: { form: Form; isSelf: boolean }) {
   const { t } = useTranslation('employees');
   return (
     <>
@@ -190,10 +216,17 @@ function HireAndStatusFields({ form }: { form: Form }) {
         name="active"
         render={({ field }) => (
           <label className="flex items-start gap-3">
-            <Switch className="mt-px" checked={field.value} onCheckedChange={field.onChange} />
+            <Switch
+              className="mt-px"
+              checked={field.value}
+              disabled={isSelf}
+              onCheckedChange={field.onChange}
+            />
             <span className="grid leading-[1.4]">
               <b>{t('activeAccount')}</b>
-              <small className="text-ink-muted">{t('activeAccountHelp')}</small>
+              <small className="text-ink-muted">
+                {isSelf ? t('ownAccountLocked') : t('activeAccountHelp')}
+              </small>
             </span>
           </label>
         )}
