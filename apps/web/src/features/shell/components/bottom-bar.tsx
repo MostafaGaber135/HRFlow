@@ -7,7 +7,7 @@ import { Icon } from '@/components/ui/icon';
 import { cn } from '@/lib/cn';
 import { useSignedInUser } from '../hooks/use-signed-in-user';
 import { useUnreadCount } from '../hooks/use-unread-count';
-import { BOTTOM_BAR_SLOTS, navigationFor, workspaceFor } from '../navigation';
+import { bottomBarFor } from '../navigation';
 import { UnreadBadge } from './notification-bell';
 
 const ITEM_CLASS =
@@ -20,11 +20,7 @@ export function BottomBar() {
   const { user } = useSignedInUser();
   const unread = useUnreadCount();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const selfService = workspaceFor(user.permissions) === 'self';
-  const items = navigationFor(user.permissions)
-    .flatMap((group) => group.items)
-    // Capped at four slots as in the design (see BOTTOM_BAR_SLOTS); extra items stay in the desktop sidebar.
-    .slice(0, selfService ? BOTTOM_BAR_SLOTS - 1 : BOTTOM_BAR_SLOTS);
+  const { items, alertsSlot: selfService } = bottomBarFor(user.permissions);
   return (
     <nav
       aria-label={t('bottomNavigation')}
