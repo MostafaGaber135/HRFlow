@@ -30,7 +30,10 @@ docs/                  design system, prototype, reference screens
 
 Requirements: Node 22+, pnpm 12, Docker.
 
+The working copy lives at `C:\dev\hrflow`. Keep it outside OneDrive or any other synced folder: syncing `node_modules` and the Postgres bind files slows installs and can lock files mid-build. Nothing in the repo depends on that path; every command below runs from the repo root.
+
 ```bash
+cd C:/dev/hrflow
 cp .env.example .env        # then replace the JWT secrets (command is in the file)
 pnpm install                # installs, builds @hrflow/shared, generates the Prisma client
 pnpm db:up                  # PostgreSQL + Redis on localhost
