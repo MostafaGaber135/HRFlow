@@ -8,6 +8,7 @@ const TOKEN_TEXT_SIZES = [
   'display-md',
   'title-lg',
   'title-md',
+  'card-title',
   'title-sm',
   'body',
   'body-sm',

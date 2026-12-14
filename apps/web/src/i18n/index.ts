@@ -28,6 +28,8 @@ export function createI18n(initialLocale: AppLocale = DEFAULT_LOCALE) {
       'table',
       'roles',
       'employees',
+      'attendance',
+      'team',
     ],
     interpolation: { escapeValue: false },
     initAsync: false,

@@ -11,6 +11,8 @@ import {
 import { Toaster } from '@/components/ui/toast';
 import { isPreviewSlug } from '@/features/design-system/preview-catalog';
 import { THEMES, type Theme } from './providers/theme-provider';
+import { HomePage } from '@/features/attendance/pages/home-page';
+import { TeamAttendancePage } from '@/features/attendance/pages/team-attendance-page';
 import { EmployeesPage } from '@/features/employees/pages/employees-page';
 import { RolesPermissionsPage } from '@/features/roles/pages/roles-permissions-page';
 import {
@@ -35,12 +37,12 @@ const rootRoute = createRootRoute({
 const authRoutes = createAuthRoutes(rootRoute);
 const appLayoutRoute = createAppLayoutRoute(rootRoute);
 const appPageRoutes = [
-  createUpcomingRoute(appLayoutRoute, '/home', 'home', 5),
+  createPageRoute(appLayoutRoute, '/home', HomePage),
   createUpcomingRoute(appLayoutRoute, '/leave/new', 'newLeave', 6),
   createUpcomingRoute(appLayoutRoute, '/requests', 'myRequests', 6),
   createUpcomingRoute(appLayoutRoute, '/dashboard', 'dashboard', 7),
   createUpcomingRoute(appLayoutRoute, '/approvals', 'approvals', 6),
-  createUpcomingRoute(appLayoutRoute, '/team', 'teamAttendance', 5),
+  createPageRoute(appLayoutRoute, '/team', TeamAttendancePage),
   createUpcomingRoute(appLayoutRoute, '/reports', 'reports', 7),
   createPageRoute(appLayoutRoute, '/admin/employees', EmployeesPage),
   createPageRoute(appLayoutRoute, '/admin/roles', RolesPermissionsPage),

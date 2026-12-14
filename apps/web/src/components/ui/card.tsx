@@ -16,7 +16,7 @@ export function CardHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 border-b border-border px-5 py-4',
+        'flex items-center justify-between gap-3 border-b border-border px-5 py-4 max-phone:px-4 max-phone:py-3.5',
         className,
       )}
       {...props}
@@ -29,5 +29,5 @@ export function CardTitle({ className, ...props }: ComponentProps<'h3'>) {
 }
 
 export function CardBody({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('p-5', className)} {...props} />;
+  return <div className={cn('p-5 max-phone:p-4', className)} {...props} />;
 }
