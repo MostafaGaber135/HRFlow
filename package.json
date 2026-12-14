@@ -1,0 +1,47 @@
+{
+  "name": "hrflow",
+  "private": true,
+  "description": "HRFlow: multi-tenant HR and attendance SaaS (Arabic-first, RTL).",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --parallel --filter ./apps/* dev",
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @hrflow/api db:migrate",
+    "db:seed": "pnpm --filter @hrflow/api db:seed",
+    "db:reset": "pnpm --filter @hrflow/api db:reset",
+    "prepare": "husky",
+    "postinstall": "pnpm --filter @hrflow/shared build"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml,css,html}": [
+      "prettier --write"
+    ]
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}
