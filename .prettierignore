@@ -6,3 +6,5 @@ apps/api/src/generated
 apps/api/prisma/migrations
 docs/design
 docs/*.pdf
+# Verbatim copy of docs/design/tokens.css (checked byte-for-byte by tokens.test.ts)
+apps/web/src/styles/tokens.css
