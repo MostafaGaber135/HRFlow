@@ -1,0 +1,164 @@
+// Reading leave requests and talking about them: form options, My requests, one request's detail, comments and
+// the attachment download. Every lookup is filtered by what the caller may see, so a foreign id is "not found".
+import type { Readable } from 'node:stream';
+import { Injectable } from '@nestjs/common';
+import {
+  LEAVE_LIST_LIMIT,
+  isoDateInTimeZone,
+  yearOf,
+  type LeaveCommentInput,
+  type LeaveFormOptions,
+  type LeaveListQuery,
+  type LeaveRequestDetail,
+  type LeaveRequestList,
+} from '@hrflow/shared';
+import { loadAttendancePolicy } from '../attendance/attendance-policy.js';
+import type { AuthenticatedUser } from '../auth/authenticated-user.js';
+import { ApiException } from '../common/api-exception.js';
+import { Clock } from '../common/clock.js';
+import { requireCompanyId } from '../tenancy/request-context.js';
+import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
+import { AttachmentStorage } from './attachment-storage.js';
+import { visibleTo } from './leave-access.js';
+import { loadBalances } from './leave-balances.js';
+import {
+  LEAVE_ACTION_PREFIX,
+  LEAVE_ENTITY,
+  notifyAboutLeave,
+  recordLeaveEvents,
+  reviewersOf,
+} from './leave-events.js';
+import {
+  DETAIL_SELECT,
+  HISTORY_SELECT,
+  PERSON_SELECT,
+  SUMMARY_SELECT,
+  toDetail,
+  toPerson,
+  toSummary,
+} from './leave-mapper.js';
+
+export interface AttachmentDownload {
+  name: string;
+  mimeType: string;
+  stream: Readable;
+}
+
+@Injectable()
+export class LeaveRequestsService {
+  constructor(
+    private readonly tenant: TenantPrismaService,
+    private readonly clock: Clock,
+    private readonly storage: AttachmentStorage,
+  ) {}
+
+  async formOptions(actor: AuthenticatedUser): Promise<LeaveFormOptions> {
+    const { timeZone, calendar } = await loadAttendancePolicy(this.tenant.db);
+    const today = isoDateInTimeZone(this.clock.now(), timeZone);
+    const year = yearOf(today);
+    const [company, person, balances] = await Promise.all([
+      this.tenant.db.company.findFirstOrThrow({ select: { attachmentsAllowed: true } }),
+      this.tenant.db.user.findFirstOrThrow({
+        where: { id: actor.id },
+        select: { manager: { select: PERSON_SELECT } },
+      }),
+      loadBalances(this.tenant.db, actor.id, [year, year + 1]),
+    ]);
+    return {
+      today,
+      calendar: {
+        workingWeekdays: [...calendar.workingWeekdays],
+        holidays: [...calendar.holidays],
+      },
+      balances,
+      approver: person.manager ? toPerson(person.manager) : null,
+      attachmentsAllowed: company.attachmentsAllowed,
+    };
+  }
+
+  async list(actor: AuthenticatedUser, query: LeaveListQuery): Promise<LeaveRequestList> {
+    const where = { userId: actor.id, ...(query.status ? { status: query.status } : {}) };
+    const [rows, total] = await Promise.all([
+      this.tenant.db.leaveRequest.findMany({
+        where,
+        select: SUMMARY_SELECT,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: LEAVE_LIST_LIMIT,
+      }),
+      this.tenant.db.leaveRequest.count({ where }),
+    ]);
+    return { items: rows.map(toSummary), total };
+  }
+
+  async detail(actor: AuthenticatedUser, id: string): Promise<LeaveRequestDetail> {
+    const row = await this.tenant.db.leaveRequest.findFirst({
+      where: { id, AND: [visibleTo(actor)] },
+      select: DETAIL_SELECT,
+    });
+    if (!row) throw new ApiException('NOT_FOUND');
+    const history = await this.tenant.db.auditLog.findMany({
+      where: {
+        entityType: LEAVE_ENTITY,
+        entityId: id,
+        action: { startsWith: LEAVE_ACTION_PREFIX },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: HISTORY_SELECT,
+    });
+    const own = row.userId === actor.id;
+    return toDetail(row, history, {
+      canDecide: !own && row.status === 'pending',
+      canSubmit: own && row.status === 'draft' && actor.permissions.has('lv.req'),
+    });
+  }
+
+  async comment(actor: AuthenticatedUser, id: string, input: LeaveCommentInput): Promise<void> {
+    const now = this.clock.now();
+    await this.tenant.db.$transaction(async (tx) => {
+      const request = await tx.leaveRequest.findFirst({
+        where: { id, AND: [visibleTo(actor)] },
+        select: { userId: true, code: true, status: true },
+      });
+      if (!request) throw new ApiException('NOT_FOUND');
+      await tx.requestComment.create({
+        data: {
+          companyId: requireCompanyId(),
+          requestId: id,
+          authorId: actor.id,
+          body: input.body,
+          createdAt: now,
+        },
+      });
+      const entry = { event: 'commented', before: request.status, after: request.status } as const;
+      await recordLeaveEvents(tx, actor.id, id, now, [entry]);
+      if (request.status === 'draft') return;
+      // The other side hears about it: the owner when a reviewer writes, the reviewers when the owner does.
+      const own = request.userId === actor.id;
+      await notifyAboutLeave(tx, {
+        recipientIds: own ? await reviewersOf(tx, actor.id) : [request.userId],
+        messageKey: 'leave.commented',
+        params: { actorId: actor.id, requestCode: request.code },
+        tone: 'info',
+        requestId: id,
+        at: now,
+      });
+    });
+  }
+
+  async attachment(actor: AuthenticatedUser, id: string): Promise<AttachmentDownload> {
+    const row = await this.tenant.db.leaveRequest.findFirst({
+      where: { id, AND: [visibleTo(actor)] },
+      select: {
+        attachmentStorageKey: true,
+        attachmentOriginalName: true,
+        attachmentMimeType: true,
+      },
+    });
+    if (!row?.attachmentStorageKey || !row.attachmentMimeType) throw new ApiException('NOT_FOUND');
+    return {
+      name: row.attachmentOriginalName ?? 'attachment',
+      mimeType: row.attachmentMimeType,
+      stream: await this.storage.open(row.attachmentStorageKey),
+    };
+  }
+}

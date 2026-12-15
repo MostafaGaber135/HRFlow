@@ -6,6 +6,7 @@ import {
   RECENT_REQUESTS_LIMIT,
   isoDateInTimeZone,
   leaveTypeKeySchema,
+  yearOf,
   type LeaveBalanceSummary,
   type LeaveOverview,
   type RecentRequest,
@@ -13,9 +14,10 @@ import {
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { Clock } from '../common/clock.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
+import { loadBalances } from './leave-balances.js';
+import { toIsoDate } from './leave-mapper.js';
 
-const toIsoDate = (date: Date) => date.toISOString().slice(0, 10);
-const YEAR_LENGTH = 4;
+const NO_BALANCE = { totalDays: 0, usedDays: 0, remainingDays: 0 };
 
 @Injectable()
 export class LeaveOverviewService {
@@ -26,9 +28,7 @@ export class LeaveOverviewService {
 
   async overview(actor: AuthenticatedUser): Promise<LeaveOverview> {
     const company = await this.tenant.db.company.findFirstOrThrow({ select: { timeZone: true } });
-    const year = Number(
-      isoDateInTimeZone(this.clock.now(), company.timeZone).slice(0, YEAR_LENGTH),
-    );
+    const year = yearOf(isoDateInTimeZone(this.clock.now(), company.timeZone));
     const [balances, recent] = await Promise.all([
       this.balances(actor.id, year),
       this.recent(actor.id),
@@ -37,21 +37,11 @@ export class LeaveOverviewService {
   }
 
   private async balances(userId: string, year: number): Promise<LeaveBalanceSummary[]> {
-    const rows = await this.tenant.db.leaveBalance.findMany({
-      where: { userId, year, leaveType: { key: { in: [...HOME_BALANCE_TYPES] } } },
-      select: {
-        allowanceDays: true,
-        carriedOverDays: true,
-        usedDays: true,
-        leaveType: { select: { key: true } },
-      },
-    });
-    const byType = new Map(rows.map((row) => [row.leaveType.key, row]));
+    const balances = await loadBalances(this.tenant.db, userId, [year]);
     return HOME_BALANCE_TYPES.map((type) => {
-      const row = byType.get(type);
-      const totalDays = row ? row.allowanceDays + row.carriedOverDays : 0;
-      const usedDays = row?.usedDays ?? 0;
-      return { type, totalDays, usedDays, remainingDays: totalDays - usedDays };
+      const found = balances.find((balance) => balance.type === type);
+      const { totalDays, usedDays, remainingDays } = found ?? NO_BALANCE;
+      return { type, totalDays, usedDays, remainingDays };
     });
   }
 

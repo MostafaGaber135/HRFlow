@@ -17,13 +17,11 @@ import { Clock } from '../common/clock.js';
 import { isUniqueViolation } from '../common/prisma-errors.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
-import { TenantPrismaService, type TenantClient } from '../tenancy/tenant-prisma.service.js';
+import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { ATTENDANCE_RECORD_SELECT, toAttendanceRecord } from './attendance-mapper.js';
 import { loadAttendancePolicy, type AttendancePolicy } from './attendance-policy.js';
 import { checkLocation } from './check-in-rules.js';
 import { asDbDate } from './day-status.js';
-
-type TenantTransaction = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
 
 const MINUTES_PER_HOUR = 60;
 

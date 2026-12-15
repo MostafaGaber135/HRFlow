@@ -1,0 +1,413 @@
+// Leave API on a real database with a pinned clock (Mon 14 Dec 2026): drafts and submissions, the rules the
+// server enforces, who sees and decides what, balances under concurrency, comments, attachments and tenancy.
+import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  ATTACHMENT_MAX_BYTES,
+  type LeaveFormOptions,
+  type LeaveOverview,
+  type LeaveRequestDetail,
+  type LeaveRequestList,
+  type PendingApprovals,
+  type SessionUser,
+} from '@hrflow/shared';
+import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { Clock } from '../src/common/clock.js';
+import {
+  createTestApp,
+  signInAs,
+  signUpCompany,
+  type SignedInCompany,
+  type TestApp,
+} from './support/test-app.js';
+
+interface Person {
+  token: string;
+  id: string;
+}
+
+const MONDAY = new Date('2026-12-14T06:52:10Z');
+const AN_HOUR_LATER = new Date('2026-12-14T07:52:10Z');
+const PDF = Buffer.from('%PDF-1.7\nmedical report');
+const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
+
+let testApp: TestApp;
+let companyA: SignedInCompany;
+let companyB: SignedInCompany;
+let manager: Person;
+let otherManager: Person;
+let foreignAdmin: Person;
+let now: MockInstance<Clock['now']>;
+
+const companyIdOf = (company: SignedInCompany) => company.session.user.company.id;
+const adminA = (): Person => ({
+  token: companyA.session.accessToken,
+  id: companyA.session.user.id,
+});
+
+async function person(
+  company: SignedInCompany,
+  roleKey: 'employee' | 'manager',
+  managerId?: string,
+): Promise<Person> {
+  const token = await signInAs(testApp, company, roleKey);
+  const me = await testApp.http.get('/api/auth/me').set('Authorization', `Bearer ${token}`);
+  const { id } = me.body as SessionUser;
+  if (managerId) await testApp.prisma.user.update({ where: { id }, data: { managerId } });
+  return { token, id };
+}
+/** A fresh employee who reports to `manager`, so tests do not share balances or dates. */
+const employee = () => person(companyA, 'employee', manager.id);
+
+const get = (who: Person, path: string) =>
+  testApp.http.get(`/api/leave${path}`).set('Authorization', `Bearer ${who.token}`);
+const post = (who: Person, path: string, body: object = {}) =>
+  testApp.http.post(`/api/leave${path}`).set('Authorization', `Bearer ${who.token}`).send(body);
+
+const FORM = {
+  type: 'annual',
+  from: '2026-12-20',
+  to: '2026-12-22',
+  reason: 'Family trip',
+  intent: 'submit',
+};
+function create(who: Person, change: Partial<typeof FORM> = {}) {
+  const request = testApp.http
+    .post('/api/leave/requests')
+    .set('Authorization', `Bearer ${who.token}`);
+  for (const [name, value] of Object.entries({ ...FORM, ...change }))
+    void request.field(name, value);
+  return request;
+}
+async function created(who: Person, change: Partial<typeof FORM> = {}) {
+  return (await create(who, change).expect(201)).body as LeaveRequestDetail;
+}
+const usedDays = async (who: Person, type: string) =>
+  ((await get(who, '/overview')).body as LeaveOverview).balances.find((row) => row.type === type)
+    ?.usedDays;
+const notices = (who: Person, messageKey: string) =>
+  testApp.prisma.notification.findMany({ where: { recipientId: who.id, messageKey } });
+
+beforeAll(async () => {
+  testApp = await createTestApp();
+  now = vi.spyOn(testApp.app.get(Clock), 'now').mockReturnValue(MONDAY);
+  companyA = await signUpCompany(testApp, { companyName: 'Leave A' });
+  companyB = await signUpCompany(testApp, { companyName: 'Leave B' });
+  manager = await person(companyA, 'manager');
+  otherManager = await person(companyA, 'manager');
+  foreignAdmin = { token: companyB.session.accessToken, id: companyB.session.user.id };
+});
+
+afterAll(async () => {
+  vi.restoreAllMocks();
+  rmSync(resolve(testApp.environment.UPLOAD_DIR), { recursive: true, force: true });
+  await testApp.close();
+});
+
+describe('form options', () => {
+  it('gives today, the calendar, this and next year balances and the approver', async () => {
+    const ahmed = await employee();
+    const body = (await get(ahmed, '/requests/form-options').expect(200)).body as LeaveFormOptions;
+    expect(body.today).toBe('2026-12-14');
+    expect(body.calendar.workingWeekdays).toEqual([0, 1, 2, 3, 4]);
+    expect(body.approver?.id).toBe(manager.id);
+    expect(body.balances.map((row) => [row.type, row.year, row.remainingDays])).toEqual([
+      ['annual', 2026, 21],
+      ['annual', 2027, 21],
+      ['sick', 2026, 15],
+      ['sick', 2027, 15],
+      ['casual', 2026, 6],
+      ['casual', 2027, 6],
+    ]);
+  });
+});
+
+describe('creating a request', () => {
+  it('counts the days itself, numbers it, tells the manager and keeps a history', async () => {
+    const ahmed = await employee();
+    const request = await created(ahmed, { from: '2026-12-23', to: '2026-12-27' });
+    expect(request).toMatchObject({
+      status: 'pending',
+      days: 3,
+      employee: { id: ahmed.id },
+      lineManager: { id: manager.id },
+      viewer: { canDecide: false, canSubmit: false },
+    });
+    expect(request.code).toMatch(/^R-\d+$/);
+    expect(request.history.map((entry) => entry.event)).toEqual(['submitted', 'created']);
+    const [notice] = await notices(manager, 'leave.submitted');
+    expect(notice?.params).toEqual({
+      actorId: ahmed.id,
+      leaveType: 'annual',
+      requestCode: request.code,
+    });
+  });
+
+  it.each([
+    ['past dates', { from: '2026-12-13', to: '2026-12-15' }, 422, 'LEAVE_IN_PAST'],
+    ['a weekend only', { from: '2026-12-25', to: '2026-12-26' }, 422, 'NO_WORKING_DAYS'],
+    ['too many days', { type: 'casual', to: '2026-12-31' }, 422, 'INSUFFICIENT_BALANCE'],
+    ['no reason', { reason: ' ' }, 400, 'VALIDATION_FAILED'],
+    ['a reversed range', { to: '2026-12-19' }, 400, 'VALIDATION_FAILED'],
+    ['a far year', { from: '2028-12-20', to: '2028-12-20' }, 400, 'VALIDATION_FAILED'],
+    ['an unknown type', { type: 'sabbatical' }, 400, 'VALIDATION_FAILED'],
+  ])('refuses %s', async (_label, change, status, code) => {
+    const response = await create(await employee(), change).expect(status);
+    expect(response.body).toMatchObject({ code });
+  });
+
+  it('refuses days that another live request already holds', async () => {
+    const ahmed = await employee();
+    await created(ahmed);
+    const overlap = await create(ahmed, { from: '2026-12-22', to: '2026-12-23' }).expect(409);
+    expect(overlap.body).toMatchObject({ code: 'LEAVE_OVERLAP' });
+  });
+
+  it('lets only one of two identical requests sent together through', async () => {
+    const ahmed = await employee();
+    const statuses = (await Promise.all([create(ahmed), create(ahmed)])).map((r) => r.status);
+    expect(statuses.sort()).toEqual([201, 409]);
+  });
+
+  it('does not limit unpaid leave by a balance', async () => {
+    const request = await created(await employee(), { type: 'unpaid', to: '2027-02-28' });
+    expect(request.days).toBeGreaterThan(40);
+  });
+
+  it('sends the request to the company admins when there is no line manager', async () => {
+    const loner = await person(companyA, 'employee');
+    const request = await created(loner);
+    expect(request.lineManager).toBeNull();
+    const sent = await notices(adminA(), 'leave.submitted');
+    expect(sent.map((notice) => notice.entityId)).toContain(request.id);
+  });
+
+  it('asks for an attachment beyond two days when the leave type requires one', async () => {
+    const where = { companyId: companyIdOf(companyA), key: 'sick' };
+    await testApp.prisma.leaveType.updateMany({ where, data: { requiresAttachment: true } });
+    const ahmed = await employee();
+    const refused = await create(ahmed, { type: 'sick' }).expect(422);
+    expect(refused.body).toMatchObject({ code: 'ATTACHMENT_REQUIRED' });
+    await create(ahmed, { type: 'sick', to: '2026-12-21' }).expect(201);
+    await testApp.prisma.leaveType.updateMany({ where, data: { requiresAttachment: false } });
+  });
+});
+
+describe('drafts', () => {
+  it('stay private to their owner until submitted, then can be submitted only once', async () => {
+    const ahmed = await employee();
+    const draft = await created(ahmed, { intent: 'draft', reason: '' });
+    expect(draft).toMatchObject({ status: 'draft', viewer: { canSubmit: true } });
+    await get(manager, `/requests/${draft.id}`).expect(404);
+    await post(manager, `/approvals/${draft.id}/approve`).expect(404);
+    await post(manager, `/requests/${draft.id}/submit`).expect(404);
+
+    const sent = await post(ahmed, `/requests/${draft.id}/submit`).expect(200);
+    expect(sent.body).toMatchObject({ status: 'pending', viewer: { canSubmit: false } });
+    await get(manager, `/requests/${draft.id}`).expect(200);
+    const again = await post(ahmed, `/requests/${draft.id}/submit`).expect(409);
+    expect(again.body).toMatchObject({ code: 'REQUEST_STATE_CHANGED' });
+  });
+
+  it('are checked again when submitted', async () => {
+    const ahmed = await employee();
+    const draft = await created(ahmed, { intent: 'draft' });
+    await created(ahmed);
+    const refused = await post(ahmed, `/requests/${draft.id}/submit`).expect(409);
+    expect(refused.body).toMatchObject({ code: 'LEAVE_OVERLAP' });
+  });
+});
+
+describe('my requests', () => {
+  it('lists only your own, newest first, filtered by status', async () => {
+    const ahmed = await employee();
+    const draft = await created(ahmed, { intent: 'draft' });
+    const sent = await created(ahmed);
+    const codes = async (query: string) =>
+      ((await get(ahmed, `/requests${query}`).expect(200)).body as LeaveRequestList).items.map(
+        (item) => item.code,
+      );
+    expect((await codes('')).sort()).toEqual([draft.code, sent.code].sort());
+    expect(await codes('?status=draft')).toEqual([draft.code]);
+    expect(await codes('?status=approved')).toEqual([]);
+    await get(ahmed, '/requests?status=unknown').expect(400);
+  });
+});
+
+describe('approvals', () => {
+  it('show a manager their own team, an admin the company, and an employee nothing', async () => {
+    const ahmed = await employee();
+    const request = await created(ahmed);
+    const queue = async (who: Person) =>
+      ((await get(who, '/approvals').expect(200)).body as PendingApprovals).items.map((i) => i.id);
+    expect(await queue(manager)).toContain(request.id);
+    expect(await queue(otherManager)).not.toContain(request.id);
+    expect(await queue(adminA())).toContain(request.id);
+    expect(await queue(foreignAdmin)).toEqual([]);
+    await get(ahmed, '/approvals').expect(403);
+    await get(ahmed, '/approvals/count').expect(403);
+    const { pending } = (await get(manager, '/approvals/count')).body as { pending: number };
+    expect(pending).toBe((await queue(manager)).length);
+  });
+
+  it('charge the balance once, record the comment and tell the employee', async () => {
+    const ahmed = await employee();
+    const request = await created(ahmed);
+    now.mockReturnValue(AN_HOUR_LATER);
+    const path = `/approvals/${request.id}/approve`;
+    const approved = (await post(manager, path, { comment: 'Enjoy' }).expect(200))
+      .body as LeaveRequestDetail;
+    expect(approved).toMatchObject({ status: 'approved', decision: { by: { id: manager.id } } });
+    expect(approved.comments.map((comment) => comment.body)).toEqual(['Enjoy']);
+    expect(approved.history.map((entry) => entry.event)).toEqual([
+      'commented',
+      'approved',
+      'submitted',
+      'created',
+    ]);
+    expect(await usedDays(ahmed, 'annual')).toBe(3);
+    expect(await notices(ahmed, 'leave.approved')).toHaveLength(1);
+
+    now.mockReturnValue(MONDAY);
+    const again = await post(manager, path).expect(409);
+    expect(again.body).toMatchObject({ code: 'REQUEST_STATE_CHANGED' });
+    expect(await usedDays(ahmed, 'annual')).toBe(3);
+  });
+
+  it('charge once when two reviewers approve at the same moment', async () => {
+    const ahmed = await employee();
+    const { id } = await created(ahmed);
+    const results = await Promise.all(
+      [manager, adminA()].map((who) => post(who, `/approvals/${id}/approve`)),
+    );
+    expect(results.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(await usedDays(ahmed, 'annual')).toBe(3);
+  });
+
+  it('never overspend: the second approval is refused and stays pending', async () => {
+    const ahmed = await employee();
+    const days = { type: 'casual', from: '2026-12-20', to: '2026-12-23' };
+    const first = await created(ahmed, days);
+    const second = await created(ahmed, { ...days, from: '2026-12-27', to: '2026-12-30' });
+    await post(manager, `/approvals/${first.id}/approve`).expect(200);
+    const refused = await post(manager, `/approvals/${second.id}/approve`).expect(422);
+    expect(refused.body).toMatchObject({ code: 'INSUFFICIENT_BALANCE' });
+    const after = await get(manager, `/requests/${second.id}`).expect(200);
+    expect(after.body).toMatchObject({ status: 'pending', decision: null });
+    expect(await usedDays(ahmed, 'casual')).toBe(4);
+  });
+
+  it('need a comment to reject, and a rejection leaves the balance alone', async () => {
+    const ahmed = await employee();
+    const request = await created(ahmed);
+    const path = `/approvals/${request.id}/reject`;
+    const refused = await post(manager, path, { comment: '  ' }).expect(400);
+    expect(refused.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+    const rejected = await post(manager, path, { comment: 'Busy week' }).expect(200);
+    expect(rejected.body).toMatchObject({ status: 'rejected' });
+    expect(await usedDays(ahmed, 'annual')).toBe(0);
+    expect(await notices(ahmed, 'leave.rejected')).toHaveLength(1);
+    await created(ahmed);
+  });
+
+  it('are refused for your own request, another team, an employee and another company', async () => {
+    const own = await created(adminA(), { from: '2026-12-29', to: '2026-12-29' });
+    await post(adminA(), `/approvals/${own.id}/approve`).expect(403);
+    const ahmed = await employee();
+    const { id } = await created(ahmed);
+    await post(otherManager, `/approvals/${id}/approve`).expect(404);
+    await post(foreignAdmin, `/approvals/${id}/approve`).expect(404);
+    await post(ahmed, `/approvals/${id}/approve`).expect(403);
+    const after = await get(ahmed, `/requests/${id}`).expect(200);
+    expect(after.body).toMatchObject({ status: 'pending' });
+  });
+});
+
+describe('request detail and comments', () => {
+  it('are closed to colleagues, other teams and other companies', async () => {
+    const ahmed = await employee();
+    const { id } = await created(ahmed);
+    const colleague = await employee();
+    for (const stranger of [colleague, otherManager, foreignAdmin]) {
+      await get(stranger, `/requests/${id}`).expect(404);
+      await post(stranger, `/requests/${id}/comments`, { body: 'hi' }).expect(404);
+      await get(stranger, `/requests/${id}/attachment`).expect(404);
+    }
+    await get(ahmed, `/requests/${UNKNOWN_ID}`).expect(404);
+    await get(ahmed, '/requests/not-an-id').expect(400);
+    expect(await testApp.prisma.requestComment.count({ where: { requestId: id } })).toBe(0);
+  });
+
+  it('tell the other side about a comment', async () => {
+    const ahmed = await employee();
+    const { id } = await created(ahmed);
+    await post(manager, `/requests/${id}/comments`, { body: 'Who covers for you?' }).expect(201);
+    const reply = await post(ahmed, `/requests/${id}/comments`, { body: ' Mona ' }).expect(201);
+    const { comments } = reply.body as LeaveRequestDetail;
+    expect(comments.map((comment) => comment.body).sort()).toEqual(['Mona', 'Who covers for you?']);
+    expect(await notices(ahmed, 'leave.commented')).toHaveLength(1);
+    const heard = await notices(manager, 'leave.commented');
+    expect(heard.filter((notice) => notice.entityId === id)).toHaveLength(1);
+    await post(ahmed, `/requests/${id}/comments`, { body: '' }).expect(400);
+  });
+});
+
+describe('attachments', () => {
+  const uploads = () => {
+    const folder = resolve(testApp.environment.UPLOAD_DIR, companyIdOf(companyA));
+    return existsSync(folder) ? readdirSync(folder).length : 0;
+  };
+
+  it('come back byte for byte, as a download with the Arabic name, to owner and manager', async () => {
+    const ahmed = await employee();
+    const response = await create(ahmed, { type: 'sick' })
+      .attach('attachment', PDF, 'تقرير طبي.pdf')
+      .expect(201);
+    const request = response.body as LeaveRequestDetail;
+    expect(request.attachment).toEqual({ name: 'تقرير طبي.pdf', downloadable: true });
+    for (const reader of [ahmed, manager]) {
+      const file = await get(reader, `/requests/${request.id}/attachment`).expect(200);
+      expect(file.body).toEqual(PDF);
+      expect(file.headers).toMatchObject({
+        'content-type': 'application/pdf',
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'private, no-store',
+      });
+      expect(file.headers['content-disposition']).toBe(
+        `attachment; filename="attachment"; filename*=UTF-8''${encodeURIComponent('تقرير طبي.pdf')}`,
+      );
+    }
+    await get(foreignAdmin, `/requests/${request.id}/attachment`).expect(404);
+  });
+
+  it.each([
+    ['a script named .pdf', Buffer.from('<script>alert(1)</script>'), 'report.pdf', 422],
+    ['a PDF named .html', PDF, 'report.html', 422],
+    ['a file over 5 MB', Buffer.concat([PDF, Buffer.alloc(ATTACHMENT_MAX_BYTES)]), 'big.pdf', 413],
+  ])('refuse %s and keep nothing on disk', async (_label, content, name, status) => {
+    const before = uploads();
+    await create(await employee())
+      .attach('attachment', content, name)
+      .expect(status);
+    expect(uploads()).toBe(before);
+  });
+
+  it('are removed again when the request itself is refused', async () => {
+    const before = uploads();
+    await create(await employee(), { from: '2026-12-25', to: '2026-12-25' })
+      .attach('attachment', PDF, 'report.pdf')
+      .expect(422);
+    expect(uploads()).toBe(before);
+  });
+
+  it('never use the client path, and need a signed-in user', async () => {
+    const request = (
+      await create(await employee())
+        .attach('attachment', PDF, '../../evil.pdf')
+        .expect(201)
+    ).body as LeaveRequestDetail;
+    expect(request.attachment?.name).toBe('evil.pdf');
+    await testApp.http.get(`/api/leave/requests/${request.id}/attachment`).expect(401);
+    await testApp.http.post('/api/leave/requests').attach('attachment', PDF, 'a.pdf').expect(401);
+  });
+});

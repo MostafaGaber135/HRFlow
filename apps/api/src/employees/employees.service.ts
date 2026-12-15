@@ -18,11 +18,9 @@ import { ApiException } from '../common/api-exception.js';
 import { isUniqueViolation } from '../common/prisma-errors.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
-import { TenantPrismaService, type TenantClient } from '../tenancy/tenant-prisma.service.js';
+import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { assertCanManageRole } from './employee-access.js';
 import { EMPLOYEE_ROW_SELECT, toEmployeeRow } from './employee-mapper.js';
-
-type TenantTransaction = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
 
 /** New accounts get an unguessable password nobody knows; the person signs in after a password reset. */
 const UNUSABLE_PASSWORD_BYTES = 32;

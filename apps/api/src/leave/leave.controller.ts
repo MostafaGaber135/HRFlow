@@ -1,5 +1,5 @@
-// /api/leave: for now the home screen's read-only summary (lv.req). Requests and approvals come with the
-// leave screens.
+// /api/leave/overview: the home screen's read-only summary (lv.req). Requests and approvals have their own
+// controllers.
 import { Controller, Get } from '@nestjs/common';
 import type { LeaveOverview } from '@hrflow/shared';
 import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.js';
