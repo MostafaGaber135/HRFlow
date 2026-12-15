@@ -6,6 +6,7 @@ import { budgetFor } from './budgets';
 import { comparePngs, maskRegions, type Region } from './compare';
 import { recordResult, saveImages } from './report';
 import { MODES, openPrototype, prepareApp, referencePng, settle, type Mode } from './screen-steps';
+import { sampleRequestId } from './leave-fixtures';
 import { mockApi, SIGN_IN_SAMPLE, type MockScenario } from './screen-fixtures';
 
 const DEVICE_SCALE = 2;
@@ -46,6 +47,18 @@ async function waitForTeam(page: Page): Promise<void> {
   await page.getByRole('row').nth(7).waitFor();
 }
 
+async function waitForCalendar(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^14 (Dec|ديسمبر) 2026$/ }).waitFor();
+}
+
+async function waitForRows(page: Page): Promise<void> {
+  await page.getByText(/^(R-1051|medical-report\.pdf)$/).waitFor();
+}
+
+async function waitForFacts(page: Page): Promise<void> {
+  await page.getByText('medical-report.pdf').waitFor();
+}
+
 /** The table retries a failed load before it shows the error panel. */
 async function waitForRetryButton(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^(Try again|إعادة المحاولة)$/ }).waitFor();
@@ -62,7 +75,10 @@ const SCREENS: readonly ScreenCase[] = [
     scenario: { checkedIn: true },
     fill: openCheckout,
   },
+  { screen: '05-LeaveRequest', path: '/leave/new', role: 'employee', fill: waitForCalendar },
+  { screen: '06-MyRequests', path: '/requests', role: 'employee', fill: waitForRows },
   { screen: '07-ManagerDashboard', path: '/dashboard', role: 'manager', shellOnly: true },
+  { screen: '08-Approvals', path: '/approvals', role: 'manager', fill: waitForRows },
   { screen: '09-TeamAttendance', path: '/team', role: 'manager', fill: waitForTeam },
   {
     screen: '10-TeamAttendanceLoading',
@@ -77,6 +93,12 @@ const SCREENS: readonly ScreenCase[] = [
     role: 'manager',
     scenario: { team: 'error' },
     fill: waitForRetryButton,
+  },
+  {
+    screen: '13-RequestDetail',
+    path: `/approvals/${sampleRequestId('R-1052')}`,
+    role: 'manager',
+    fill: waitForFacts,
   },
   { screen: '15-AdminDashboard', path: '/dashboard', role: 'admin', shellOnly: true },
   { screen: '16-Employees', path: '/admin/employees', role: 'admin' },
@@ -100,7 +122,7 @@ async function appScreenshot(
   mode: Mode,
 ): Promise<{ png: Buffer; main?: Region }> {
   await prepareApp(page, mode);
-  await mockApi(page, entry.role, entry.scenario);
+  await mockApi(page, entry.role, { ...entry.scenario, locale: mode.locale });
   await page.goto(entry.path, {
     waitUntil: entry.scenario?.team === 'loading' ? 'load' : 'networkidle',
   });
