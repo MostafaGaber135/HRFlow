@@ -320,4 +320,4 @@ export const ar = {
     errorBody: 'حدث خطأ أثناء الاتصال بالخادم.',
     loading: 'تحميل',
   },
-} satisfies Messages & { common: Record<string, string> };
+} satisfies Messages & Record<'common' | 'team', Record<string, string>>;
