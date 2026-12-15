@@ -1,0 +1,141 @@
+// Contracts for leave requests: the new-request form, My requests, the approvals queue and the request detail
+// with its comments and history. `viewer` says what the server will let the reader do; it is not a grant.
+import { z } from 'zod';
+import { bilingualSchema, optionalFilter } from './common-schemas.js';
+import { leaveTypeKeySchema, requestStatusSchema } from './domain.js';
+import { leaveBalanceSchema } from './leave-overview.js';
+import {
+  isValidLeaveRange,
+  MAX_COMMENT_LENGTH,
+  MAX_LEAVE_REASON_LENGTH,
+  MIN_LEAVE_REASON_LENGTH,
+} from './leave-rules.js';
+import { isoDateSchema } from './working-days.js';
+
+export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+export const ATTACHMENT_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
+export const attachmentMimeTypeSchema = z.enum(ATTACHMENT_MIME_TYPES);
+export type AttachmentMimeType = z.infer<typeof attachmentMimeTypeSchema>;
+export const MAX_ATTACHMENT_NAME_LENGTH = 120;
+/** Name of the file part in the multipart form. */
+export const ATTACHMENT_FIELD = 'attachment';
+export const LEAVE_LIST_LIMIT = 100;
+
+/** "draft" keeps the request private to its owner; "submit" sends it to the line manager. */
+export const leaveIntentSchema = z.enum(['draft', 'submit']);
+export type LeaveIntent = z.infer<typeof leaveIntentSchema>;
+
+const reasonAndIntentSchema = z.object({
+  reason: z.string().trim().max(MAX_LEAVE_REASON_LENGTH),
+  intent: leaveIntentSchema,
+});
+
+export const leaveRequestInputSchema = reasonAndIntentSchema
+  .extend({ type: leaveTypeKeySchema, from: isoDateSchema, to: isoDateSchema })
+  .refine(isValidLeaveRange, { path: ['to'] })
+  .refine(({ intent, reason }) => intent === 'draft' || reason.length >= MIN_LEAVE_REASON_LENGTH, {
+    path: ['reason'],
+    // Checked even when the dates are missing, so the form can show both messages together.
+    when: ({ value }) => reasonAndIntentSchema.safeParse(value).success,
+  });
+export type LeaveRequestInput = z.infer<typeof leaveRequestInputSchema>;
+
+export const leavePersonSchema = z.object({ id: z.uuid(), name: bilingualSchema });
+export type LeavePerson = z.infer<typeof leavePersonSchema>;
+
+/** Everything the new-request form needs for its live preview. */
+export const leaveFormOptionsSchema = z.object({
+  today: isoDateSchema,
+  calendar: z.object({
+    workingWeekdays: z.array(z.number().int().min(0).max(6)),
+    holidays: z.array(isoDateSchema),
+  }),
+  /** Balances of this year and the next, so a period in January previews against its own year. */
+  balances: z.array(leaveBalanceSchema.extend({ year: z.number().int() })),
+  /** Null when the person has no line manager: the request then goes to the company admins. */
+  approver: leavePersonSchema.nullable(),
+  attachmentsAllowed: z.boolean(),
+});
+export type LeaveFormOptions = z.infer<typeof leaveFormOptionsSchema>;
+export type LeaveYearBalance = LeaveFormOptions['balances'][number];
+
+const requestSummarySchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  type: leaveTypeKeySchema,
+  from: isoDateSchema,
+  to: isoDateSchema,
+  days: z.number().int().min(0),
+  status: requestStatusSchema,
+  createdAt: z.iso.datetime(),
+});
+
+export const leaveListQuerySchema = z.object({ status: optionalFilter(requestStatusSchema) });
+export type LeaveListQuery = z.infer<typeof leaveListQuerySchema>;
+
+export const leaveRequestListSchema = z.object({
+  items: z.array(requestSummarySchema),
+  total: z.number().int().min(0),
+});
+export type LeaveRequestList = z.infer<typeof leaveRequestListSchema>;
+export type LeaveRequestSummary = LeaveRequestList['items'][number];
+
+const leaveEmployeeSchema = leavePersonSchema.extend({ department: bilingualSchema.nullable() });
+
+export const pendingApprovalsSchema = z.object({
+  items: z.array(
+    requestSummarySchema.extend({
+      employee: leaveEmployeeSchema,
+      reason: z.string(),
+      attachmentName: z.string().nullable(),
+    }),
+  ),
+  total: z.number().int().min(0),
+});
+export type PendingApprovals = z.infer<typeof pendingApprovalsSchema>;
+export type PendingApproval = PendingApprovals['items'][number];
+
+export const pendingCountSchema = z.object({ pending: z.number().int().min(0) });
+export type PendingCount = z.infer<typeof pendingCountSchema>;
+
+export const LEAVE_EVENTS = ['created', 'submitted', 'approved', 'rejected', 'commented'] as const;
+export const leaveEventSchema = z.enum(LEAVE_EVENTS);
+export type LeaveEvent = z.infer<typeof leaveEventSchema>;
+
+export const leaveRequestDetailSchema = requestSummarySchema.extend({
+  employee: leaveEmployeeSchema,
+  lineManager: leavePersonSchema.nullable(),
+  reason: z.string(),
+  submittedAt: z.iso.datetime().nullable(),
+  attachment: z.object({ name: z.string(), downloadable: z.boolean() }).nullable(),
+  decision: z.object({ by: leavePersonSchema.nullable(), at: z.iso.datetime() }).nullable(),
+  comments: z.array(
+    z.object({
+      id: z.uuid(),
+      author: leavePersonSchema,
+      body: z.string(),
+      at: z.iso.datetime(),
+    }),
+  ),
+  /** Newest first. */
+  history: z.array(
+    z.object({
+      id: z.uuid(),
+      event: leaveEventSchema,
+      actor: leavePersonSchema.nullable(),
+      at: z.iso.datetime(),
+    }),
+  ),
+  viewer: z.object({ canDecide: z.boolean(), canSubmit: z.boolean() }),
+});
+export type LeaveRequestDetail = z.infer<typeof leaveRequestDetailSchema>;
+
+export const leaveRequestIdSchema = z.uuid();
+
+const commentText = z.string().trim().max(MAX_COMMENT_LENGTH);
+export const leaveCommentSchema = z.object({ body: commentText.min(1) });
+export type LeaveCommentInput = z.infer<typeof leaveCommentSchema>;
+export const approveLeaveSchema = z.object({ comment: commentText.default('') });
+/** Rejecting always explains why. */
+export const rejectLeaveSchema = z.object({ comment: commentText.min(1) });
+export type LeaveDecisionInput = z.infer<typeof approveLeaveSchema>;
