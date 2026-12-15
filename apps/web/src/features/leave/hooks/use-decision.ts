@@ -1,0 +1,56 @@
+// Approve or reject with its toasts. Rejecting needs a comment: the error appears under the field and nothing
+// is sent. `request` is any row or detail that names the person and the request code.
+import type { LeavePerson } from '@hrflow/shared';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
+import { notify } from '@/components/ui/toast';
+import { errorKey } from '@/lib/known-error';
+import { useDecideLeave, type LeaveDecision } from '../api/leave-api';
+
+interface DecidableRequest {
+  id: string;
+  code: string;
+  employee: LeavePerson;
+}
+
+export function useDecision(request: DecidableRequest) {
+  const { t } = useTranslation(['leave', 'errors']);
+  const { locale } = useLocale();
+  const decide = useDecideLeave();
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState<string | undefined>();
+
+  const send = (outcome: LeaveDecision['outcome']) => {
+    if (outcome === 'reject' && !comment.trim()) {
+      setError(t('rejectReasonRequired'));
+      return;
+    }
+    const onSuccess = () => {
+      const detail = `${request.employee.name[locale]} · ${request.code}`;
+      if (outcome === 'approve') notify.success(t('approvedToast'), detail);
+      else notify.warning(t('rejectedToast'), detail);
+    };
+    const onError = (failure: Error) => {
+      notify.danger(t(`errors:${errorKey(failure)}`));
+    };
+    decide.mutate({ id: request.id, outcome, comment }, { onSuccess, onError });
+  };
+  return {
+    comment,
+    error,
+    pending: decide.isPending,
+    setComment: (next: string) => {
+      setComment(next);
+      setError(undefined);
+    },
+    approve: () => {
+      send('approve');
+    },
+    reject: () => {
+      send('reject');
+    },
+  };
+}
+
+export type Decision = ReturnType<typeof useDecision>;

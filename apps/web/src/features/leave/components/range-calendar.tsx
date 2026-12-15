@@ -1,0 +1,113 @@
+// Month calendar for picking a leave period: the first click starts it, a later day ends it. Past days,
+// weekends and public holidays cannot be picked.
+import { listDatesInRange, type IsoDate, type LeaveFormOptions } from '@hrflow/shared';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
+import { Icon } from '@/components/ui/icon';
+import { IconButton } from '@/components/ui/icon-button';
+import { WEEKDAYS_SHORT, formatIsoDate, formatMonthYear, shiftMonth } from '@/lib/calendar-format';
+import { cn } from '@/lib/cn';
+import { canPickDay, pickDay, type PickedPeriod } from '../hooks/leave-period';
+
+const MONTH_LENGTH = 7;
+const DAY_CLASS =
+  'h-9 cursor-pointer border-0 bg-transparent p-0 text-body-sm font-semibold text-ink enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-not-allowed disabled:text-ink-muted disabled:opacity-45';
+
+interface RangeCalendarProps {
+  period: PickedPeriod;
+  options: LeaveFormOptions;
+  onChange: (period: PickedPeriod) => void;
+}
+
+function datesOfMonth(month: string): IsoDate[] {
+  const nextMonth = Date.parse(`${shiftMonth(month, 1)}-01T00:00:00Z`);
+  return listDatesInRange(`${month}-01`, new Date(nextMonth - 1).toISOString().slice(0, 10));
+}
+
+function MonthNav({ month, onShift }: { month: string; onShift: (step: number) => void }) {
+  const { t } = useTranslation('attendance');
+  const { locale } = useLocale();
+  return (
+    <div className="mb-2 flex items-center justify-between">
+      <IconButton
+        label={t('previousMonth')}
+        onClick={() => {
+          onShift(-1);
+        }}
+      >
+        <Icon icon={ChevronLeft} directional />
+      </IconButton>
+      <b aria-live="polite">{formatMonthYear(month, locale)}</b>
+      <IconButton
+        label={t('nextMonth')}
+        onClick={() => {
+          onShift(1);
+        }}
+      >
+        <Icon icon={ChevronRight} directional />
+      </IconButton>
+    </div>
+  );
+}
+
+function DayButton({ date, period, options, onChange }: RangeCalendarProps & { date: IsoDate }) {
+  const { locale } = useLocale();
+  const selected = date === period.from || date === period.to;
+  const between = date > period.from && date < period.to;
+  return (
+    <button
+      type="button"
+      disabled={!canPickDay(date, options)}
+      aria-pressed={selected}
+      aria-label={formatIsoDate(date, locale)}
+      onClick={() => {
+        onChange(pickDay(period, date));
+      }}
+      className={cn(
+        DAY_CLASS,
+        between ? 'bg-primary-soft text-primary-soft-fg' : 'rounded-segment',
+        selected && 'bg-primary text-primary-fg enabled:hover:bg-primary',
+      )}
+    >
+      {Number(date.slice(8))}
+    </button>
+  );
+}
+
+function WeekdayHeads() {
+  const { locale } = useLocale();
+  return WEEKDAYS_SHORT[locale].map((weekday) => (
+    <div
+      key={weekday}
+      className="py-0.5 text-center text-caption leading-[inherit] font-semibold text-ink-muted"
+    >
+      {weekday}
+    </div>
+  ));
+}
+
+export function RangeCalendar(props: RangeCalendarProps) {
+  const [month, setMonth] = useState(props.options.today.slice(0, MONTH_LENGTH));
+  const blanks = new Date(`${month}-01T00:00:00Z`).getUTCDay();
+  return (
+    <div className="rounded-lg border border-border p-3">
+      <MonthNav
+        month={month}
+        onShift={(step) => {
+          setMonth((current) => shiftMonth(current, step));
+        }}
+      />
+      <div className="grid grid-cols-7 gap-0.5">
+        <WeekdayHeads />
+        {Array.from({ length: blanks }, (_, index) => (
+          <div key={`blank-${String(index)}`} />
+        ))}
+        {datesOfMonth(month).map((date) => (
+          <DayButton key={date} {...props} date={date} />
+        ))}
+      </div>
+    </div>
+  );
+}

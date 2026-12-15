@@ -1,4 +1,4 @@
-// "Recent requests" on Home: your four latest leave requests with type, dates, working days and status,
+// "Recent requests" on Home: your four latest leave requests (each opens its page) with type, dates, working days and status,
 // and a "View all" link to My requests.
 import type { RecentRequest, RequestStatus } from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
@@ -22,7 +22,8 @@ function RequestRow({ request }: { request: RecentRequest }) {
   const { locale } = useLocale();
   return (
     <Link
-      to="/requests"
+      to="/requests/$requestId"
+      params={{ requestId: request.id }}
       className="flex w-full items-center gap-3 border-t border-border px-5 py-3.5 text-start text-body leading-normal text-inherit no-underline first:border-t-0 hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
       <span className="grid size-9 flex-none place-items-center rounded-[10px] bg-primary-soft text-primary-soft-fg">

@@ -1,22 +1,19 @@
 // Signed-in layout from the prototype `shell`: sidebar | (top bar, scrolling main, phone bottom bar).
-// The page title comes from the menu item that matches the current path.
+// The page title comes from the menu item that matches the current path, or names the opened leave request.
 import { Outlet, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useSidebarCollapsed } from '../hooks/use-sidebar-collapsed';
-import { useSignedInUser } from '../hooks/use-signed-in-user';
-import { navigationFor } from '../navigation';
+import { labelForPathname } from '../navigation';
 import { AppSidebar } from './app-sidebar';
 import { BottomBar } from './bottom-bar';
 import { TopBar } from './top-bar';
 
+const REQUEST_DETAIL_PATH = /^\/(requests|approvals)\/./;
+
 function usePageTitle(): string {
   const { t } = useTranslation('shell');
-  const { user } = useSignedInUser();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const item = navigationFor(user.permissions)
-    .flatMap((group) => group.items)
-    .find((candidate) => pathname.startsWith(candidate.path));
-  return t(item?.labelKey ?? 'home');
+  return t(REQUEST_DETAIL_PATH.test(pathname) ? 'requestDetails' : labelForPathname(pathname));
 }
 
 export function AppShell() {

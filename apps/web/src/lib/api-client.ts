@@ -1,4 +1,4 @@
-// Fetch wrapper for /api: JSON in and out, the in-memory access token, the CSRF header, one silent refresh
+// Fetch wrapper for /api: JSON (or a multipart form) in, JSON or a file out, the in-memory access token, the CSRF header, one silent refresh
 // on an expired token, and failures as ApiRequestError carrying the shared error code.
 import {
   apiErrorSchema,
@@ -61,11 +61,18 @@ export function readCsrfCookie(): string | undefined {
 
 function headersFor(body: unknown, accessToken: string | undefined): Headers {
   const headers = new Headers({ Accept: 'application/json' });
-  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  // The browser writes a form's own Content-Type, with its boundary.
+  if (body !== undefined && !(body instanceof FormData))
+    headers.set('Content-Type', 'application/json');
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   const csrf = readCsrfCookie();
   if (csrf) headers.set(CSRF_HEADER_NAME, csrf);
   return headers;
+}
+
+function encodeBody(body: unknown): BodyInit | undefined {
+  if (body === undefined) return undefined;
+  return body instanceof FormData ? body : JSON.stringify(body);
 }
 
 async function send(
@@ -78,7 +85,7 @@ async function send(
     return await fetch(`${API_BASE}${path}`, {
       method,
       headers: headersFor(body, accessToken),
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: encodeBody(body),
       credentials: 'same-origin',
     });
   } catch {
@@ -93,22 +100,34 @@ async function errorFrom(response: Response): Promise<ApiRequestError> {
     : new ApiRequestError(response.status, 'INTERNAL');
 }
 
-export async function apiRequest<Schema extends z.ZodType | undefined = undefined>(
+/** Sends the request, renewing an expired token once; throws ApiRequestError for any failure. */
+async function requestOk(
   path: string,
-  options: ApiRequestOptions<Schema> = {},
-): Promise<Result<Schema>> {
-  const { method = 'GET', body, schema, authenticated = true } = options;
-  let response = await send(
-    path,
-    method,
-    body,
-    authenticated ? tokenSource.accessToken() : undefined,
-  );
+  method: string,
+  body: unknown,
+  authenticated: boolean,
+): Promise<Response> {
+  const token = authenticated ? tokenSource.accessToken() : undefined;
+  let response = await send(path, method, body, token);
   if (authenticated && response.status === HTTP_UNAUTHORIZED) {
     const renewed = await tokenSource.refresh();
     if (renewed) response = await send(path, method, body, renewed);
   }
   if (!response.ok) throw await errorFrom(response);
+  return response;
+}
+
+export async function apiRequest<Schema extends z.ZodType | undefined = undefined>(
+  path: string,
+  options: ApiRequestOptions<Schema> = {},
+): Promise<Result<Schema>> {
+  const { method = 'GET', body, schema, authenticated = true } = options;
+  const response = await requestOk(path, method, body, authenticated);
   if (response.status === HTTP_NO_CONTENT || !schema) return undefined as Result<Schema>;
   return schema.parse(await response.json()) as Result<Schema>;
+}
+
+/** Fetches a private file; a plain link could not carry the access token. */
+export async function apiDownload(path: string): Promise<Blob> {
+  return (await requestOk(path, 'GET', undefined, true)).blob();
 }

@@ -1,10 +1,11 @@
 // Phone navigation (bundle.css `bottomnav`, under 760px): the first four menu items; self-service users,
-// whose menu has three, get Alerts as the fourth with the unread badge.
+// whose menu has three, get Alerts as the fourth with the unread badge. Approvals shows how many are waiting.
 import { Link, useRouterState } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/icon';
 import { cn } from '@/lib/cn';
+import { useApprovalsCount } from '../hooks/use-approvals-count';
 import { useSignedInUser } from '../hooks/use-signed-in-user';
 import { useUnreadCount } from '../hooks/use-unread-count';
 import { bottomBarFor } from '../navigation';
@@ -19,6 +20,7 @@ export function BottomBar() {
   const { t } = useTranslation(['shell', 'common']);
   const { user } = useSignedInUser();
   const unread = useUnreadCount();
+  const approvals = useApprovalsCount();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { items, alertsSlot: selfService } = bottomBarFor(user.permissions);
   return (
@@ -37,6 +39,9 @@ export function BottomBar() {
           >
             <Icon icon={item.icon} />
             <span>{t(item.labelKey)}</span>
+            {item.path === '/approvals' ? (
+              <UnreadBadge count={approvals} className={BADGE_POSITION} />
+            ) : null}
           </Link>
         );
       })}

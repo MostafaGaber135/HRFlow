@@ -1,0 +1,148 @@
+// Sticky "Balance preview" card: current days, the days asked for and what would remain after approval, plus
+// who the request goes to. Leave without a limit shows only its working days.
+import type { LeaveFormOptions, LeaveTypeKey, LeaveYearBalance } from '@hrflow/shared';
+import { Calendar, TriangleAlert } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
+import { EmptyState } from '@/components/hr/empty-state';
+import { Avatar } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
+import { Note } from '@/components/ui/note';
+import { Progress } from '@/components/ui/progress';
+import { formatDateRange } from '@/lib/calendar-format';
+import { cn } from '@/lib/cn';
+import { balanceFor, periodDays, type PickedPeriod } from '../hooks/leave-period';
+
+interface BalanceRowsProps {
+  balance: LeaveYearBalance;
+  days: number;
+}
+
+function UnlimitedPreview({ days }: { days: number }) {
+  const { t } = useTranslation('leave');
+  return (
+    <>
+      <div className="text-display-md tabular-nums">
+        {days}
+        <small className="ms-1.5 text-body leading-[inherit] font-medium text-ink-muted">
+          {t('workingDaysUnit', { count: days })}
+        </small>
+      </div>
+      <p className="m-0 mt-3.5 text-body-sm text-ink-muted">{t('unpaidNote')}</p>
+    </>
+  );
+}
+
+function BalanceSums({ balance, days }: BalanceRowsProps) {
+  const { t } = useTranslation('leave');
+  const after = balance.remainingDays - days;
+  const tint = after < 0 && 'text-danger';
+  return (
+    <>
+      <div className="flex justify-between py-1.5">
+        <span>{t('currentBalance')}</span>
+        <b>{balance.remainingDays}</b>
+      </div>
+      <div className="flex justify-between py-1.5">
+        <span>{t('requested')}</span>
+        <b dir="ltr" className={cn(tint)}>
+          − {days}
+        </b>
+      </div>
+      <div className="mt-1.5 flex justify-between border-t border-border pt-3 pb-1.5 text-[15px]">
+        <span>{t('remainingAfter')}</span>
+        <b dir="ltr" className={cn('text-[24px] leading-7.5', tint)}>
+          {after}
+        </b>
+      </div>
+    </>
+  );
+}
+
+function BalanceRows({ balance, days }: BalanceRowsProps) {
+  const { t } = useTranslation('leave');
+  const used = balance.usedDays + days;
+  const over = days > balance.remainingDays;
+  const usedText = t('usedAfter', { used, total: balance.totalDays });
+  return (
+    <>
+      <BalanceSums balance={balance} days={days} />
+      <Progress
+        className="mt-3"
+        tone={over ? 'danger' : 'success'}
+        value={used}
+        max={balance.totalDays}
+        label={usedText}
+      />
+      <div className="mt-1.5 text-caption font-normal text-ink-muted">{usedText}</div>
+      {over ? (
+        <Note tone="danger" icon={TriangleAlert} className="mt-3">
+          {t('overBalance')}
+        </Note>
+      ) : null}
+    </>
+  );
+}
+
+function Approver({ approver }: Pick<LeaveFormOptions, 'approver'>) {
+  const { t } = useTranslation('leave');
+  const { locale } = useLocale();
+  const name = approver?.name[locale] ?? t('companyAdmins');
+  return (
+    <CardBody className="flex items-center gap-3 border-t border-border pt-4">
+      <Avatar name={name} seed={approver?.id} />
+      <div>
+        <div className="text-caption font-normal text-ink-muted">{t('goesTo')}</div>
+        <b>{name}</b>
+        {approver ? (
+          <span className="text-caption font-normal text-ink-muted"> · {t('lineManager')}</span>
+        ) : null}
+      </div>
+    </CardBody>
+  );
+}
+
+interface BalancePreviewProps {
+  type: LeaveTypeKey;
+  period: PickedPeriod;
+  options: LeaveFormOptions;
+}
+
+function PreviewBody({ type, period, options }: BalancePreviewProps) {
+  const { t } = useTranslation('leave');
+  const balance = balanceFor(type, period, options);
+  const days = periodDays(period, options);
+  if (!period.from)
+    return (
+      <EmptyState
+        icon={Calendar}
+        title={t('previewEmptyTitle')}
+        description={t('previewEmptyBody')}
+        className="px-3 py-7"
+      />
+    );
+  return balance ? <BalanceRows balance={balance} days={days} /> : <UnlimitedPreview days={days} />;
+}
+
+export function BalancePreview(props: BalancePreviewProps) {
+  const { t } = useTranslation('leave');
+  const { locale } = useLocale();
+  const { from, to } = props.period;
+  return (
+    <Card className="sticky top-0 max-wide:static">
+      <CardHeader>
+        <CardTitle className="text-card-title">{t('previewTitle')}</CardTitle>
+        {from ? (
+          <Badge tone="info" plain>
+            {formatDateRange(from, to, locale)}
+          </Badge>
+        ) : null}
+      </CardHeader>
+      <CardBody aria-live="polite">
+        <PreviewBody {...props} />
+      </CardBody>
+      <Approver approver={props.options.approver} />
+    </Card>
+  );
+}

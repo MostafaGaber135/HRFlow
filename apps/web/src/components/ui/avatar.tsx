@@ -15,6 +15,7 @@ export type AvatarTone = 0 | 1 | 2 | 3 | 4;
 const SIZE_CLASS = {
   md: 'size-9 text-body-sm leading-none',
   sm: 'size-8 text-caption leading-none',
+  xs: 'size-7 text-rail-count leading-none',
 };
 
 export function initialsOf(name: string): string {

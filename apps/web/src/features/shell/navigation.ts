@@ -156,6 +156,12 @@ export function permissionForPath(path: AppPath): PermissionKey {
   return item.permission;
 }
 
+/** The screen's name for the top bar, also when the user's menu leaves the screen out; Home when unknown. */
+export function labelForPathname(pathname: string): ShellLabelKey {
+  const item = Object.values(ITEMS).find((candidate) => pathname.startsWith(candidate.path));
+  return item?.labelKey ?? 'home';
+}
+
 /** Where a user lands after sign-in: the first screen of their menu (Home or Dashboard in the design). */
 export function homePathFor(permissions: readonly PermissionKey[]): AppPath | undefined {
   return navigationFor(permissions)[0]?.items[0]?.path;

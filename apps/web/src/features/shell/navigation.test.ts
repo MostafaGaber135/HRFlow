@@ -1,6 +1,6 @@
 import { DEFAULT_ROLE_PERMISSIONS, type PermissionKey } from '@hrflow/shared';
 import { describe, expect, it } from 'vitest';
-import { bottomBarFor, homePathFor, navigationFor } from './navigation';
+import { bottomBarFor, homePathFor, labelForPathname, navigationFor } from './navigation';
 
 const labels = (permissions: readonly PermissionKey[]) =>
   navigationFor(permissions).map((group) => [
@@ -103,5 +103,13 @@ describe('bottomBarFor', () => {
       false,
     ]);
     expect(paths(['pp.roles', 'co.set'])).toEqual([['roles', 'settings'], false]);
+  });
+});
+
+describe('labelForPathname', () => {
+  it('names a screen and the pages under it without looking at the menu', () => {
+    expect(labelForPathname('/leave/new')).toBe('newLeave');
+    expect(labelForPathname('/approvals/123')).toBe('approvals');
+    expect(labelForPathname('/elsewhere')).toBe('home');
   });
 });
