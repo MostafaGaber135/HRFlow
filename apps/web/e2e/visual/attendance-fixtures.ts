@@ -30,6 +30,7 @@ import {
   USED_LEAVE_DAYS,
 } from '../../../api/prisma/seed/sample-data';
 import { sampleEmployeeId } from './employee-fixtures';
+import { sampleRequestId } from './leave-fixtures';
 
 export const DEMO_NOW = new Date('2026-12-14T06:52:10Z');
 const CALENDAR = {
@@ -118,8 +119,8 @@ export const AHMED_LEAVE: LeaveOverview = {
   recent: LEAVE_REQUESTS.filter((request) => request.employeeKey === AHMED)
     .sort((a, b) => (b.audit[0]?.at ?? '').localeCompare(a.audit[0]?.at ?? ''))
     .slice(0, RECENT_REQUESTS_LIMIT)
-    .map((request, index) => ({
-      id: `00000000-0000-4000-b000-${String(index + 1).padStart(12, '0')}`,
+    .map((request) => ({
+      id: sampleRequestId(request.code),
       code: request.code,
       type: request.type,
       from: request.from,

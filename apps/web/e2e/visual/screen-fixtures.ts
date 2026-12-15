@@ -8,6 +8,13 @@ import {
 } from '@hrflow/shared';
 import { AHMED_LEAVE, SARA_TEAM, ahmedMonth, todayAttendance } from './attendance-fixtures';
 import { SAMPLE_EMPLOYEE_LIST, SAMPLE_FORM_OPTIONS } from './employee-fixtures';
+import {
+  AHMED_FORM_OPTIONS,
+  ahmedRequests,
+  requestDetail,
+  saraApprovals,
+  type SampleLocale,
+} from './leave-fixtures';
 import { SAMPLE_ROLES } from './sample-roles';
 
 export { SAMPLE_ROLES };
@@ -76,6 +83,8 @@ function json(route: Route, status: number, body: unknown) {
 export interface MockScenario {
   checkedIn?: boolean;
   team?: 'data' | 'loading' | 'empty' | 'error';
+  /** The language people wrote their reasons and comments in. */
+  locale?: SampleLocale;
 }
 
 function attendanceResponse(route: Route, path: string, role: RoleKey, scenario: MockScenario) {
@@ -92,6 +101,25 @@ function attendanceResponse(route: Route, path: string, role: RoleKey, scenario:
   if (state === 'error')
     return json(route, 500, { error: 'Something went wrong.', code: 'INTERNAL' });
   return json(route, 200, state === 'empty' ? { ...SARA_TEAM, items: [] } : SARA_TEAM);
+}
+
+const REQUEST_PATH = /^\/api\/leave\/requests\/([0-9a-f-]{36})$/;
+
+function leaveResponse(route: Route, path: string, role: RoleKey, locale: SampleLocale) {
+  if (route.request().method() !== 'GET') return undefined;
+  if (path === '/api/leave/requests/form-options') return json(route, 200, AHMED_FORM_OPTIONS);
+  if (path === '/api/leave/requests') {
+    const status = new URL(route.request().url()).searchParams.get('status');
+    return json(route, 200, ahmedRequests(status));
+  }
+  const id = REQUEST_PATH.exec(path)?.[1];
+  const detail = id ? requestDetail(id, role, locale) : undefined;
+  if (detail) return json(route, 200, detail);
+  if (role === 'employee') return undefined;
+  const approvals = saraApprovals(locale);
+  if (path === '/api/leave/approvals') return json(route, 200, approvals);
+  if (path === '/api/leave/approvals/count') return json(route, 200, { pending: approvals.total });
+  return undefined;
 }
 
 /** Signed out (role undefined) or signed in as the prototype's sample person for `role`. */
@@ -114,6 +142,8 @@ export async function mockApi(
         return json(route, 200, { unread: PEOPLE[role].unread });
       const attendance = role ? attendanceResponse(route, path, role, scenario) : undefined;
       if (attendance) return attendance;
+      const leave = role ? leaveResponse(route, path, role, scenario.locale ?? 'en') : undefined;
+      if (leave) return leave;
       if (path === '/api/roles' && role === 'admin') return json(route, 200, SAMPLE_ROLES);
       if (path === '/api/employees' && role === 'admin')
         return json(route, 200, SAMPLE_EMPLOYEE_LIST);

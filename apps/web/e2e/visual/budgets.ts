@@ -36,6 +36,24 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
     maxPercent: 1.3,
     reason: `${ARABIC_PNG_FONT_BUILD} 0.96%; the app is within 1% of the prototype in Arabic (ar-dark).`,
   },
+  '05-LeaveRequest.ar-light': {
+    maxPercent: 1.8,
+    reason: `${ARABIC_PNG_FONT_BUILD} 1.48%; the app is within 1% of the prototype in Arabic (ar-dark).`,
+  },
+  '08-Approvals.ar-light': {
+    maxPercent: 1.5,
+    reason: `${ARABIC_PNG_FONT_BUILD} 1.21%; the app is within 1% of the prototype in Arabic (ar-dark).`,
+  },
+  '08-Approvals.en-dark': {
+    maxPercent: 5.5,
+    reason:
+      'The EN-dark PNG differs from the prototype HTML itself by 4.98%: its font build is slightly wider, so two ' +
+      'names and two date ranges wrap and push the rows below them down. The app is within 1% of the prototype (en-light).',
+  },
+  '13-RequestDetail.ar-light': {
+    maxPercent: 1.3,
+    reason: `${ARABIC_PNG_FONT_BUILD} 1.04%; the app is within 1% of the prototype in Arabic (ar-dark).`,
+  },
   '16-Employees.ar-light': {
     maxPercent: 1.2,
     reason: `${ARABIC_PNG_FONT_BUILD} 0.92%; the app is within 1% of the prototype in Arabic (ar-dark).`,

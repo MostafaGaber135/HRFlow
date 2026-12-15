@@ -1,0 +1,180 @@
+// Leave against a mocked API on the design's demo morning: the form validates before sending, sends one
+// multipart request, previews the balance and shows the server's refusals; reviewers must explain a rejection;
+// drafts are submitted from their page. Employees cannot open Approvals.
+import { expect, test, type Page, type Request } from '@playwright/test';
+import { requestDetail, sampleRequestId } from '../visual/leave-fixtures';
+import { mockApi } from '../visual/screen-fixtures';
+import { prepareApp } from '../visual/screen-steps';
+
+const EN_LIGHT = { locale: 'en', theme: 'light', reference: 'prototype' } as const;
+const NOTARY = sampleRequestId('R-1051');
+const SICK = sampleRequestId('R-1052');
+const MEGABYTE = 1024 * 1024;
+
+/** Answers every leave write with `reply` and keeps the requests. */
+async function recordWrites(page: Page, reply: { status: number; body: unknown }) {
+  const sent: Request[] = [];
+  await page.route(
+    (url) => url.pathname.startsWith('/api/leave/'),
+    (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      sent.push(route.request());
+      return route.fulfill({
+        status: reply.status,
+        contentType: 'application/json',
+        body: JSON.stringify(reply.body),
+      });
+    },
+  );
+  return sent;
+}
+
+const day = (page: Page, date: string) => page.getByRole('button', { name: date, exact: true });
+const submit = (page: Page) => page.getByRole('button', { name: 'Submit request' }).click();
+
+async function fillRequest(page: Page): Promise<void> {
+  await day(page, '20 Dec 2026').click();
+  await day(page, '22 Dec 2026').click();
+  await page.getByRole('textbox', { name: 'Reason' }).fill('Family visit');
+}
+
+test.beforeEach(async ({ page }) => {
+  await prepareApp(page, EN_LIGHT);
+});
+
+test('an empty form names what is missing and sends nothing', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const sent = await recordWrites(page, { status: 201, body: {} });
+  await page.goto('/leave/new');
+  await submit(page);
+  await expect(page.getByText('Pick a start and end date.')).toBeVisible();
+  await expect(page.getByText('Please enter a reason.')).toBeVisible();
+  expect(sent).toHaveLength(0);
+});
+
+test('weekends, holidays and past days cannot be picked', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await page.goto('/leave/new');
+  await expect(day(page, '13 Dec 2026')).toBeDisabled();
+  await expect(day(page, '18 Dec 2026')).toBeDisabled();
+  await expect(day(page, '14 Dec 2026')).toBeEnabled();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await expect(day(page, '7 Jan 2027')).toBeDisabled();
+});
+
+test('the preview follows the dates and stops a request over the balance', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const sent = await recordWrites(page, { status: 201, body: {} });
+  await page.goto('/leave/new');
+  await fillRequest(page);
+  await expect(page.getByText('Working days: 3')).toBeVisible();
+  await expect(page.getByText('Used after approval: 10 / 21')).toBeVisible();
+  await page.getByRole('button', { name: /^Casual/ }).click();
+  await day(page, '20 Dec 2026').click();
+  await day(page, '28 Dec 2026').click();
+  await expect(page.getByText(/Choose fewer days or another leave type/)).toBeVisible();
+  await submit(page);
+  await expect(
+    page.getByText('Not enough balance for this period.', { exact: true }),
+  ).toBeVisible();
+  expect(sent).toHaveLength(0);
+});
+
+test('submitting sends the form with its file, then opens the request', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const sent = await recordWrites(page, {
+    status: 201,
+    body: requestDetail(NOTARY, 'employee', 'en'),
+  });
+  await page.goto('/leave/new');
+  await fillRequest(page);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'note.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4'),
+  });
+  await expect(page.getByText('note.pdf')).toBeVisible();
+  await submit(page);
+  await expect(page.getByText('Sent to Sara Ali for review.')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/requests/${NOTARY}$`));
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.headers()['content-type']).toMatch(/^multipart\/form-data; boundary=/);
+  const body = sent[0]?.postDataBuffer()?.toString() ?? '';
+  for (const part of ['2026-12-20', '2026-12-22', 'Family visit', 'submit', 'note.pdf'])
+    expect(body).toContain(part);
+});
+
+test('a wrong or oversized file is refused before sending', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await page.goto('/leave/new');
+  const input = page.locator('input[type=file]');
+  await input.setInputFiles({ name: 'run.exe', mimeType: 'text/plain', buffer: Buffer.from('x') });
+  await expect(page.getByText('Choose a PDF, JPG or PNG file.')).toBeVisible();
+  const buffer = Buffer.alloc(5 * MEGABYTE + 1);
+  await input.setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer });
+  await expect(page.getByText('The file is larger than 5 MB.')).toBeVisible();
+});
+
+test('the server has the last word: an overlap shows under the dates', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await recordWrites(page, { status: 409, body: { error: 'Overlap.', code: 'LEAVE_OVERLAP' } });
+  await page.goto('/leave/new');
+  await fillRequest(page);
+  await submit(page);
+  await expect(page.getByText('There is already a request on some of these days.')).toBeVisible();
+  await expect(page).toHaveURL(/\/leave\/new$/);
+});
+
+test('My requests filters by status and opens a request', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await page.goto('/requests');
+  await expect(page.getByText('4 requests')).toBeVisible();
+  await page.getByRole('radio', { name: 'Pending' }).click();
+  await expect(page.getByText('1 request', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'R-1051' }).click();
+  await expect(page.getByText('Waiting for review by Sara Ali.')).toBeVisible();
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/requests$/);
+});
+
+test('rejecting needs a comment; approving does not', async ({ page }) => {
+  await mockApi(page, 'manager');
+  const detail = requestDetail(SICK, 'manager', 'en');
+  const sent = await recordWrites(page, { status: 200, body: detail });
+  await page.goto('/approvals');
+  const row = page.getByRole('row').filter({ hasText: 'Mahmoud Hassan' });
+  await row.getByRole('button', { name: 'Reject' }).click();
+  await expect(row.getByText('Please add a reason for rejecting')).toBeVisible();
+  expect(sent).toHaveLength(0);
+  await row.getByRole('textbox', { name: 'Comment' }).fill('Please attach the report');
+  await row.getByRole('button', { name: 'Reject' }).click();
+  await expect(page.getByText('Request rejected')).toBeVisible();
+  expect(new URL(sent[0]?.url() ?? '').pathname).toBe(`/api/leave/approvals/${SICK}/reject`);
+  expect(sent[0]?.postDataJSON()).toEqual({ comment: 'Please attach the report' });
+  await row.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByText('Request approved')).toBeVisible();
+});
+
+test('a draft is submitted from its page', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const pending = requestDetail(NOTARY, 'employee', 'en');
+  const viewer = { canDecide: false, canSubmit: true };
+  const draft = { ...pending, status: 'draft', submittedAt: null, viewer };
+  await page.route(`**/api/leave/requests/${NOTARY}`, (route) => route.fulfill({ json: draft }));
+  const sent = await recordWrites(page, { status: 200, body: pending });
+  await page.goto(`/requests/${NOTARY}`);
+  await expect(page.getByText('Ready to submit')).toBeVisible();
+  await page.getByRole('button', { name: 'Submit now' }).click();
+  await expect(page.getByText('Request submitted')).toBeVisible();
+  expect(new URL(sent[0]?.url() ?? '').pathname).toBe(`/api/leave/requests/${NOTARY}/submit`);
+});
+
+test('someone else’s request says not found, and employees cannot open Approvals', async ({
+  page,
+}) => {
+  await mockApi(page, 'employee');
+  await page.goto('/requests/00000000-0000-4000-b000-000000009999');
+  await expect(page.getByText('Request not found')).toBeVisible();
+  await page.goto('/approvals');
+  await expect(page).toHaveURL(/\/home$/);
+});
