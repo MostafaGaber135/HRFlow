@@ -210,7 +210,8 @@ export const en = {
     columnCheckOut: 'Check-out',
     columnHours: 'Hours',
     holiday: 'Holiday',
-    footer: '{{count}} employees · {{date}}',
+    footer_one: '{{count}} employee · {{date}}',
+    footer_other: '{{count}} employees · {{date}}',
     errorTitle: "Couldn't load attendance",
     errorBody:
       'Something went wrong while contacting the server. Check your connection and try again.',

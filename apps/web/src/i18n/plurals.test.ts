@@ -26,3 +26,26 @@ describe('English day counts', () => {
     expect(i18n.t('dayCount', { count: 3 })).toBe('3 days');
   });
 });
+
+describe('the Team attendance footer counts employees correctly', () => {
+  const footer = (locale: 'ar' | 'en', count: number) =>
+    createI18n(locale).t('team:footer', { count, date: 'D' });
+
+  it.each([
+    [1, '1 employee · D'],
+    [2, '2 employees · D'],
+    [7, '7 employees · D'],
+  ])('English %i -> %s', (count, expected) => {
+    expect(footer('en', count)).toBe(expected);
+  });
+
+  it.each([
+    [1, 'موظف واحد · D'],
+    [2, 'موظفان · D'],
+    [7, '7 موظفين · D'],
+    [11, '11 موظفًا · D'],
+    [100, '100 موظف · D'],
+  ])('Arabic %i -> %s', (count, expected) => {
+    expect(footer('ar', count)).toBe(expected);
+  });
+});
