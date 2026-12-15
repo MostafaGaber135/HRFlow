@@ -61,6 +61,25 @@ export function formatTime(instant: Date, locale: Locale, timeZone = DEFAULT_TIM
   return `${find('hour').padStart(2, '0')}:${find('minute')} ${meridiem}`;
 }
 
+/** "14 Dec · 07:56 AM": a moment in a request's history, without the year. */
+export function formatShortDateTime(
+  instant: Date,
+  locale: Locale,
+  timeZone = DEFAULT_TIME_ZONE,
+): string {
+  return `${formatShortDate(instant, locale, timeZone)} · ${formatTime(instant, locale, timeZone)}`;
+}
+
+/** "14 ديسمبر" or "14 Dec". */
+export function formatShortDate(
+  instant: Date,
+  locale: Locale,
+  timeZone = DEFAULT_TIME_ZONE,
+): string {
+  const { day, month } = dateParts(instant, locale, timeZone);
+  return `${day} ${locale === 'en' ? englishMonth(instant, timeZone) : month}`;
+}
+
 /** Formats a whole number with Latin digits and locale grouping (1,250). */
 export function formatNumber(value: number, locale: Locale): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale]).format(value);

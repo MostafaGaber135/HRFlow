@@ -1,0 +1,101 @@
+// "My requests" table: code, type, period, days, date submitted and status. The whole row opens the request;
+// the code is a real link for the keyboard.
+import type { LeaveRequestList } from '@hrflow/shared';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ChevronRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
+import { LEAVE_TYPE_ICON } from '@/components/hr/leave-balance-cards';
+import { Icon } from '@/components/ui/icon';
+import {
+  Table,
+  TableCell,
+  TableHead,
+  TableRow,
+  TableSkeletonRow,
+  TableWrap,
+  TABLE_EDGE_INSET,
+} from '@/components/ui/table';
+import { formatDateRange } from '@/lib/calendar-format';
+import { formatShortDate } from '@/lib/format';
+import { RequestStatusBadge } from './request-status-badge';
+
+type RequestSummary = LeaveRequestList['items'][number];
+
+const LOADING_ROWS = 5;
+const LOADING_BARS = ['w-15', 'w-20', 'w-27.5', 'w-5', 'w-15', 'w-20', ''].map((barClassName) => ({
+  barClassName,
+}));
+
+function TableHeader() {
+  const { t } = useTranslation('leave');
+  return (
+    <thead>
+      <TableRow>
+        <TableHead>{t('columnId')}</TableHead>
+        <TableHead>{t('columnType')}</TableHead>
+        <TableHead>{t('columnPeriod')}</TableHead>
+        <TableHead>{t('columnDays')}</TableHead>
+        <TableHead>{t('columnSubmitted')}</TableHead>
+        <TableHead>{t('columnStatus')}</TableHead>
+        <TableHead aria-hidden="true" />
+      </TableRow>
+    </thead>
+  );
+}
+
+function RequestRow({ request }: { request: RequestSummary }) {
+  const { t } = useTranslation('attendance');
+  const { locale } = useLocale();
+  const navigate = useNavigate();
+  const target = { to: '/requests/$requestId', params: { requestId: request.id } } as const;
+  return (
+    <TableRow clickable onClick={() => void navigate(target)}>
+      <TableCell>
+        <Link
+          {...target}
+          dir="ltr"
+          className="font-bold whitespace-nowrap text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {request.code}
+        </Link>
+      </TableCell>
+      <TableCell>
+        <span className="flex items-center gap-2">
+          <span className="grid size-7 flex-none place-items-center rounded-segment bg-primary-soft text-primary-soft-fg">
+            <Icon icon={LEAVE_TYPE_ICON[request.type]} />
+          </span>
+          {t(`leaveType.${request.type}`)}
+        </span>
+      </TableCell>
+      <TableCell className="whitespace-nowrap">
+        {formatDateRange(request.from, request.to, locale)}
+      </TableCell>
+      <TableCell>{request.days}</TableCell>
+      <TableCell>{formatShortDate(new Date(request.createdAt), locale)}</TableCell>
+      <TableCell>
+        <RequestStatusBadge status={request.status} />
+      </TableCell>
+      <TableCell className="text-ink-muted">
+        <Icon icon={ChevronRight} directional />
+      </TableCell>
+    </TableRow>
+  );
+}
+
+export function RequestsTable({ requests }: { requests?: readonly RequestSummary[] }) {
+  return (
+    <TableWrap aria-busy={requests ? undefined : true} className={TABLE_EDGE_INSET}>
+      <Table>
+        <TableHeader />
+        <tbody>
+          {requests
+            ? requests.map((request) => <RequestRow key={request.id} request={request} />)
+            : Array.from({ length: LOADING_ROWS }, (_, index) => (
+                <TableSkeletonRow key={index} columns={LOADING_BARS} />
+              ))}
+        </tbody>
+      </Table>
+    </TableWrap>
+  );
+}

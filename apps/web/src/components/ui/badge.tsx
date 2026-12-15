@@ -27,16 +27,18 @@ export type BadgeTone = NonNullable<VariantProps<typeof badgeVariants>['tone']>;
 interface BadgeProps {
   tone?: BadgeTone;
   icon?: LucideIcon;
+  /** No leading dot: for counts and date ranges, which are not statuses. */
+  plain?: boolean;
   className?: string;
   children: ReactNode;
 }
 
-export function Badge({ tone, icon, className, children }: BadgeProps) {
+export function Badge({ tone, icon, plain = false, className, children }: BadgeProps) {
   return (
     <span className={cn(badgeVariants({ tone }), className)}>
       {icon ? (
         <Icon icon={icon} size="badge" />
-      ) : (
+      ) : plain ? null : (
         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       )}
       {children}

@@ -3,7 +3,12 @@
 import { Progress as RadixProgress } from 'radix-ui';
 import { cn } from '@/lib/cn';
 
-const TONE_CLASS = { primary: 'bg-primary', success: 'bg-success', warning: 'bg-warning' } as const;
+const TONE_CLASS = {
+  primary: 'bg-primary',
+  success: 'bg-success',
+  warning: 'bg-warning',
+  danger: 'bg-danger',
+} as const;
 const PERCENT = 100;
 
 interface ProgressProps {

@@ -14,11 +14,15 @@ import { THEMES, type Theme } from './providers/theme-provider';
 import { HomePage } from '@/features/attendance/pages/home-page';
 import { TeamAttendancePage } from '@/features/attendance/pages/team-attendance-page';
 import { EmployeesPage } from '@/features/employees/pages/employees-page';
+import { ApprovalsPage } from '@/features/leave/pages/approvals-page';
+import { MyRequestsPage } from '@/features/leave/pages/my-requests-page';
+import { NewLeavePage } from '@/features/leave/pages/new-leave-page';
 import { RolesPermissionsPage } from '@/features/roles/pages/roles-permissions-page';
 import {
   createAppLayoutRoute,
   createAuthRoutes,
   createPageRoute,
+  createRequestRoute,
   createUpcomingRoute,
 } from './routes';
 
@@ -38,10 +42,12 @@ const authRoutes = createAuthRoutes(rootRoute);
 const appLayoutRoute = createAppLayoutRoute(rootRoute);
 const appPageRoutes = [
   createPageRoute(appLayoutRoute, '/home', HomePage),
-  createUpcomingRoute(appLayoutRoute, '/leave/new', 'newLeave', 6),
-  createUpcomingRoute(appLayoutRoute, '/requests', 'myRequests', 6),
+  createPageRoute(appLayoutRoute, '/leave/new', NewLeavePage),
+  createPageRoute(appLayoutRoute, '/requests', MyRequestsPage),
+  createRequestRoute(appLayoutRoute, '/requests'),
   createUpcomingRoute(appLayoutRoute, '/dashboard', 'dashboard', 7),
-  createUpcomingRoute(appLayoutRoute, '/approvals', 'approvals', 6),
+  createPageRoute(appLayoutRoute, '/approvals', ApprovalsPage),
+  createRequestRoute(appLayoutRoute, '/approvals'),
   createPageRoute(appLayoutRoute, '/team', TeamAttendancePage),
   createUpcomingRoute(appLayoutRoute, '/reports', 'reports', 7),
   createPageRoute(appLayoutRoute, '/admin/employees', EmployeesPage),

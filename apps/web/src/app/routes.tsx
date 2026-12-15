@@ -1,11 +1,15 @@
 // Auth and signed-in routes. /login and /signup send a signed-in user to their first screen; the "app"
 // layout restores the session from the refresh cookie first; each page then needs its menu item's permission.
-import { createRoute, redirect, useSearch, type AnyRoute } from '@tanstack/react-router';
+import { createRoute, redirect, useParams, useSearch, type AnyRoute } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ensureSession } from '@/features/auth/api/auth-api';
 import { SignInPage } from '@/features/auth/pages/sign-in-page';
 import { SignUpPage } from '@/features/auth/pages/sign-up-page';
 import { safeRedirectPath } from '@/features/auth/redirect';
+import {
+  RequestDetailPage,
+  type RequestListPath,
+} from '@/features/leave/pages/request-detail-page';
 import { AppShell } from '@/features/shell/components/app-shell';
 import { useSessionStore } from '@/features/auth/session-store';
 import { can } from '@/features/authorization/can';
@@ -90,6 +94,22 @@ export function createPageRoute<Layout extends AnyRoute, const Path extends AppP
     path,
     beforeLoad: requirePermissionFor(path),
     component,
+  });
+}
+
+/** One leave request under the list it is opened from, which gives it its permission, menu item and Back link. */
+export function createRequestRoute<Layout extends AnyRoute, const List extends RequestListPath>(
+  layout: Layout,
+  list: List,
+) {
+  return createRoute({
+    getParentRoute: () => layout,
+    path: `${list}/$requestId`,
+    beforeLoad: requirePermissionFor(list),
+    component: function RequestDetailRoute() {
+      const { requestId } = useParams({ strict: false });
+      return <RequestDetailPage requestId={requestId ?? ''} list={list} />;
+    },
   });
 }
 

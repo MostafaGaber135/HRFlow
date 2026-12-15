@@ -1,0 +1,99 @@
+// Attachment drop zone: click, keyboard or drag a PDF, JPG or PNG up to 5 MB. The server checks the real file
+// content again; the check here only saves a wasted upload.
+import type { LeaveTypeKey } from '@hrflow/shared';
+import { Paperclip, Upload } from 'lucide-react';
+import { useId, type DragEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/icon';
+import type { LeaveFormState } from '../hooks/use-leave-form';
+
+const ACCEPT = '.pdf,.jpg,.jpeg,.png';
+const ZONE_CLASS =
+  'grid cursor-pointer justify-items-center gap-1 rounded-lg border-[1.5px] border-dashed border-border-strong p-5 text-center text-[13px] leading-[inherit] text-ink-muted hover:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring';
+
+interface AttachmentFieldProps {
+  type: LeaveTypeKey;
+  attachment: LeaveFormState['attachment'];
+}
+
+function UploadPrompt() {
+  const { t } = useTranslation('leave');
+  return (
+    <>
+      <Icon icon={Upload} />
+      <span>
+        <b className="text-primary">{t('uploadAction')}</b> {t('uploadOrDrag')}
+      </span>
+      <small className="text-[12px]">{t('uploadTypes')}</small>
+    </>
+  );
+}
+
+function ChosenFile({ name, onRemove }: { name: string; onRemove: () => void }) {
+  const { t } = useTranslation('leave');
+  return (
+    <span className="inline-flex items-center gap-2 text-ink">
+      <Icon icon={Paperclip} />
+      <b dir="auto" className="break-all text-primary">
+        {name}
+      </b>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {t('removeFile')}
+      </button>
+    </span>
+  );
+}
+
+function DropZone({ id, attachment }: { id: string } & Pick<AttachmentFieldProps, 'attachment'>) {
+  const { file, choose, error } = attachment;
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    choose(event.dataTransfer.files[0] ?? null);
+  };
+  const allowDrop = (event: DragEvent) => {
+    event.preventDefault();
+  };
+  const onRemove = () => {
+    choose(null);
+  };
+  return (
+    <label className={ZONE_CLASS} onDragOver={allowDrop} onDrop={onDrop}>
+      <input
+        id={id}
+        type="file"
+        accept={ACCEPT}
+        className="sr-only"
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(event) => {
+          choose(event.target.files?.[0] ?? null);
+          event.target.value = '';
+        }}
+      />
+      {file ? <ChosenFile name={file.name} onRemove={onRemove} /> : <UploadPrompt />}
+    </label>
+  );
+}
+
+export function AttachmentField({ type, attachment }: AttachmentFieldProps) {
+  const { t } = useTranslation(['leave', 'errors']);
+  const id = useId();
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-label">
+        {t('attachmentOptional')}
+      </label>
+      <DropZone id={id} attachment={attachment} />
+      {attachment.error ? (
+        <span id={`${id}-error`} role="alert" className="text-caption text-danger">
+          {t(`errors:${attachment.error}`)}
+        </span>
+      ) : type === 'sick' ? (
+        <span className="text-caption font-normal text-ink-muted">{t('medicalReport')}</span>
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,156 @@
+// Pending approvals table: who asks, for what, why, a comment and the two decisions, all in one row. The person
+// opens the full request.
+import { MAX_COMMENT_LENGTH, type PendingApprovals } from '@hrflow/shared';
+import { Link } from '@tanstack/react-router';
+import { Paperclip } from 'lucide-react';
+import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
+import { Avatar } from '@/components/ui/avatar';
+import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
+import {
+  Table,
+  TableCell,
+  TableHead,
+  TableRow,
+  TableSkeletonRow,
+  TableWrap,
+  TABLE_EDGE_INSET,
+} from '@/components/ui/table';
+import { formatDateRange } from '@/lib/calendar-format';
+import { useDecision, type Decision } from '../hooks/use-decision';
+import { DecisionButtons } from './decision-buttons';
+
+type PendingRequest = PendingApprovals['items'][number];
+
+const LOADING_ROWS = 4;
+const LOADING_BARS = [
+  { barClassName: 'w-27.5', withAvatar: true },
+  ...['w-20', 'w-5', 'w-27.5', 'w-37.5', 'w-37.5'].map((barClassName) => ({ barClassName })),
+];
+
+function TableHeader() {
+  const { t } = useTranslation('leave');
+  return (
+    <thead>
+      <TableRow>
+        <TableHead>{t('columnEmployee')}</TableHead>
+        <TableHead>{t('columnRequest')}</TableHead>
+        <TableHead>{t('columnDays')}</TableHead>
+        <TableHead>{t('columnReason')}</TableHead>
+        <TableHead>{t('columnComment')}</TableHead>
+        <TableHead>{t('columnAction')}</TableHead>
+      </TableRow>
+    </thead>
+  );
+}
+
+function PersonLink({ request }: { request: PendingRequest }) {
+  const { locale } = useLocale();
+  const name = request.employee.name[locale];
+  return (
+    <Link
+      to="/approvals/$requestId"
+      params={{ requestId: request.id }}
+      className="group flex items-center gap-2.5 text-[13.333px] text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <Avatar name={name} seed={request.employee.id} />
+      <span className="grid leading-[1.35]">
+        <b className="group-hover:underline">{name}</b>
+        <small className="text-(length:--text-caption) text-ink-muted">
+          {request.employee.department?.[locale]}
+        </small>
+      </span>
+    </Link>
+  );
+}
+
+function ReasonCell({ request }: { request: PendingRequest }) {
+  return (
+    <TableCell>
+      <div dir="auto" title={request.reason} className="max-w-50 truncate text-start">
+        {request.reason}
+      </div>
+      {request.attachmentName ? (
+        <span className="inline-flex items-center gap-1 text-caption font-normal text-primary">
+          <Icon icon={Paperclip} />
+          <span dir="ltr">{request.attachmentName}</span>
+        </span>
+      ) : null}
+    </TableCell>
+  );
+}
+
+function CommentCell({ decision }: { decision: Decision }) {
+  const { t } = useTranslation('leave');
+  const errorId = useId();
+  const { comment, error, setComment } = decision;
+  return (
+    <TableCell className="min-w-50">
+      <Input
+        className="h-8.5"
+        value={comment}
+        maxLength={MAX_COMMENT_LENGTH}
+        placeholder={t('commentToReject')}
+        aria-label={t('columnComment')}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        onChange={(event) => {
+          setComment(event.target.value);
+        }}
+      />
+      {error ? (
+        <span id={errorId} role="alert" className="text-caption text-danger">
+          {error}
+        </span>
+      ) : null}
+    </TableCell>
+  );
+}
+
+function ApprovalRow({ request }: { request: PendingRequest }) {
+  const { t } = useTranslation('attendance');
+  const { locale } = useLocale();
+  const decision = useDecision(request);
+  return (
+    <TableRow>
+      <TableCell>
+        <PersonLink request={request} />
+      </TableCell>
+      <TableCell>
+        <div className="font-semibold">
+          {t('leaveOf', { type: t(`leaveType.${request.type}`) })}
+        </div>
+        <div className="text-caption font-normal text-ink-muted">
+          {formatDateRange(request.from, request.to, locale)}
+        </div>
+      </TableCell>
+      <TableCell>{request.days}</TableCell>
+      <ReasonCell request={request} />
+      <CommentCell decision={decision} />
+      <TableCell>
+        <div className="flex items-center gap-2">
+          <DecisionButtons decision={decision} size="sm" />
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+export function ApprovalsTable({ requests }: { requests?: readonly PendingRequest[] }) {
+  return (
+    <TableWrap aria-busy={requests ? undefined : true} className={TABLE_EDGE_INSET}>
+      <Table>
+        <TableHeader />
+        <tbody>
+          {requests
+            ? requests.map((request) => <ApprovalRow key={request.id} request={request} />)
+            : Array.from({ length: LOADING_ROWS }, (_, index) => (
+                <TableSkeletonRow key={index} columns={LOADING_BARS} />
+              ))}
+        </tbody>
+      </Table>
+    </TableWrap>
+  );
+}
