@@ -1,7 +1,7 @@
 // A company's attendance rules as one object: time zone, working hours and days, grace period, holidays and
 // the office geofence. Read through the tenant client, so it is always the caller's company.
 import type { OfficeZone, WorkCalendar } from '@hrflow/shared';
-import type { TenantClient } from '../tenancy/tenant-prisma.service.js';
+import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 
 export interface AttendancePolicy {
   timeZone: string;
@@ -12,7 +12,7 @@ export interface AttendancePolicy {
   office: OfficeZone | null;
 }
 
-export async function loadAttendancePolicy(db: TenantClient): Promise<AttendancePolicy> {
+export async function loadAttendancePolicy(db: TenantTransaction): Promise<AttendancePolicy> {
   const company = await db.company.findFirstOrThrow({
     select: {
       timeZone: true,

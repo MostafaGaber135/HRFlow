@@ -8,7 +8,7 @@ import type { Environment } from '../config/environment.js';
 import { GlobalExceptionFilter } from '../common/global-exception.filter.js';
 
 export const API_PREFIX = 'api';
-/** Auth and future JSON forms are small; uploads (Phase 6) get their own limit on their own route. */
+/** JSON forms are small; the leave attachment upload has its own limit on its own route. */
 export const JSON_BODY_LIMIT = '100kb';
 const HSTS_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 const CORS_PREFLIGHT_CACHE_SECONDS = 600;

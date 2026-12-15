@@ -20,6 +20,8 @@ function createTenantClient(prisma: PrismaService) {
 }
 
 export type TenantClient = ReturnType<typeof createTenantClient>;
+/** The client inside `db.$transaction(async (tx) => …)`; the full client also satisfies it. */
+export type TenantTransaction = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
 
 @Injectable()
 export class TenantPrismaService {

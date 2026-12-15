@@ -1,0 +1,108 @@
+// The reviewer's side of leave: the pending queue, its count for the sidebar, and the decision. A decision, the
+// balance it charges, the comment, the history and the notification all commit together or not at all.
+import { Injectable } from '@nestjs/common';
+import { LEAVE_LIST_LIMIT, yearOf, type PendingApprovals, type PendingCount } from '@hrflow/shared';
+import type { AuthenticatedUser } from '../auth/authenticated-user.js';
+import { ApiException } from '../common/api-exception.js';
+import { Clock } from '../common/clock.js';
+import { requireCompanyId } from '../tenancy/request-context.js';
+import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
+import { reviewableBy, visibleTo } from './leave-access.js';
+import { chargeBalance } from './leave-balances.js';
+import { notifyAboutLeave, recordLeaveEvents, type LeaveEventEntry } from './leave-events.js';
+import { APPROVAL_SELECT, toApproval, toIsoDate } from './leave-mapper.js';
+
+export interface LeaveDecision {
+  outcome: 'approved' | 'rejected';
+  comment: string;
+}
+
+const DECIDED_SELECT = {
+  code: true,
+  userId: true,
+  startDate: true,
+  workingDays: true,
+  leaveType: { select: { id: true, key: true, yearlyAllowance: true } },
+} as const;
+
+@Injectable()
+export class LeaveApprovalsService {
+  constructor(
+    private readonly tenant: TenantPrismaService,
+    private readonly clock: Clock,
+  ) {}
+
+  async pending(actor: AuthenticatedUser): Promise<PendingApprovals> {
+    const where = { AND: [reviewableBy(actor), { status: 'pending' as const }] };
+    const [rows, total] = await Promise.all([
+      this.tenant.db.leaveRequest.findMany({
+        where,
+        select: APPROVAL_SELECT,
+        orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        take: LEAVE_LIST_LIMIT,
+      }),
+      this.tenant.db.leaveRequest.count({ where }),
+    ]);
+    return { items: rows.map(toApproval), total };
+  }
+
+  async pendingCount(actor: AuthenticatedUser): Promise<PendingCount> {
+    const pending = await this.tenant.db.leaveRequest.count({
+      where: { AND: [reviewableBy(actor), { status: 'pending' }] },
+    });
+    return { pending };
+  }
+
+  async decide(actor: AuthenticatedUser, id: string, decision: LeaveDecision): Promise<void> {
+    const now = this.clock.now();
+    const approved = decision.outcome === 'approved';
+    await this.tenant.db.$transaction(async (tx) => {
+      const request = await tx.leaveRequest.findFirst({
+        where: { id, AND: [visibleTo(actor)] },
+        select: DECIDED_SELECT,
+      });
+      if (!request) throw new ApiException('NOT_FOUND');
+      if (request.userId === actor.id) throw new ApiException('FORBIDDEN');
+      const changed = await tx.leaveRequest.updateMany({
+        where: { id, status: 'pending' },
+        data: { status: decision.outcome, decidedById: actor.id, decidedAt: now },
+      });
+      if (changed.count === 0) throw new ApiException('REQUEST_STATE_CHANGED');
+      const { userId, leaveType, workingDays: days } = request;
+      const year = yearOf(toIsoDate(request.startDate));
+      if (approved) await chargeBalance(tx, { userId, leaveType, year, days });
+      await this.record(tx, actor, id, decision, now);
+      await notifyAboutLeave(tx, {
+        recipientIds: [userId],
+        messageKey: approved ? 'leave.approved' : 'leave.rejected',
+        params: { leaveType: leaveType.key, requestCode: request.code },
+        tone: approved ? 'success' : 'danger',
+        requestId: id,
+        at: now,
+      });
+    });
+  }
+
+  private async record(
+    tx: TenantTransaction,
+    actor: AuthenticatedUser,
+    requestId: string,
+    { outcome, comment }: LeaveDecision,
+    at: Date,
+  ): Promise<void> {
+    const events: LeaveEventEntry[] = [{ event: outcome, before: 'pending', after: outcome }];
+    if (comment) {
+      events.push({ event: 'commented', before: outcome, after: outcome });
+      await tx.requestComment.create({
+        data: {
+          companyId: requireCompanyId(),
+          requestId,
+          authorId: actor.id,
+          body: comment,
+          createdAt: at,
+        },
+      });
+    }
+    await recordLeaveEvents(tx, actor.id, requestId, at, events);
+  }
+}

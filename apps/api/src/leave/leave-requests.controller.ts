@@ -1,0 +1,133 @@
+// /api/leave/requests: your own requests (lv.req), and one request's detail, comments and attachment for anyone
+// who may see it. Those last routes are open to every signed-in user because the service filters by the caller.
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import {
+  leaveCommentSchema,
+  leaveListQuerySchema,
+  leaveRequestIdSchema,
+  leaveRequestInputSchema,
+  type LeaveCommentInput,
+  type LeaveFormOptions,
+  type LeaveListQuery,
+  type LeaveRequestDetail,
+  type LeaveRequestInput,
+  type LeaveRequestList,
+} from '@hrflow/shared';
+import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.js';
+import { AnyAuthenticated, RequirePermissions } from '../authorization/authorization-policy.js';
+import { ApiException } from '../common/api-exception.js';
+import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { RateLimiter } from '../security/rate-limiter.js';
+import type { UploadedAttachment } from './attachment-file.js';
+import { LeaveAttachmentInterceptor } from './attachment-upload.js';
+import { LeaveRequestsService } from './leave-requests.service.js';
+import { LeaveSubmissionService } from './leave-submission.service.js';
+
+const idPipe = new ZodValidationPipe(leaveRequestIdSchema);
+/** Uploads are the API's heaviest request; nobody files this many in an hour. */
+const CREATE_RULE = { limit: 30, windowSeconds: 3600 };
+/** RFC 5987 also wants these escaped; encodeURIComponent leaves them. */
+const UNESCAPED_IN_HEADER = /['()*]/g;
+const HEXADECIMAL = 16;
+
+/** Always a download, never shown inside our origin; the name travels percent-encoded. */
+function contentDisposition(name: string): string {
+  const encoded = encodeURIComponent(name).replace(
+    UNESCAPED_IN_HEADER,
+    (character) => `%${character.charCodeAt(0).toString(HEXADECIMAL).toUpperCase()}`,
+  );
+  return `attachment; filename="attachment"; filename*=UTF-8''${encoded}`;
+}
+
+@Controller('leave/requests')
+export class LeaveRequestsController {
+  constructor(
+    private readonly requests: LeaveRequestsService,
+    private readonly submissions: LeaveSubmissionService,
+    private readonly limiter: RateLimiter,
+  ) {}
+
+  @Get()
+  @RequirePermissions('lv.req')
+  list(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Query(new ZodValidationPipe(leaveListQuerySchema)) query: LeaveListQuery,
+  ): Promise<LeaveRequestList> {
+    return this.requests.list(actor, query);
+  }
+
+  @Get('form-options')
+  @RequirePermissions('lv.req')
+  formOptions(@CurrentUser() actor: AuthenticatedUser): Promise<LeaveFormOptions> {
+    return this.requests.formOptions(actor);
+  }
+
+  @Post()
+  @RequirePermissions('lv.req')
+  @UseInterceptors(LeaveAttachmentInterceptor)
+  async create(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Body(new ZodValidationPipe(leaveRequestInputSchema)) input: LeaveRequestInput,
+    @UploadedFile() file: UploadedAttachment | undefined,
+  ): Promise<LeaveRequestDetail> {
+    const rate = await this.limiter.hit(`leave-create:${actor.id}`, CREATE_RULE);
+    if (!rate.allowed) throw new ApiException('RATE_LIMITED', undefined, rate.retryAfterSeconds);
+    const id = await this.submissions.create(actor, input, file);
+    return this.requests.detail(actor, id);
+  }
+
+  @Get(':id')
+  @AnyAuthenticated()
+  detail(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', idPipe) id: string,
+  ): Promise<LeaveRequestDetail> {
+    return this.requests.detail(actor, id);
+  }
+
+  @Post(':id/submit')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('lv.req')
+  async submit(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', idPipe) id: string,
+  ): Promise<LeaveRequestDetail> {
+    await this.submissions.submitDraft(actor, id);
+    return this.requests.detail(actor, id);
+  }
+
+  @Post(':id/comments')
+  @AnyAuthenticated()
+  async comment(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', idPipe) id: string,
+    @Body(new ZodValidationPipe(leaveCommentSchema)) input: LeaveCommentInput,
+  ): Promise<LeaveRequestDetail> {
+    await this.requests.comment(actor, id, input);
+    return this.requests.detail(actor, id);
+  }
+
+  @Get(':id/attachment')
+  @AnyAuthenticated()
+  @Header('Cache-Control', 'private, no-store')
+  async attachment(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', idPipe) id: string,
+  ): Promise<StreamableFile> {
+    const { name, mimeType, stream } = await this.requests.attachment(actor, id);
+    return new StreamableFile(stream, { type: mimeType, disposition: contentDisposition(name) });
+  }
+}
