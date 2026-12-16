@@ -1,5 +1,5 @@
 // /terms and /privacy: short plain texts about what the product really does, opened from the sign-up form.
-// The words are in the "legal" translations; whoever runs HRFlow should have them reviewed.
+// The words are in the "legal" translations; whoever runs HRFlow should have them reviewed (docs/README.md).
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BrandMark } from '@/components/ui/brand-mark';

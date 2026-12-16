@@ -37,6 +37,11 @@ export function useServerErrors<Values extends FieldValues>(
       setError('email' as Path<Values>, { type: SERVER_ERROR_TYPE, message: t('EMAIL_TAKEN') });
       return;
     }
+    if (apiError?.code === 'WRONG_PASSWORD') {
+      const message = t('WRONG_PASSWORD');
+      setError('currentPassword' as Path<Values>, { type: SERVER_ERROR_TYPE, message });
+      return;
+    }
     const fields = Object.keys(apiError?.fields ?? {}).filter(
       (field) => field in fieldMessages,
     ) as Path<Values>[];

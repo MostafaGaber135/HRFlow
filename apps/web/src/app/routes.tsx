@@ -20,12 +20,18 @@ import { safeRedirectPath } from '@/features/auth/redirect';
 import type { RequestListPath } from '@/features/leave/pages/request-detail-page';
 import { useSessionStore } from '@/features/auth/session-store';
 import { canAny } from '@/features/authorization/can';
-import { homePathFor, permissionsForPath, type AppPath } from '@/features/shell/navigation';
+import {
+  homePathFor,
+  permissionsForPath,
+  PROFILE_PATH,
+  type AppPath,
+} from '@/features/shell/navigation';
 
 import {
   AppShell,
   LegalPage,
   PasswordByCodePage,
+  ProfilePage,
   RequestDetailPage,
   SignInPage,
   SignUpPage,
@@ -173,6 +179,16 @@ export function createPageRoute<Layout extends AnyRoute, const Path extends AppP
     beforeLoad: requirePermissionFor(path),
     pendingComponent: PagePending,
     component,
+  });
+}
+
+/** The signed-in person's own page: no permission is needed, only a session. */
+export function createProfileRoute<Layout extends AnyRoute>(layout: Layout) {
+  return createRoute({
+    getParentRoute: () => layout,
+    path: PROFILE_PATH,
+    pendingComponent: PagePending,
+    component: ProfilePage,
   });
 }
 
