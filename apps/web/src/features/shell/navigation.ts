@@ -138,6 +138,9 @@ export function permissionsForPath(path: AppPath): readonly PermissionKey[] {
   return item.permissions;
 }
 
+/** Everyone has a profile; it opens from the avatar, not from the menu. */
+export const PROFILE_PATH = '/profile';
+
 /** A leave request opened from one of the two lists. */
 export const REQUEST_DETAIL_PATH = /^\/(requests|approvals)\/./;
 

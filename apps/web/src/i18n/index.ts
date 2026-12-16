@@ -35,6 +35,7 @@ export function createI18n(initialLocale: AppLocale = FALLBACK_LOCALE) {
       'reports',
       'notifications',
       'settings',
+      'profile',
     ],
     interpolation: { escapeValue: false },
     initAsync: false,

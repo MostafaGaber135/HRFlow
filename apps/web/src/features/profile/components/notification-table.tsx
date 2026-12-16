@@ -1,0 +1,107 @@
+// Which notifications reach this person in the app and by e-mail. A topic is offered to people who can receive it.
+import {
+  NOTIFICATION_TOPICS,
+  type NotificationPreferences,
+  type NotificationTopic,
+  type PermissionKey,
+} from '@hrflow/shared';
+import { useTranslation } from 'react-i18next';
+import { Switch } from '@/components/ui/checkbox';
+import { notify } from '@/components/ui/toast';
+import { canAny } from '@/features/authorization/can';
+import { useSignedInUser } from '@/features/shell/hooks/use-signed-in-user';
+import { errorKey } from '@/lib/known-error';
+import { useSavePreferences } from '../api/profile-api';
+
+const TOPIC_PERMISSIONS: Record<NotificationTopic, readonly PermissionKey[]> = {
+  leaveSubmitted: ['lv.team', 'lv.all'],
+  leaveDecision: ['lv.req'],
+  monthlyReport: ['rp.view'],
+  attendanceReminder: ['att.self'],
+};
+const CHANNELS = ['inApp', 'email'] as const;
+type Channel = (typeof CHANNELS)[number];
+const CHANNEL_LABELS = { inApp: 'inApp', email: 'byEmail' } as const;
+
+interface TopicRowProps {
+  topic: NotificationTopic;
+  channels: Record<Channel, boolean>;
+  disabled: boolean;
+  onChange: (channel: Channel, on: boolean) => void;
+}
+
+function TopicRow({ topic, channels, disabled, onChange }: TopicRowProps) {
+  const { t } = useTranslation('profile');
+  const name = t(`topics.${topic}`);
+  return (
+    <tr className="border-t border-border">
+      <th scope="row" className="py-3 text-start font-normal">
+        {name}
+      </th>
+      {CHANNELS.map((channel) => (
+        <td key={channel} className="py-3 text-center">
+          <Switch
+            className="align-middle"
+            aria-label={`${name} · ${t(CHANNEL_LABELS[channel])}`}
+            checked={channels[channel]}
+            disabled={disabled}
+            onCheckedChange={(on) => {
+              onChange(channel, on);
+            }}
+          />
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+/** Shows a choice at once, and returns to the stored one if it could not be saved. */
+function useNotificationChoices(saved: NotificationPreferences) {
+  const { t } = useTranslation(['profile', 'errors']);
+  const save = useSavePreferences();
+  const shown = (save.isPending ? save.variables.notifications : undefined) ?? saved;
+  const change = (topic: NotificationTopic, channel: Channel, on: boolean) => {
+    const notifications = { ...shown, [topic]: { ...shown[topic], [channel]: on } };
+    save.mutate(
+      { notifications },
+      { onError: (error) => notify.danger(t(`errors:${errorKey(error)}`)) },
+    );
+  };
+  return { shown, change, saving: save.isPending };
+}
+
+export function NotificationTable({ saved }: { saved: NotificationPreferences }) {
+  const { t } = useTranslation('profile');
+  const { user } = useSignedInUser();
+  const { shown, change, saving } = useNotificationChoices(saved);
+  const topics = NOTIFICATION_TOPICS.filter((topic) =>
+    canAny(user.permissions, TOPIC_PERMISSIONS[topic]),
+  );
+  return (
+    <table className="w-full border-collapse text-ui">
+      <thead>
+        <tr className="text-caption text-ink-muted">
+          <th className="py-2 text-start font-semibold">{t('notifications')}</th>
+          {CHANNELS.map((channel) => (
+            <th key={channel} className="w-18 py-2 text-center font-semibold">
+              {t(CHANNEL_LABELS[channel])}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {topics.map((topic) => (
+          <TopicRow
+            key={topic}
+            topic={topic}
+            channels={shown[topic]}
+            disabled={saving}
+            onChange={(channel, on) => {
+              change(topic, channel, on);
+            }}
+          />
+        ))}
+      </tbody>
+    </table>
+  );
+}

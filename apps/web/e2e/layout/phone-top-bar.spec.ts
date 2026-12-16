@@ -10,9 +10,8 @@ const PHONES = [
 ] as const;
 
 for (const locale of ['ar', 'en'] as const)
-  test(`every page title fits the phone top bar (${locale})`, async ({ page }) => {
-    for (const { path, role } of APP_ROUTES) {
-      await page.unrouteAll();
+  for (const { path, role } of APP_ROUTES)
+    test(`the title of ${path} (${role}) fits the phone top bar (${locale})`, async ({ page }) => {
       await mockApi(page, role, { locale });
       await prepareApp(page, { locale, theme: 'light', reference: 'prototype' });
       for (const viewport of PHONES) {
@@ -21,10 +20,9 @@ for (const locale of ['ar', 'en'] as const)
         const title = page.locator('[data-slot=page-title]');
         await title.waitFor();
         const cut = await title.evaluate((node) => node.scrollWidth - node.clientWidth);
-        expect(cut, `${path} at ${String(viewport.width)}px`).toBeLessThanOrEqual(0);
+        expect(cut, `at ${String(viewport.width)}px`).toBeLessThanOrEqual(0);
       }
-    }
-  });
+    });
 
 test('the account menu switches the language', async ({ page }) => {
   await mockApi(page, 'employee');

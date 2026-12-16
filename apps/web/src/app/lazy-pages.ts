@@ -62,6 +62,10 @@ export const RolesPermissionsPage = lazyRouteComponent(
   () => import('@/features/roles/pages/roles-permissions-page'),
   'RolesPermissionsPage',
 );
+export const ProfilePage = lazyRouteComponent(
+  () => import('@/features/profile/pages/profile-page'),
+  'ProfilePage',
+);
 export const CompanySettingsPage = lazyRouteComponent(
   () => import('@/features/settings/pages/company-settings-page'),
   'CompanySettingsPage',

@@ -22,6 +22,7 @@ import {
   createPageRoute,
   createLegalRoutes,
   createPasswordRoutes,
+  createProfileRoute,
   createRequestRoute,
 } from './routes';
 
@@ -54,6 +55,7 @@ const appPageRoutes = [
   createPageRoute(appLayoutRoute, '/admin/employees', pages.EmployeesPage),
   createPageRoute(appLayoutRoute, '/admin/roles', pages.RolesPermissionsPage),
   createPageRoute(appLayoutRoute, '/admin/settings', pages.CompanySettingsPage),
+  createProfileRoute(appLayoutRoute),
 ] as const;
 
 const designSystemRoute = createRoute({

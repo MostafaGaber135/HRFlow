@@ -34,6 +34,7 @@ export default defineConfig({
         'visual/scrollbars.visual.spec.ts',
         'visual/splash.visual.spec.ts',
         'visual/account.visual.spec.ts',
+        'visual/profile.visual.spec.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],

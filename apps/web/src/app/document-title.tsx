@@ -3,7 +3,7 @@
 import { useRouterState } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { knownLabelFor, REQUEST_DETAIL_PATH } from '@/features/shell/navigation';
+import { knownLabelFor, PROFILE_PATH, REQUEST_DETAIL_PATH } from '@/features/shell/navigation';
 
 const PUBLIC_TITLES = {
   '/login': 'auth:signIn',
@@ -24,6 +24,7 @@ function usePageName(): string | undefined {
     select: (state) => (state.resolvedLocation ?? state.location).pathname,
   });
   if (isPublicPath(pathname)) return t(PUBLIC_TITLES[pathname]);
+  if (pathname === PROFILE_PATH) return t('shell:profile');
   if (REQUEST_DETAIL_PATH.test(pathname)) return t('shell:requestDetails');
   if (pathname.startsWith('/design-system')) return t('designSystem:title');
   const label = knownLabelFor(pathname);

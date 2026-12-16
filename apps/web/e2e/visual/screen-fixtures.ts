@@ -24,6 +24,7 @@ import {
   type SampleLocale,
 } from './leave-fixtures';
 import { sampleNotifications } from './notification-fixtures';
+import { profileResponse } from './profile-fixtures';
 import { sampleReport } from './report-fixtures';
 import { SAMPLE_ROLES } from './sample-roles';
 import { SAMPLE_SETTINGS, mockMapTiles } from './settings-fixtures';
@@ -97,6 +98,8 @@ export interface MockScenario {
   checkedIn?: boolean;
   team?: 'data' | 'loading' | 'empty' | 'error';
   notifications?: 'data' | 'empty';
+  /** The signed-in person has a picture. */
+  picture?: boolean;
   /** The language people wrote their reasons and comments in. */
   locale?: SampleLocale;
 }
@@ -183,6 +186,7 @@ export async function mockApi(
       if (path === '/api/me/preferences') return route.fulfill({ status: 204 });
       if (!role) return json(route, 404, { error: 'Not found.', code: 'NOT_FOUND' });
       const reply =
+        profileResponse(route, path, sessionFor(role), scenario.picture ?? false) ??
         notificationResponse(route, path, role, scenario) ??
         attendanceResponse(route, path, role, scenario) ??
         leaveResponse(route, path, role, scenario.locale ?? 'en') ??

@@ -1,0 +1,151 @@
+// The profile page against a mocked API: details, picture, preferences, password, address and devices.
+import { expect, test, type Page } from '@playwright/test';
+import { SAMPLE_CODE } from '../visual/account-fixtures';
+import { typeCode } from '../visual/account-steps';
+import { WRONG_PASSWORD } from '../visual/profile-fixtures';
+import { choosePicture, openProfileStep } from '../visual/profile-steps';
+import { mockApi } from '../visual/screen-fixtures';
+
+interface Sent {
+  call: string;
+  body: string | null;
+}
+
+/** Every change sent to the server, in order, without the language saved on first sign-in. */
+function changesOf(page: Page): Sent[] {
+  const changes: Sent[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    const mine = request.method() !== 'GET' && !/refresh|sign-in/.test(pathname);
+    const firstLanguage = request.postData() === '{"locale":"en"}';
+    if (pathname.startsWith('/api/') && mine && !firstLanguage)
+      changes.push({ call: `${request.method()} ${pathname.slice(4)}`, body: request.postData() });
+  });
+  return changes;
+}
+const bodyOf = (sent: Sent | undefined) => JSON.parse(sent?.body ?? 'null') as unknown;
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('hrflow.locale')) localStorage.setItem('hrflow.locale', 'en');
+  });
+});
+
+test('opens from the avatar menu and shows what the admin manages as facts', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await page.goto('/home');
+  await page.getByRole('button', { name: 'Account: Ahmed Mohamed' }).click();
+  await page.getByRole('menuitem', { name: 'My profile' }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveTitle('My profile · HRFlow');
+  for (const fact of ['A1B2C3D4', 'Software engineer', 'Engineering', 'Sara Ali', /Mar/])
+    await expect(page.getByRole('definition').filter({ hasText: fact })).toBeVisible();
+  await expect(page.locator('input')).toHaveCount(4);
+});
+
+test('a new name shows everywhere at once, a wrong phone is refused', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const changes = changesOf(page);
+  await openProfileStep(page, 'page');
+  const save = page.getByRole('button', { name: 'Save changes' });
+  await expect(save).toBeDisabled();
+  await page.getByLabel('Mobile').fill('12');
+  await save.click();
+  await expect(page.getByLabel('Mobile')).toHaveAttribute('aria-invalid', 'true');
+  expect(changes).toEqual([]);
+  await page.getByLabel('Mobile').fill('01100000009');
+  await page.locator('input[name=nameEn]').fill('Ahmed M. Salem');
+  await save.click();
+  await expect(page.getByText('Profile saved')).toBeVisible();
+  await expect(page.locator('[data-slot=sidebar]')).toContainText('Ahmed M. Salem');
+  expect(changes.map(({ call }) => call)).toEqual(['PATCH /me']);
+});
+
+test('a picture is cropped here, uploaded, and can be removed', async ({ page }) => {
+  await mockApi(page, 'employee', { picture: true });
+  const changes = changesOf(page);
+  await openProfileStep(page, 'page');
+  await expect(page.locator('[data-slot=sidebar] img[src^=data]')).toHaveCount(1);
+  await expect(page.locator('header img[src^=data]')).toHaveCount(1);
+  await choosePicture(page);
+  const picture = page.getByRole('application').locator('img');
+  const left = () => picture.evaluate((image) => image.style.left);
+  expect(await left()).toBe('-25%');
+  await page.getByRole('application').press('ArrowRight');
+  expect(await left()).toBe('-20%');
+  for (let step = 0; step < 10; step += 1) await page.getByRole('application').press('ArrowRight');
+  expect(await left()).toBe('0%');
+  await page.getByRole('button', { name: 'Save picture' }).click();
+  await expect(page.getByText('Picture saved')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('Picture removed')).toBeVisible();
+  expect(changes.map(({ call }) => call)).toEqual(['POST /me/avatar', 'DELETE /me/avatar']);
+});
+
+test('a file that is not a picture is refused before it is sent', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const changes = changesOf(page);
+  await openProfileStep(page, 'page');
+  for (const mimeType of ['text/plain', 'image/png'])
+    await page
+      .getByTestId('picture-file')
+      .setInputFiles({ name: 'me.png', mimeType, buffer: Buffer.from('not a picture') });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText(/JPG, PNG or WebP/).nth(1)).toBeVisible();
+  expect(changes).toEqual([]);
+});
+
+test('language, theme and notifications count at once', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const changes = changesOf(page);
+  await openProfileStep(page, 'page');
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('switch', { name: /Leave requests to review/ })).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Check-in reminder · Email' }).click();
+  await expect.poll(() => changes.length).toBe(1);
+  expect(bodyOf(changes[0])).toMatchObject({
+    notifications: { attendanceReminder: { inApp: true, email: false } },
+  });
+  await page.locator('#main').getByRole('radio', { name: 'العربية' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect.poll(() => changes.length).toBe(2);
+  expect(bodyOf(changes[1])).toEqual({ locale: 'ar' });
+});
+
+test('changing the password asks for the current one', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await openProfileStep(page, 'password');
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input[name=currentPassword]').fill(WRONG_PASSWORD);
+  await dialog.locator('input[name=newPassword]').fill('a-brand-new-password');
+  await dialog.locator('button[type=submit]').click();
+  await expect(dialog).toContainText('current password is incorrect');
+  await dialog.locator('input[name=currentPassword]').fill('my-current-password');
+  await dialog.locator('button[type=submit]').click();
+  await expect(page.getByText('Your other devices were signed out.')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('a new address counts after its code', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const changes = changesOf(page);
+  await openProfileStep(page, 'email-code');
+  await expect(page.getByRole('dialog')).toContainText('ahmed.new@nile-tech.example');
+  await typeCode(page, SAMPLE_CODE);
+  await expect(page.getByText('Email changed')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(changes.map(({ call }) => call)).toEqual(['POST /me/email', 'POST /me/email/verify']);
+});
+
+test('lists the devices and signs the others out', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const changes = changesOf(page);
+  await openProfileStep(page, 'page');
+  const devices = page.locator('#main section').last().getByRole('listitem');
+  await expect(devices).toHaveText([/Chrome · Windows.*This device/, /Safari · iPhone/]);
+  await page.getByRole('button', { name: 'Sign out of other devices' }).click();
+  await expect(page.getByText('Other devices were signed out')).toBeVisible();
+  expect(changes.map(({ call }) => call)).toEqual(['POST /auth/sessions/sign-out-others']);
+});

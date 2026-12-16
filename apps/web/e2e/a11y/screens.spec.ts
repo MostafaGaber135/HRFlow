@@ -3,7 +3,9 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { openScreen, SCREENS, type ScreenCase } from '../visual/screen-cases';
-import { MODES } from '../visual/screen-steps';
+import { openProfileStep, PROFILE_STEPS } from '../visual/profile-steps';
+import { mockApi } from '../visual/screen-fixtures';
+import { MODES, prepareApp, settle } from '../visual/screen-steps';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const PHONE = { width: 390, height: 844 };
@@ -37,6 +39,16 @@ for (const entry of [...SCREENS, ...PASSWORD_PAGES])
   for (const mode of MODES)
     test(`${entry.screen} (${mode.locale}-${mode.theme})`, async ({ page }) => {
       await openScreen(page, entry, mode);
+      expect(await findings(page)).toEqual([]);
+    });
+
+for (const step of PROFILE_STEPS)
+  for (const mode of MODES)
+    test(`Profile ${step} (${mode.locale}-${mode.theme})`, async ({ page }) => {
+      await prepareApp(page, mode);
+      await mockApi(page, 'employee', { picture: true });
+      await openProfileStep(page, step);
+      await settle(page);
       expect(await findings(page)).toEqual([]);
     });
 

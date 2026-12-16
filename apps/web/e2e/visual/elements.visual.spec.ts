@@ -11,6 +11,7 @@ import { mockApi } from './screen-fixtures';
 const ELEMENT_PIXEL_THRESHOLD = 0.05;
 /** Room around the element for the focus ring (2px offset + 2px outline) and the border's anti-aliasing. */
 const CROP_PADDING = 6;
+const PROTOTYPE_TABS_WIDTH = 382;
 
 type Locale = 'ar' | 'en';
 type Theme = 'light' | 'dark';
@@ -19,6 +20,8 @@ type State = 'default' | 'unchecked' | 'hover' | 'focus' | 'disabled';
 interface Side {
   open: (page: Page, locale: Locale, theme: Theme) => Promise<void>;
   find: (page: Page, locale: Locale) => Locator;
+  /** Drawn at this width: for parts that fill a container we changed on purpose. */
+  width?: number;
 }
 
 interface ElementCase {
@@ -133,7 +136,8 @@ const ELEMENTS: readonly ElementCase[] = [
   {
     name: 'sign-in-tabs',
     reference: prototypeSignIn((page) => page.locator('.seg.full')),
-    app: appSignIn((page) => page.locator('main nav')),
+    // The sign-in card has more padding than the prototype's (Phase 9, A6); the tabs themselves are the same.
+    app: { ...appSignIn((page) => page.locator('main nav')), width: PROTOTYPE_TABS_WIDTH },
     states: ['default'],
   },
 ];
@@ -163,6 +167,10 @@ async function cropOf(
   await side.open(page, locale, theme);
   await page.evaluate(() => document.fonts.ready);
   const element = side.find(page, locale);
+  if (side.width)
+    await element.evaluate((node, width) => {
+      node.style.width = `${String(width)}px`;
+    }, side.width);
   await applyState(page, element, state);
   const box = await element.boundingBox();
   if (!box) throw new Error('Element is not visible');
