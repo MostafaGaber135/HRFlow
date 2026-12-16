@@ -91,7 +91,7 @@ company settings, and people you added yourself. The sample `medical-report.pdf`
 ## End-to-end tests and accessibility
 
 - `pnpm test:e2e` runs whole stories with nothing mocked: the production web build, the real API and real mail through
-  Mailpit (start `pnpm db:up` first). It uses its own database (`hrflow_e2e`) and ports (3100, 5174), so it never
+  Mailpit (start `pnpm db:up` first). It uses its own database (`hrflow_e2e`) and ports (3100, 5190), so it never
   touches your data and can run next to `pnpm dev`. `E2E_BASE_URL=http://localhost:8080` points it at a running server.
 - `pnpm --filter @hrflow/web test:a11y` audits every screen with axe (WCAG 2.2 A and AA), in both languages and themes
   and at phone width.
