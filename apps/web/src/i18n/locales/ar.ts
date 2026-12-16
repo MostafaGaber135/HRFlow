@@ -340,11 +340,11 @@ export const ar = {
     notFoundTitle: 'الطلب غير موجود',
     notFoundBody: 'ربما حُذف الطلب، أو ليست لديك صلاحية لعرضه.',
     event: {
-      created: 'أنشأ مسودة الطلب',
-      submitted: 'قدّم الطلب للمراجعة',
-      approved: 'وافق على الطلب',
+      created: 'إنشاء مسودة الطلب',
+      submitted: 'تقديم الطلب للمراجعة',
+      approved: 'الموافقة على الطلب',
       rejected: 'رفض الطلب',
-      commented: 'أضاف تعليقًا',
+      commented: 'إضافة تعليق',
     },
   },
   team: {
@@ -441,14 +441,14 @@ export const ar = {
     text: {
       attendance: {
         checkInReminder: 'تذكير: سجّل حضورك قبل {{deadline}} لتجنب احتساب التأخير',
-        checkedIn: '{{name}} سجّل حضوره {{time}}',
-        lateCheckIn: '{{name}} سجّل حضوره متأخرًا {{time}}',
+        checkedIn: 'تم تسجيل حضور {{name}} {{time}}',
+        lateCheckIn: 'تسجيل حضور متأخر: {{name}} {{time}}',
       },
       leave: {
         submitted: 'طلب جديد من {{name}}: {{leave}}',
         approved: 'تمت الموافقة على طلب الإجازة {{theLeave}} {{code}}',
         rejected: 'تم رفض طلب الإجازة {{theLeave}} {{code}}',
-        commented: '{{name}} علّق على طلب الإجازة {{code}}',
+        commented: 'تعليق جديد من {{name}} على طلب الإجازة {{code}}',
       },
       employees: {
         joined_zero: 'لم ينضم موظفون جدد هذا الشهر',
