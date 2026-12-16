@@ -41,7 +41,7 @@ function BalanceCard({ balance }: { balance: LeaveBalanceSummary }) {
       <div className="text-[30px] leading-9.5 font-bold tabular-nums max-phone:text-[22px] max-phone:leading-7">
         {balance.remainingDays}
         <small className="ms-1.5 text-body leading-[inherit] font-medium text-ink-muted max-phone:hidden">
-          {t('daysUnit')}
+          {t('daysUnit', { count: balance.remainingDays })}
         </small>
       </div>
       <Progress tone={tone.bar} value={balance.usedDays} max={balance.totalDays} label={type} />

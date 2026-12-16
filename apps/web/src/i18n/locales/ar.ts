@@ -167,8 +167,18 @@ export const ar = {
     checkInTime: 'وقت الحضور',
     checkOutTime: 'وقت الانصراف',
     hoursWorked: 'ساعات العمل',
-    dailyTarget: 'الهدف اليومي: {{hours}} ساعات',
-    lateNote: 'تأخرت {{minutes}} دقيقة عن موعد الحضور',
+    dailyTarget_zero: 'الهدف اليومي: {{count}} ساعة',
+    dailyTarget_one: 'الهدف اليومي: ساعة واحدة',
+    dailyTarget_two: 'الهدف اليومي: ساعتان',
+    dailyTarget_few: 'الهدف اليومي: {{count}} ساعات',
+    dailyTarget_many: 'الهدف اليومي: {{count}} ساعة',
+    dailyTarget_other: 'الهدف اليومي: {{count}} ساعة',
+    lateNote_zero: 'تأخرت أقل من دقيقة عن موعد الحضور',
+    lateNote_one: 'تأخرت دقيقة واحدة عن موعد الحضور',
+    lateNote_two: 'تأخرت دقيقتين عن موعد الحضور',
+    lateNote_few: 'تأخرت {{count}} دقائق عن موعد الحضور',
+    lateNote_many: 'تأخرت {{count}} دقيقة عن موعد الحضور',
+    lateNote_other: 'تأخرت {{count}} دقيقة عن موعد الحضور',
     notCheckedIn: 'لم تسجل بعد',
     checkedOut: 'منصرف',
     checkedInToast: 'تم تسجيل الحضور',
@@ -181,7 +191,12 @@ export const ar = {
     cancel: 'إلغاء',
     confirmCheckout: 'تأكيد الانصراف',
     balance: 'رصيد الإجازة {{type}}',
-    daysUnit: 'يوم',
+    daysUnit_zero: 'يوم',
+    daysUnit_one: 'يوم',
+    daysUnit_two: 'يوم',
+    daysUnit_few: 'أيام',
+    daysUnit_many: 'يومًا',
+    daysUnit_other: 'يوم',
     used: 'استخدمت {{used}} من {{total}}',
     monthlyAttendance: 'سجل الحضور الشهري',
     previousMonth: 'الشهر السابق',
@@ -248,7 +263,7 @@ export const ar = {
     overBalance: 'الرصيد غير كافٍ لهذه المدة. اختر مدة أقصر أو نوع إجازة آخر.',
     workingDaysUnit_zero: 'يوم عمل',
     workingDaysUnit_one: 'يوم عمل',
-    workingDaysUnit_two: 'يوما عمل',
+    workingDaysUnit_two: 'يوم عمل',
     workingDaysUnit_few: 'أيام عمل',
     workingDaysUnit_many: 'يوم عمل',
     workingDaysUnit_other: 'يوم عمل',
@@ -604,6 +619,7 @@ export const ar = {
 } satisfies Messages &
   Record<'team' | 'dashboard', Record<string, string>> & {
     common: Record<string, unknown>;
+    attendance: Record<string, unknown>;
     leave: Record<string, unknown>;
     notifications: { text: { employees: Record<string, string> }; age: Record<string, string> };
   };
