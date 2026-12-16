@@ -14,6 +14,7 @@ export * from './working-days.js';
 export * from './attendance.js';
 export * from './common-schemas.js';
 export * from './leave-overview.js';
+export * from './locale.js';
 export * from './leave-requests.js';
 export * from './leave-rules.js';
 export * from './company-settings.js';

@@ -1,6 +1,7 @@
 // Validation for sign-up, sign-in and the session the API returns, shared by the web forms and the API.
 // The API parses every request body with these schemas; the web reuses them in React Hook Form.
 import { z } from 'zod';
+import { localeSchema } from './locale.js';
 import { bilingualSchema } from './common-schemas.js';
 import { permissionKeySchema } from './permissions.js';
 
@@ -15,10 +16,6 @@ const NAME_MAX_LENGTH = 120;
 export const TEAM_SIZES = ['1-10', '11-50', '51-200', '201+'] as const;
 export const teamSizeSchema = z.enum(TEAM_SIZES);
 export type TeamSize = z.infer<typeof teamSizeSchema>;
-
-export const LOCALES = ['ar', 'en'] as const;
-export const localeSchema = z.enum(LOCALES);
-export type Locale = z.infer<typeof localeSchema>;
 
 export const emailSchema = z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH).pipe(z.email());
 

@@ -3,7 +3,8 @@
 import { Direction } from 'radix-ui';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { createI18n, DEFAULT_LOCALE, directionOf, SUPPORTED_LOCALES, type AppLocale } from '@/i18n';
+import { resolveLocale } from '@hrflow/shared';
+import { createI18n, directionOf, type AppLocale } from '@/i18n';
 
 const LOCALE_STORAGE_KEY = 'hrflow.locale';
 
@@ -15,13 +16,12 @@ interface LocaleContextValue {
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
-function isSupportedLocale(value: string | null): value is AppLocale {
-  return SUPPORTED_LOCALES.some((locale) => locale === value);
-}
-
-export function readStoredLocale(): AppLocale {
-  const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-  return isSupportedLocale(stored) ? stored : DEFAULT_LOCALE;
+/** Before sign-in: the choice made on this device, else the browser's language. public/boot.js does the same. */
+export function readDeviceLocale(): AppLocale {
+  return resolveLocale({
+    device: window.localStorage.getItem(LOCALE_STORAGE_KEY),
+    browser: navigator.languages,
+  });
 }
 
 function applyLocaleToDocument(locale: AppLocale): void {
@@ -35,17 +35,24 @@ interface LocaleProviderProps {
 }
 
 export function LocaleProvider({ children, initialLocale }: LocaleProviderProps) {
-  const [locale, setLocaleState] = useState<AppLocale>(() => initialLocale ?? readStoredLocale());
+  const [locale, setLocaleState] = useState<AppLocale>(() => initialLocale ?? readDeviceLocale());
   const [i18n] = useState(() => createI18n(locale));
 
   useEffect(() => {
     applyLocaleToDocument(locale);
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
     void i18n.changeLanguage(locale);
   }, [locale, i18n]);
 
   const value = useMemo(
-    () => ({ locale, dir: directionOf(locale), setLocale: setLocaleState }),
+    () => ({
+      locale,
+      dir: directionOf(locale),
+      // Only a choice is stored: a guessed language keeps following the browser.
+      setLocale: (next: AppLocale) => {
+        window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+        setLocaleState(next);
+      },
+    }),
     [locale],
   );
 
