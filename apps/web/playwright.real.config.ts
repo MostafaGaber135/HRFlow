@@ -5,7 +5,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const API_PORT = 3100;
-const WEB_PORT = 5174;
+const WEB_PORT = 5190;
 const API_URL = `http://localhost:${String(API_PORT)}`;
 const WEB_URL = `http://localhost:${String(WEB_PORT)}`;
 const RUNNING_SERVER = process.env.E2E_BASE_URL;
