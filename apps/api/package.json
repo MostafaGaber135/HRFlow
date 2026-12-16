@@ -18,6 +18,8 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
     "@hrflow/shared": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
@@ -25,14 +27,18 @@
     "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "bidi-js": "^1.1.0",
+    "bullmq": "^6.7.14",
     "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.10",
     "helmet": "^9.0.0",
     "ioredis": "^6.1.1",
     "jose": "^6.3.1",
+    "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "write-excel-file": "^4.1.17",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -42,6 +48,7 @@
     "@swc/core": "^1.16.30",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
+    "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "prisma": "7.10.1",
