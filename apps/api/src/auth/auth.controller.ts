@@ -1,4 +1,4 @@
-// /api/auth: sign-up, sign-in, refresh, sign-out and me. Thin: validates with the shared schemas, calls a
+// /api/auth: sign-up with an e-mailed code, sign-in, refresh, sign-out and me. Thin: validates with the shared schemas, calls a
 // service, and moves the refresh token between the service and the httpOnly cookie.
 import {
   Body,
@@ -13,16 +13,25 @@ import {
 } from '@nestjs/common';
 import {
   AUTH_COOKIE_NAMES,
+  otpCheckSchema,
+  otpResendSchema,
   signInSchema,
   signUpSchema,
+  type OtpChallenge,
+  type OtpCheckInput,
+  type OtpResendInput,
   type Session,
   type SessionUser,
   type SignInInput,
+  type SignInResult,
   type SignUpInput,
 } from '@hrflow/shared';
 import type { Request, Response } from 'express';
 import { ApiException } from '../common/api-exception.js';
+import { clientIpOf, deviceOf, localeOf } from '../common/request-details.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { MailQueue } from '../mail/mail.queue.js';
+import { OtpService } from '../otp/otp.service.js';
 import { RateLimiter } from '../security/rate-limiter.js';
 import { clearAuthCookies, readCookie, setAuthCookies } from './auth-cookies.js';
 import { AUTH_RATE_RULES, throttleKeys } from './auth-throttle.js';
@@ -30,14 +39,10 @@ import { AnyAuthenticated } from '../authorization/authorization-policy.js';
 import { CurrentUser, type AuthenticatedUser } from './authenticated-user.js';
 import { CsrfGuard, RequireCsrfToken } from './csrf.guard.js';
 import { Public } from './public.decorator.js';
+import { RegistrationService } from './registration.service.js';
 import { SessionUserReader } from './session-user.reader.js';
 import { SessionService, type StartedSession } from './session.service.js';
 import { SignInService } from './sign-in.service.js';
-import { SignUpService } from './sign-up.service.js';
-
-function clientIpOf(request: Request): string {
-  return request.ip ?? 'unknown';
-}
 
 function respondWithSession(response: Response, started: StartedSession): Session {
   setAuthCookies(response, started.refresh);
@@ -49,23 +54,50 @@ function respondWithSession(response: Response, started: StartedSession): Sessio
 export class AuthController {
   constructor(
     private readonly signInService: SignInService,
-    private readonly signUpService: SignUpService,
+    private readonly registrations: RegistrationService,
+    private readonly otp: OtpService,
+    private readonly mails: MailQueue,
     private readonly sessions: SessionService,
     private readonly users: SessionUserReader,
     private readonly limiter: RateLimiter,
   ) {}
 
+  /** Always answers with a challenge; nothing is created before its code comes back. */
   @Public()
   @Post('sign-up')
-  async signUp(
+  @HttpCode(HttpStatus.ACCEPTED)
+  signUp(
     @Body(new ZodValidationPipe(signUpSchema)) input: SignUpInput,
+    @Req() request: Request,
+  ): Promise<OtpChallenge> {
+    return this.registrations.start(input, clientIpOf(request));
+  }
+
+  @Public()
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  async verifyEmail(
+    @Body(new ZodValidationPipe(otpCheckSchema)) input: OtpCheckInput,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<Session> {
     return respondWithSession(
       response,
-      await this.signUpService.signUp(input, clientIpOf(request)),
+      await this.registrations.confirm(input, clientIpOf(request), deviceOf(request)),
     );
+  }
+
+  /** Another code for any open challenge: sign-up, password reset or a new address. */
+  @Public()
+  @Post('resend-code')
+  @HttpCode(HttpStatus.OK)
+  async resendCode(
+    @Body(new ZodValidationPipe(otpResendSchema)) { challengeId }: OtpResendInput,
+    @Req() request: Request,
+  ): Promise<OtpChallenge> {
+    const challenge = await this.otp.reopen(challengeId, clientIpOf(request));
+    await this.mails.add({ kind: 'otp', challengeId });
+    return challenge;
   }
 
   @Public()
@@ -75,11 +107,13 @@ export class AuthController {
     @Body(new ZodValidationPipe(signInSchema)) input: SignInInput,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<Session> {
-    return respondWithSession(
-      response,
-      await this.signInService.signIn(input, clientIpOf(request)),
-    );
+  ): Promise<SignInResult> {
+    const result = await this.signInService.signIn(input, {
+      clientIp: clientIpOf(request),
+      device: deviceOf(request),
+      locale: localeOf(request, input.locale),
+    });
+    return 'session' in result ? respondWithSession(response, result) : { verification: result };
   }
 
   @Public()

@@ -6,6 +6,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   AUTH_COOKIE_NAMES,
   CSRF_HEADER_NAME,
+  type OtpChallenge,
   type PermissionKey,
   type RoleSummary,
   type Session,
@@ -13,17 +14,21 @@ import {
   type SignUpInput,
 } from '@hrflow/shared';
 import request from 'supertest';
-import { MailTransport, type MailMessage } from '../../src/accounts/mail-transport.js';
-import { PasswordMailQueue } from '../../src/accounts/password-mail.queue.js';
+import { expect, vi } from 'vitest';
+import { MailTransport, type MailMessage } from '../../src/mail/mail-transport.js';
+import { MailQueue } from '../../src/mail/mail.queue.js';
 import { AppModule } from '../../src/app.module.js';
 import { ENVIRONMENT, type Environment } from '../../src/config/environment.js';
 import { PasswordHasher } from '../../src/auth/password-hasher.js';
+import { otpThrottleKeys } from '../../src/otp/otp.service.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { MemoryRateLimiterStore } from '../../src/security/memory-rate-limiter.store.js';
 import { RATE_LIMITER_STORE } from '../../src/security/rate-limiter.js';
 import { configureApp } from '../../src/security/configure-app.js';
 
 export const TEST_PASSWORD = 'integration-test-password';
+
+const OTP_PURPOSES = ['sign_up', 'verify_email', 'password_reset', 'email_change'] as const;
 
 export interface TestApp {
   app: NestExpressApplication;
@@ -33,15 +38,18 @@ export interface TestApp {
   allowedOrigin: string;
   /** Every e-mail the app sent, oldest first; nothing reaches a mail server. */
   outbox: MailMessage[];
+  /** As if the minute between two codes for this address had passed. */
+  skipResendWait: (email: string) => Promise<void>;
   trackCompany: (companyId: string) => void;
   close: () => Promise<void>;
 }
 
 export async function createTestApp(): Promise<TestApp> {
   const outbox: MailMessage[] = [];
+  const limits = new MemoryRateLimiterStore();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule, DiscoveryModule] })
     .overrideProvider(RATE_LIMITER_STORE)
-    .useValue(new MemoryRateLimiterStore())
+    .useValue(limits)
     .overrideProvider(MailTransport)
     .useValue({
       verify: () => Promise.resolve(),
@@ -56,7 +64,7 @@ export async function createTestApp(): Promise<TestApp> {
   /** One trusted proxy hop lets each test act from its own client IP through X-Forwarded-For. */
   configureApp(app, { ...environment, TRUST_PROXY_HOPS: 1 });
   await app.init();
-  app.get(PasswordMailQueue).startWorker();
+  app.get(MailQueue).startWorker();
   const prisma = app.get(PrismaService);
   const companies: string[] = [];
   return {
@@ -66,6 +74,10 @@ export async function createTestApp(): Promise<TestApp> {
     environment,
     allowedOrigin: environment.CORS_ALLOWED_ORIGINS[0] ?? '',
     outbox,
+    skipResendWait: async (email) => {
+      for (const purpose of OTP_PURPOSES)
+        await limits.reset(otpThrottleKeys.resend(purpose, email));
+    },
     trackCompany: (companyId) => companies.push(companyId),
     close: async () => {
       await prisma.company.deleteMany({ where: { id: { in: companies } } });
@@ -99,6 +111,37 @@ export function signUpInput(overrides: Partial<SignUpInput> = {}): SignUpInput {
   };
 }
 
+const MAIL_WAIT = { timeout: 5_000, interval: 20 };
+const CODE_LINE = /^\d{6}$/m;
+
+export const codesSentTo = ({ outbox }: TestApp, email: string): string[] =>
+  outbox
+    .filter((mail) => mail.to === email)
+    .flatMap((mail) => CODE_LINE.exec(mail.text)?.[0] ?? []);
+
+/** Waits for the nth code mailed to an address. */
+export async function codeFor(testApp: TestApp, email: string, nth = 1): Promise<string> {
+  await vi.waitFor(() => {
+    expect(codesSentTo(testApp, email).length).toBeGreaterThanOrEqual(nth);
+  }, MAIL_WAIT);
+  return codesSentTo(testApp, email)[nth - 1] ?? '';
+}
+
+/** Waits for a mail whose text or subject matches. */
+export async function mailTo(
+  testApp: TestApp,
+  email: string,
+  pattern: RegExp,
+): Promise<MailMessage> {
+  return vi.waitFor(() => {
+    const mail = testApp.outbox.find(
+      ({ to, subject, text }) => to === email && pattern.test(`${subject}\n${text}`),
+    );
+    if (!mail) throw new Error(`No mail to ${email} matches ${String(pattern)}`);
+    return mail;
+  }, MAIL_WAIT);
+}
+
 /** Parses Set-Cookie headers into name -> { value, attributes }. */
 export function cookiesOf(
   response: request.Response,
@@ -125,11 +168,18 @@ export async function signUpCompany(
   overrides: Partial<SignUpInput> = {},
 ): Promise<SignedInCompany> {
   const input = signUpInput(overrides);
-  const response = await testApp.http
+  const ip = uniqueClientIp();
+  const started = await testApp.http
     .post('/api/auth/sign-up')
-    .set('X-Forwarded-For', uniqueClientIp())
+    .set('X-Forwarded-For', ip)
     .send(input)
-    .expect(201);
+    .expect(202);
+  const { challengeId } = started.body as OtpChallenge;
+  const response = await testApp.http
+    .post('/api/auth/verify-email')
+    .set('X-Forwarded-For', ip)
+    .send({ challengeId, code: await codeFor(testApp, input.email) })
+    .expect(200);
   const session = response.body as Session;
   testApp.trackCompany(session.user.company.id);
   const cookies = cookiesOf(response);
@@ -173,6 +223,7 @@ export async function signInAs(
       nameEn: roleKey,
       roleId: role.id,
       joinedOn: new Date('2026-01-01T00:00:00Z'),
+      emailVerifiedAt: new Date(),
     },
   });
   const response = await testApp.http
