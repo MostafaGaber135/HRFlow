@@ -13,6 +13,7 @@ export const en = {
     languageEnglish: 'English',
     themeDark: 'Dark mode',
     themeLight: 'Light mode',
+    time: { hour: 'hour', minute: 'minute', half: 'AM or PM', am: 'AM', pm: 'PM' },
     dayCount_one: '{{count}} day',
     dayCount_other: '{{count}} days',
   },

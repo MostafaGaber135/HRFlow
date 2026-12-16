@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { TimeInput } from '@/components/ui/time-input';
 import { ToggleChip } from '@/components/ui/toggle-chip';
 import { WEEKDAYS } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
@@ -52,6 +53,27 @@ function WorkingDays({ form }: { form: SettingsForm }) {
   );
 }
 
+interface TimeFieldProps {
+  form: SettingsForm;
+  name: 'workplace.workStart' | 'workplace.workEnd';
+  label: string;
+  error?: string;
+}
+
+function TimeField({ form, name, label, error }: TimeFieldProps) {
+  return (
+    <Controller
+      control={form.control}
+      name={name}
+      render={({ field: { value = '', onChange } }) => (
+        <Field label={label} error={error}>
+          {(control) => <TimeInput {...control} label={label} value={value} onChange={onChange} />}
+        </Field>
+      )}
+    />
+  );
+}
+
 export function WorkingHoursCard({ form }: { form: SettingsForm }) {
   const { t } = useTranslation('settings');
   const errors = form.formState.errors.workplace;
@@ -59,16 +81,18 @@ export function WorkingHoursCard({ form }: { form: SettingsForm }) {
     <SettingsCard title={t('workingHours')}>
       <WorkingDays form={form} />
       <div className="grid grid-cols-3 gap-4 max-phone:grid-cols-1">
-        <Field label={t('startTime')} error={errors?.workStart && t('timeRequired')}>
-          {(control) => (
-            <Input type="time" dir="ltr" {...control} {...form.register('workplace.workStart')} />
-          )}
-        </Field>
-        <Field label={t('endTime')} error={errors?.workEnd && t('endAfterStart')}>
-          {(control) => (
-            <Input type="time" dir="ltr" {...control} {...form.register('workplace.workEnd')} />
-          )}
-        </Field>
+        <TimeField
+          form={form}
+          name="workplace.workStart"
+          label={t('startTime')}
+          error={errors?.workStart && t('timeRequired')}
+        />
+        <TimeField
+          form={form}
+          name="workplace.workEnd"
+          label={t('endTime')}
+          error={errors?.workEnd && t('endAfterStart')}
+        />
         <Field
           label={t('gracePeriod')}
           help={t('gracePeriodHelp')}
