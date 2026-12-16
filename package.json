@@ -19,6 +19,7 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @hrflow/api db:migrate",
     "db:seed": "pnpm --filter @hrflow/api db:seed",
+    "db:refresh-demo": "pnpm --filter @hrflow/api db:refresh-demo",
     "db:reset": "pnpm --filter @hrflow/api db:reset",
     "prepare": "husky",
     "postinstall": "pnpm --filter @hrflow/shared build"

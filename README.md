@@ -46,14 +46,22 @@ Sample users (all `@nile-tech.example`): `hoda.fathy` (company admin), `sara.ali
 
 ## Everyday commands
 
-| Command             | What it does                              |
-| ------------------- | ----------------------------------------- |
-| `pnpm lint`         | ESLint across the repo                    |
-| `pnpm format:check` | Prettier check (`pnpm format` to fix)     |
-| `pnpm typecheck`    | `tsc --noEmit` in every package           |
-| `pnpm test`         | Vitest in every package                   |
-| `pnpm db:migrate`   | Create/apply a migration in development   |
-| `pnpm db:seed`      | Recreate the demo tenant (safe to repeat) |
+| Command                | What it does                                      |
+| ---------------------- | ------------------------------------------------- |
+| `pnpm lint`            | ESLint across the repo                            |
+| `pnpm format:check`    | Prettier check (`pnpm format` to fix)             |
+| `pnpm typecheck`       | `tsc --noEmit` in every package                   |
+| `pnpm test`            | Vitest in every package                           |
+| `pnpm db:migrate`      | Create/apply a migration in development           |
+| `pnpm db:seed`         | Recreate the demo tenant (safe to repeat)         |
+| `pnpm db:refresh-demo` | Make the demo tenant's data end today (see below) |
+
+### Demo data up to today
+
+The seed stops at the design's demo morning (14 Dec 2026). `pnpm db:refresh-demo` rebuilds the last 90 days of
+attendance, the leave requests and their notifications for the 13 sample employees so that they end today. It
+replaces any check-ins and requests made with those accounts while testing. It keeps users, passwords, roles,
+company settings, and people you added yourself. The sample `medical-report.pdf` files are real PDFs you can open.
 
 ## Design system and visual regression
 
