@@ -4,12 +4,10 @@
 import { Outlet, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useSidebarCollapsed } from '../hooks/use-sidebar-collapsed';
-import { labelForPathname } from '../navigation';
+import { labelForPathname, REQUEST_DETAIL_PATH } from '../navigation';
 import { AppSidebar } from './app-sidebar';
 import { BottomBar } from './bottom-bar';
 import { TopBar } from './top-bar';
-
-const REQUEST_DETAIL_PATH = /^\/(requests|approvals)\/./;
 
 function usePageTitle(): string {
   const { t } = useTranslation('shell');

@@ -14,6 +14,7 @@ export function contentSecurityPolicy(tileOrigin: string): string {
     "font-src 'self'",
     `img-src 'self' data: blob: ${tileOrigin}`,
     "connect-src 'self'",
+    "manifest-src 'self'",
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",

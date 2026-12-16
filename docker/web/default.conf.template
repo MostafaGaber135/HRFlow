@@ -27,6 +27,12 @@ server {
     try_files $uri =404;
   }
 
+  location = /site.webmanifest {
+    include /etc/nginx/conf.d/security-headers.inc;
+    types {}
+    default_type application/manifest+json;
+  }
+
   location / {
     include /etc/nginx/conf.d/security-headers.inc;
     expires -1;
