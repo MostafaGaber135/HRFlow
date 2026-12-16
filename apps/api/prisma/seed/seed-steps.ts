@@ -82,6 +82,7 @@ export async function createCompany(tx: Transaction): Promise<string> {
       officeLatitude: COMPANY.officeLatitude,
       officeLongitude: COMPANY.officeLongitude,
       nextLeaveRequestNumber: NEXT_REQUEST_NUMBER,
+      createdAt: asDate(`${String(DEMO_YEAR)}-01-01`),
     },
   });
   return company.id;

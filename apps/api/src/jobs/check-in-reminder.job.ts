@@ -14,8 +14,9 @@ import { loadAttendancePolicy } from '../attendance/attendance-policy.js';
 import { asDbDate } from '../attendance/day-status.js';
 import { Clock } from '../common/clock.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
-import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
+import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { minutes, type CompanyJob } from './company-job.js';
+import { lockCompany } from './once-per-period.js';
 
 const CHECK_EVERY_MINUTES = 5;
 const REMIND_BEFORE_START_MINUTES = 10;
@@ -48,21 +49,40 @@ export class CheckInReminderJob implements CompanyJob {
     const tooEarly = minute < start - REMIND_BEFORE_START_MINUTES;
     if (tooEarly || minute >= deadline || !isWorkingDay(today, policy.calendar)) return;
     const dayStart = zonedTimeToUtc(today, MIDNIGHT, policy.timeZone);
-    const recipientIds = await this.peopleToRemind(today, dayStart);
-    await this.tenant.db.notification.createMany({
+    await this.tenant.db.$transaction(async (tx) => {
+      await lockCompany(tx);
+      await this.remind(tx, { today, dayStart, deadline: toClockTime(deadline), now });
+    });
+  }
+
+  private async remind(
+    tx: TenantTransaction,
+    {
+      today,
+      dayStart,
+      deadline,
+      now,
+    }: { today: IsoDate; dayStart: Date; deadline: string; now: Date },
+  ): Promise<void> {
+    const recipientIds = await this.peopleToRemind(tx, today, dayStart);
+    await tx.notification.createMany({
       data: recipientIds.map((recipientId) => ({
         companyId: requireCompanyId(),
         recipientId,
         messageKey: MESSAGE_KEY,
-        params: { deadline: toClockTime(deadline) },
+        params: { deadline },
         createdAt: now,
       })),
     });
   }
 
-  private async peopleToRemind(today: IsoDate, dayStart: Date): Promise<string[]> {
+  private async peopleToRemind(
+    tx: TenantTransaction,
+    today: IsoDate,
+    dayStart: Date,
+  ): Promise<string[]> {
     const day = asDbDate(today);
-    const people = await this.tenant.db.user.findMany({
+    const people = await tx.user.findMany({
       where: {
         status: 'active',
         joinedOn: { lte: day },
@@ -73,7 +93,7 @@ export class CheckInReminderJob implements CompanyJob {
       select: { id: true },
     });
     const ids = people.map((person) => person.id);
-    const leaves = await loadApprovedLeaves(this.tenant.db, ids, day, day);
+    const leaves = await loadApprovedLeaves(tx, ids, day, day);
     return ids.filter((id) => !leaves.has(id));
   }
 }

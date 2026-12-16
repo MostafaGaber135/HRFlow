@@ -95,6 +95,11 @@ company settings, and people you added yourself. The sample `medical-report.pdf`
   minutes before work starts until the grace period ends), the monthly report notice, and the yearly carry-over
   of unused annual leave. Each runs at most once per company and period, also with several API servers.
   `JOBS_ENABLED=false` turns them off for a server that should only answer requests.
+- **Watch a job work** (development only): `pnpm jobs:run reminder`, `pnpm jobs:run monthly-report` or
+  `pnpm jobs:run carry-over`. It sends the job through a real BullMQ queue for the demo company, twice, and prints
+  what each run changed; the second run must change nothing. It picks a moment at which the job has work to do, or
+  pass `--at "2027-01-01 00:05"` (company time). `--again` removes the result of an earlier run first, and
+  `--email` picks another company by one of its users. Run `pnpm db:refresh-demo` first so last month has data.
 - **Map tiles** come from OpenStreetMap unless the web build sets `VITE_MAP_TILE_URL`. The tile server sees which
   area is being viewed, and OpenStreetMap's public servers are not meant for production traffic: use your own
   provider there.

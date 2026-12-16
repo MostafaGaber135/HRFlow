@@ -90,7 +90,7 @@ describe('check-in reminder', () => {
         status: 'approved',
       },
     });
-    await run(CheckInReminderJob, MONDAY_0852);
+    await Promise.all([run(CheckInReminderJob, MONDAY_0852), run(CheckInReminderJob, MONDAY_0852)]);
     await run(CheckInReminderJob, MONDAY_0852);
     const expected = [employee.id, adminOf(company).id].sort();
     expect(await recipientsOf('attendance.checkInReminder')).toEqual(expected);

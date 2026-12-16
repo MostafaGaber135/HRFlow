@@ -13,6 +13,7 @@ import { createNotifications } from './notification-step.js';
 import {
   DEFAULT_USED_LEAVE_DAYS,
   EMAIL_DOMAIN,
+  ATTENDANCE_HISTORY_DAYS,
   EMPLOYEES,
   HOLIDAYS,
   LEAVE_REQUESTS,
@@ -20,13 +21,14 @@ import {
   USED_LEAVE_DAYS,
 } from './sample-data.js';
 import {
+  asDate,
   createLeaveRequests,
   type ContentLanguage,
   type IdMap,
   type SaveFile,
   type Transaction,
 } from './seed-steps.js';
-import { shiftNotifications, shiftRequests, type LocalNow } from './shift-samples.js';
+import { shiftDate, shiftNotifications, shiftRequests, type LocalNow } from './shift-samples.js';
 
 const DAILY_NOTIFICATIONS = ['leave.', 'attendance.'];
 const ORIGINAL_CALENDAR: WorkCalendar = {
@@ -123,6 +125,15 @@ async function resetUsedDays(tx: Transaction, demo: DemoCompany, year: number): 
     }
 }
 
+/** Attendance reaches back 90 days, so the company must be at least that old or its monthly report is skipped. */
+async function ensureOldEnough(tx: Transaction, companyId: string, today: string): Promise<void> {
+  const firstDay = shiftDate(today, -ATTENDANCE_HISTORY_DAYS);
+  await tx.company.updateMany({
+    where: { id: companyId, createdAt: { gt: asDate(firstDay) } },
+    data: { createdAt: asDate(`${String(yearOf(firstDay))}-01-01`) },
+  });
+}
+
 async function currentCalendar(tx: Transaction, companyId: string) {
   const company = await tx.company.findUniqueOrThrow({
     where: { id: companyId },
@@ -148,6 +159,7 @@ export async function refreshDemo(
   const time = clockTimeInTimeZone(now, DEFAULT_TIME_ZONE);
   const localNow: LocalNow = { date, dateTime: `${date} ${time}` };
   const { calendar, policy } = await currentCalendar(tx, companyId);
+  await ensureOldEnough(tx, companyId, date);
   const replacedFiles = await removeDailyData(tx, demo);
   const leaveTypes = await tx.leaveType.findMany({ where: { companyId } });
   const requests = shiftRequests(LEAVE_REQUESTS, localNow, {

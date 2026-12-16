@@ -7,7 +7,7 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { Queue, Worker, type Job } from 'bullmq';
+import { Queue, QueueEvents, Worker, type Job } from 'bullmq';
 import { ENVIRONMENT, type Environment } from '../config/environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { runWithRequestContext } from '../tenancy/request-context.js';
@@ -64,10 +64,11 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
     await this.queue?.close();
   }
 
-  /** Opens the queue and its worker without timers; tests use it to run single tasks. */
-  start(): Queue<TaskData> {
-    // Keys carry the environment, so tests and a development server on one Redis never take each other's tasks.
-    const prefix = `hrflow:${this.environment.NODE_ENV}`;
+  /**
+   * Opens the queue and its worker without timers; tests and `pnpm jobs:run` use it to run single tasks. Keys carry
+   * the prefix, so tests, a development server and the tool on one Redis never take each other's tasks.
+   */
+  start(prefix = `hrflow:${this.environment.NODE_ENV}`): Queue<TaskData> {
     const connection = { url: this.environment.REDIS_URL };
     const onError = (error: Error) => {
       this.logger.error(`Queue connection: ${error.message}`);
@@ -96,6 +97,22 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
         opts: { ...TASK_OPTIONS, jobId: `${name}_${companyId}` },
       })),
     );
+  }
+
+  /** Queues one job for one company and resolves when the worker has finished it (rejects when it failed). */
+  async runAndWait(name: string, companyId: string): Promise<void> {
+    if (!this.queue) throw new Error('Call start() first');
+    const events = new QueueEvents(QUEUE_NAME, {
+      connection: { url: this.environment.REDIS_URL },
+      prefix: this.queue.opts.prefix,
+    });
+    try {
+      await events.waitUntilReady();
+      const task = await this.queue.add(name, { companyId }, TASK_OPTIONS);
+      await task.waitUntilFinished(events);
+    } finally {
+      await events.close();
+    }
   }
 
   private async process({ name, data: { companyId } }: Job<TaskData>): Promise<void> {

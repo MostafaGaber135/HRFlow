@@ -10,6 +10,7 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
+      '**/dist-tools/**',
       '**/coverage/**',
       'apps/api/src/generated/**',
       'docs/**',
