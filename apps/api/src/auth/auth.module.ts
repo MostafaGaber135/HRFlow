@@ -3,19 +3,25 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { PermissionsGuard } from '../authorization/permissions.guard.js';
+import { MailModule } from '../mail/mail.module.js';
+import { OtpModule } from '../otp/otp.module.js';
 import { AccessTokenGuard } from './access-token.guard.js';
 import { AccessTokenService } from './access-token.service.js';
+import { AccountSecurityController } from './account-security.controller.js';
+import { ActiveSessionsService } from './active-sessions.service.js';
 import { AuthController } from './auth.controller.js';
 import { CsrfGuard } from './csrf.guard.js';
+import { PasswordChangeService } from './password-change.service.js';
 import { PasswordHasher } from './password-hasher.js';
 import { RefreshTokenService } from './refresh-token.service.js';
+import { RegistrationService } from './registration.service.js';
 import { SessionUserReader } from './session-user.reader.js';
 import { SessionService } from './session.service.js';
 import { SignInService } from './sign-in.service.js';
-import { SignUpService } from './sign-up.service.js';
 
 @Module({
-  controllers: [AuthController],
+  imports: [MailModule, OtpModule],
+  controllers: [AuthController, AccountSecurityController],
   providers: [
     AccessTokenService,
     RefreshTokenService,
@@ -23,11 +29,14 @@ import { SignUpService } from './sign-up.service.js';
     SessionUserReader,
     SessionService,
     SignInService,
-    SignUpService,
+    RegistrationService,
+    ActiveSessionsService,
+    PasswordChangeService,
     CsrfGuard,
     // Order matters: Nest runs global guards in registration order, so identity is known before permissions.
     { provide: APP_GUARD, useClass: AccessTokenGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
+  exports: [PasswordChangeService],
 })
 export class AuthModule {}

@@ -26,6 +26,7 @@ export class SessionUserReader {
       role: { key: user.role.key, name: { ar: user.role.nameAr, en: user.role.nameEn } },
       permissions: [...knownPermissions(user.role.permissions.map((grant) => grant.permissionKey))],
       company: { id: user.company.id, name: { ar: user.company.nameAr, en: user.company.nameEn } },
+      locale: user.locale,
     };
   }
 }

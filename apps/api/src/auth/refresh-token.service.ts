@@ -22,6 +22,13 @@ export interface SessionOwner {
   companyId: string;
 }
 
+export interface SessionOptions {
+  /** "Remember me". */
+  persistent: boolean;
+  /** The browser's description of itself, for the list of active sessions. */
+  device: string | null;
+}
+
 export interface IssuedRefreshToken extends SessionOwner {
   token: string;
   persistent: boolean;
@@ -43,13 +50,17 @@ export class RefreshTokenService {
 
   async issue(
     owner: SessionOwner,
-    persistent: boolean,
+    { persistent, device }: SessionOptions,
     familyId: string = crypto.randomUUID(),
   ): Promise<IssuedRefreshToken> {
     const token = newOpaqueToken();
     const expiresAt = new Date(Date.now() + this.lifetimeHours(persistent) * MILLISECONDS_PER_HOUR);
     await this.prisma.refreshToken.create({
-      data: { ...owner, familyId, tokenHash: digestOf(token), persistent, expiresAt },
+      data: {
+        ...{ ...owner, familyId, persistent, expiresAt },
+        userAgent: device,
+        tokenHash: digestOf(token),
+      },
     });
     return { ...owner, token, persistent, expiresAt };
   }
@@ -71,7 +82,7 @@ export class RefreshTokenService {
     }
     return this.issue(
       { userId: stored.userId, companyId: stored.companyId },
-      stored.persistent,
+      { persistent: stored.persistent, device: stored.userAgent },
       stored.familyId,
     );
   }
