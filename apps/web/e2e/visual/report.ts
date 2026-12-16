@@ -1,10 +1,11 @@
-// Writes visual-regression artifacts: expected/actual/diff PNGs and a results table (JSON + Markdown).
+// Writes visual-regression artifacts: expected/actual/diff PNGs, one JSON file per result (tests run side by side and
+// must not share a file) and a Markdown table built from them.
 // Output goes to e2e/visual/__output__/ (git-ignored); the Markdown table feeds the phase reports.
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const OUTPUT_DIRECTORY = fileURLToPath(new URL('./__output__/', import.meta.url));
-const RESULTS_FILE = `${OUTPUT_DIRECTORY}results.json`;
+const RESULTS_DIRECTORY = `${OUTPUT_DIRECTORY}results/`;
 
 export interface VisualResult {
   key: string;
@@ -27,9 +28,9 @@ export function saveImages(
 }
 
 function readResults(): VisualResult[] {
-  return existsSync(RESULTS_FILE)
-    ? (JSON.parse(readFileSync(RESULTS_FILE, 'utf8')) as VisualResult[])
-    : [];
+  return readdirSync(RESULTS_DIRECTORY)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => JSON.parse(readFileSync(RESULTS_DIRECTORY + name, 'utf8')) as VisualResult);
 }
 
 function toMarkdown(results: VisualResult[]): string {
@@ -47,10 +48,16 @@ function toMarkdown(results: VisualResult[]): string {
   ].join('\n');
 }
 
+/** Writes beside the target and renames, so a reader never meets half a file. */
+function replaceFile(path: string, content: string): void {
+  const draft = `${path}.${String(process.pid)}.draft`;
+  writeFileSync(draft, content);
+  renameSync(draft, path);
+}
+
 /** Records one result, replacing an earlier run of the same key. */
 export function recordResult(result: VisualResult): void {
-  mkdirSync(OUTPUT_DIRECTORY, { recursive: true });
-  const results = [...readResults().filter((entry) => entry.key !== result.key), result];
-  writeFileSync(RESULTS_FILE, JSON.stringify(results, null, 2));
-  writeFileSync(`${OUTPUT_DIRECTORY}report.md`, toMarkdown(results));
+  mkdirSync(RESULTS_DIRECTORY, { recursive: true });
+  replaceFile(`${RESULTS_DIRECTORY}${result.key}.json`, JSON.stringify(result, null, 2));
+  replaceFile(`${OUTPUT_DIRECTORY}report.md`, toMarkdown(readResults()));
 }
