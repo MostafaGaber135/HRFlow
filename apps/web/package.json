@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:visual": "playwright test --project=components --project=elements --project=screens --workers=1",
     "test:layout": "playwright test --project=layout",
+    "test:a11y": "playwright test --project=a11y",
     "test:flows": "playwright test --project=flows"
   },
   "dependencies": {
@@ -40,6 +41,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",

@@ -57,7 +57,9 @@ function TableHeader() {
         <TableHead>{t('columnRole')}</TableHead>
         <TableHead>{t('columnStatus')}</TableHead>
         <TableHead>{t('columnHired')}</TableHead>
-        <TableHead />
+        <TableHead>
+          <span className="sr-only">{t('columnActions')}</span>
+        </TableHead>
       </TableRow>
     </thead>
   );

@@ -523,6 +523,7 @@ export const en = {
     columnDepartment: 'Department',
     columnRole: 'Role',
     columnStatus: 'Status',
+    columnActions: 'Actions',
     columnHired: 'Hired',
     actions: 'Actions',
     shownOfTotal: '{{shown}} of {{total}}',

@@ -30,13 +30,13 @@ async function measureScroll(page: Page) {
 
 /** Boxes of the fixed parts: sidebar and top bar, or top bar and bottom bar on phones. */
 async function fixedBoxes(page: Page, phone: boolean) {
-  const edge = phone ? page.locator('nav').last() : page.locator('aside');
+  const edge = phone ? page.locator('nav').last() : page.locator('[data-slot=sidebar]');
   return [await page.locator('header').boundingBox(), await edge.boundingBox()];
 }
 
 /** The shell clips what does not fit, so the last sidebar row must really be inside. */
 async function expectSignOutInside(page: Page, height: number): Promise<void> {
-  const box = await page.locator('aside > button').last().boundingBox();
+  const box = await page.locator('[data-slot=sidebar] > button').last().boundingBox();
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
 }
 

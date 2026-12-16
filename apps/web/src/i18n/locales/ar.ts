@@ -572,6 +572,7 @@ export const ar = {
     columnDepartment: 'القسم',
     columnRole: 'الدور',
     columnStatus: 'الحالة',
+    columnActions: 'الإجراءات',
     columnHired: 'تاريخ التعيين',
     actions: 'إجراءات',
     shownOfTotal: '{{shown}} من {{total}}',

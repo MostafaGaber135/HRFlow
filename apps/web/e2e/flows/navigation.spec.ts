@@ -16,7 +16,7 @@ for (const role of ['manager', 'admin'] satisfies RoleKey[])
   test(`the ${role} sidebar has Approvals with its count, and Request leave`, async ({ page }) => {
     await mockApi(page, role);
     await page.goto('/dashboard');
-    const menu = page.getByRole('complementary', { name: 'Main navigation' });
+    const menu = page.getByRole('navigation', { name: 'Main navigation' });
     await expect(menu.getByRole('link', { name: 'Approvals 5' })).toBeVisible();
     await menu.getByRole('link', { name: 'Request leave' }).click();
     await expect(page).toHaveURL(/\/leave\/new$/);

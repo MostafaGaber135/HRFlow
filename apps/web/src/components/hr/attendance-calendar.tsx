@@ -26,7 +26,7 @@ const CELL_STYLE: Record<ApiDayStatus, string> = {
   absent: 'bg-danger-soft text-danger-soft-fg',
   leave: 'bg-primary-soft text-primary-soft-fg',
   holiday: 'border-dashed border-border-strong bg-transparent',
-  weekend: 'border-dashed border-border bg-transparent opacity-80',
+  weekend: 'border-dashed border-border bg-transparent',
   none: '',
 };
 
@@ -50,6 +50,7 @@ function DayCell({ date, status, today }: { date: IsoDate; status: ApiDayStatus;
       : `${formatIsoDate(date, locale)} — ${t(`status.${status}`)}`;
   return (
     <div
+      role="img"
       title={label}
       aria-label={label}
       className={cn(

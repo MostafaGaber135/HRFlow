@@ -64,7 +64,10 @@ function SampleCheckIn() {
 export function AuthHero() {
   const { t } = useTranslation('auth');
   return (
-    <section className="relative grid min-h-0 items-center overflow-hidden bg-hero p-(--auth-hero-pad) text-hero-fg max-wide:hidden">
+    <aside
+      aria-label="HRFlow"
+      className="relative grid min-h-0 items-center overflow-hidden bg-hero p-(--auth-hero-pad) text-hero-fg max-wide:hidden"
+    >
       <ClockRings />
       <div className="relative grid max-w-115 gap-4">
         <h2 className="m-0 text-hero-title">{t('heroTitle')}</h2>
@@ -78,6 +81,6 @@ export function AuthHero() {
         </ul>
         <SampleCheckIn />
       </div>
-    </section>
+    </aside>
   );
 }

@@ -1,11 +1,41 @@
 // Data table primitives from bundle.css `tbl`: muted header, 12px x 16px cells, hover rows, skeleton rows.
 // Compose <TableWrap><Table><thead><TableRow><TableHead/>…; pair with TanStack Table for sorting and paging.
-import type { ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
 import { Skeleton } from './skeleton';
 
+/** True while the content is wider than its box, so that the keyboard can reach the box and scroll it. */
+function useOverflow() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [overflowing, setOverflowing] = useState(false);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      setOverflowing(box.scrollWidth > box.clientWidth);
+    });
+    observer.observe(box);
+    if (box.firstElementChild) observer.observe(box.firstElementChild);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return { ref, overflowing };
+}
+
 export function TableWrap({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('overflow-auto', className)} {...props} />;
+  const { ref, overflowing } = useOverflow();
+  return (
+    <div
+      ref={ref}
+      tabIndex={overflowing ? 0 : undefined}
+      className={cn(
+        'overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function Table({ className, ...props }: ComponentProps<'table'>) {

@@ -21,7 +21,7 @@ export function UnreadBadge({ count, className }: { count: number; className?: s
 export function NotificationBell() {
   const { t } = useTranslation();
   const unread = useUnreadCount();
-  const label = unread > 0 ? `${t('notifications')} (${String(unread)})` : t('notifications');
+  const label = unread > 0 ? `${t('notifications')}: ${String(unread)}` : t('notifications');
   return (
     <NotificationsPopover
       trigger={

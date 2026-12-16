@@ -65,9 +65,10 @@ function AlertsButton() {
   return (
     <NotificationsPopover
       trigger={
-        <button type="button" className={ITEM_CLASS} aria-label={t('common:notifications')}>
+        <button type="button" className={ITEM_CLASS}>
           <Icon icon={Bell} />
-          <span aria-hidden="true">{t('alerts')}</span>
+          <span>{t('alerts')}</span>
+          {unread > 0 ? <span className="sr-only">: {unread}</span> : null}
           <UnreadBadge count={unread} className={BADGE_POSITION} />
         </button>
       }
