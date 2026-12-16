@@ -9,16 +9,10 @@ import {
   Outlet,
 } from '@tanstack/react-router';
 import { Toaster } from '@/components/ui/toast';
+import { NotFoundPage, RouteErrorPage } from './pages/route-problem-pages';
+import * as pages from './lazy-pages';
 import { isPreviewSlug } from '@/features/design-system/preview-catalog';
 import { THEMES, type Theme } from './providers/theme-provider';
-import { HomePage } from '@/features/attendance/pages/home-page';
-import { DashboardPage } from '@/features/dashboard/pages/dashboard-page';
-import { TeamAttendancePage } from '@/features/attendance/pages/team-attendance-page';
-import { EmployeesPage } from '@/features/employees/pages/employees-page';
-import { ApprovalsPage } from '@/features/leave/pages/approvals-page';
-import { MyRequestsPage } from '@/features/leave/pages/my-requests-page';
-import { NewLeavePage } from '@/features/leave/pages/new-leave-page';
-import { RolesPermissionsPage } from '@/features/roles/pages/roles-permissions-page';
 import {
   createAppLayoutRoute,
   createAuthRoutes,
@@ -39,31 +33,21 @@ const rootRoute = createRootRoute({
   ),
 });
 
-/** Loaded on demand: the chart and map libraries are large and most people never open these screens. */
-const ReportsPage = lazyRouteComponent(
-  () => import('@/features/reports/pages/reports-page'),
-  'ReportsPage',
-);
-const CompanySettingsPage = lazyRouteComponent(
-  () => import('@/features/settings/pages/company-settings-page'),
-  'CompanySettingsPage',
-);
-
 const authRoutes = createAuthRoutes(rootRoute);
 const appLayoutRoute = createAppLayoutRoute(rootRoute);
 const appPageRoutes = [
-  createPageRoute(appLayoutRoute, '/home', HomePage),
-  createPageRoute(appLayoutRoute, '/leave/new', NewLeavePage),
-  createPageRoute(appLayoutRoute, '/requests', MyRequestsPage),
+  createPageRoute(appLayoutRoute, '/home', pages.HomePage),
+  createPageRoute(appLayoutRoute, '/leave/new', pages.NewLeavePage),
+  createPageRoute(appLayoutRoute, '/requests', pages.MyRequestsPage),
   createRequestRoute(appLayoutRoute, '/requests'),
-  createPageRoute(appLayoutRoute, '/dashboard', DashboardPage),
-  createPageRoute(appLayoutRoute, '/approvals', ApprovalsPage),
+  createPageRoute(appLayoutRoute, '/dashboard', pages.DashboardPage),
+  createPageRoute(appLayoutRoute, '/approvals', pages.ApprovalsPage),
   createRequestRoute(appLayoutRoute, '/approvals'),
-  createPageRoute(appLayoutRoute, '/team', TeamAttendancePage),
-  createPageRoute(appLayoutRoute, '/reports', ReportsPage),
-  createPageRoute(appLayoutRoute, '/admin/employees', EmployeesPage),
-  createPageRoute(appLayoutRoute, '/admin/roles', RolesPermissionsPage),
-  createPageRoute(appLayoutRoute, '/admin/settings', CompanySettingsPage),
+  createPageRoute(appLayoutRoute, '/team', pages.TeamAttendancePage),
+  createPageRoute(appLayoutRoute, '/reports', pages.ReportsPage),
+  createPageRoute(appLayoutRoute, '/admin/employees', pages.EmployeesPage),
+  createPageRoute(appLayoutRoute, '/admin/roles', pages.RolesPermissionsPage),
+  createPageRoute(appLayoutRoute, '/admin/settings', pages.CompanySettingsPage),
 ] as const;
 
 const designSystemRoute = createRoute({
@@ -109,7 +93,12 @@ const routeTree = rootRoute.addChildren([
   designSystemRoute.addChildren([designSystemIndexRoute, componentPreviewRoute]),
 ]);
 
-export const router = createRouter({ routeTree, defaultPreload: 'intent' });
+export const router = createRouter({
+  routeTree,
+  defaultPreload: 'intent',
+  defaultErrorComponent: RouteErrorPage,
+  defaultNotFoundComponent: NotFoundPage,
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

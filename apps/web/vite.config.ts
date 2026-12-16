@@ -9,7 +9,16 @@ const DEV_SERVER_PORT = 5173;
 const API_TARGET = process.env.API_PROXY_TARGET ?? 'http://localhost:3000';
 const DESIGN_ROOT = fileURLToPath(new URL('../../docs/design', import.meta.url));
 
+/** Libraries that change rarely get files of their own, so a new release of the app does not download them again. */
+const LIBRARY_CHUNKS = [
+  { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+  { name: 'tanstack', test: /node_modules[\\/]@tanstack[\\/]/ },
+  { name: 'zod', test: /node_modules[\\/]zod[\\/]/ },
+  { name: 'i18n', test: /node_modules[\\/](i18next|react-i18next)[\\/]/ },
+];
+
 export default defineConfig({
+  build: { rolldownOptions: { output: { codeSplitting: { groups: LIBRARY_CHUNKS } } } },
   plugins: [react(), tailwindcss(), designReferencePlugin(DESIGN_ROOT)],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

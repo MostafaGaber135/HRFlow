@@ -1,0 +1,68 @@
+// Every page and the signed-in shell as separate downloads, so opening the app loads only what is on screen.
+// The router preloads a page when its link is hovered or focused.
+import { lazyRouteComponent } from '@tanstack/react-router';
+
+export const SignInPage = lazyRouteComponent(
+  () => import('@/features/auth/pages/sign-in-page'),
+  'SignInPage',
+);
+export const SignUpPage = lazyRouteComponent(
+  () => import('@/features/auth/pages/sign-up-page'),
+  'SignUpPage',
+);
+export const ForgotPasswordPage = lazyRouteComponent(
+  () => import('@/features/auth/pages/forgot-password-page'),
+  'ForgotPasswordPage',
+);
+export const SetPasswordPage = lazyRouteComponent(
+  () => import('@/features/auth/pages/set-password-page'),
+  'SetPasswordPage',
+);
+export const AppShell = lazyRouteComponent(
+  () => import('@/features/shell/components/app-shell'),
+  'AppShell',
+);
+export const HomePage = lazyRouteComponent(
+  () => import('@/features/attendance/pages/home-page'),
+  'HomePage',
+);
+export const NewLeavePage = lazyRouteComponent(
+  () => import('@/features/leave/pages/new-leave-page'),
+  'NewLeavePage',
+);
+export const MyRequestsPage = lazyRouteComponent(
+  () => import('@/features/leave/pages/my-requests-page'),
+  'MyRequestsPage',
+);
+export const RequestDetailPage = lazyRouteComponent(
+  () => import('@/features/leave/pages/request-detail-page'),
+  'RequestDetailPage',
+);
+export const DashboardPage = lazyRouteComponent(
+  () => import('@/features/dashboard/pages/dashboard-page'),
+  'DashboardPage',
+);
+export const ApprovalsPage = lazyRouteComponent(
+  () => import('@/features/leave/pages/approvals-page'),
+  'ApprovalsPage',
+);
+export const TeamAttendancePage = lazyRouteComponent(
+  () => import('@/features/attendance/pages/team-attendance-page'),
+  'TeamAttendancePage',
+);
+export const ReportsPage = lazyRouteComponent(
+  () => import('@/features/reports/pages/reports-page'),
+  'ReportsPage',
+);
+export const EmployeesPage = lazyRouteComponent(
+  () => import('@/features/employees/pages/employees-page'),
+  'EmployeesPage',
+);
+export const RolesPermissionsPage = lazyRouteComponent(
+  () => import('@/features/roles/pages/roles-permissions-page'),
+  'RolesPermissionsPage',
+);
+export const CompanySettingsPage = lazyRouteComponent(
+  () => import('@/features/settings/pages/company-settings-page'),
+  'CompanySettingsPage',
+);
