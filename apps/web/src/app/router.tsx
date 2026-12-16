@@ -12,6 +12,7 @@ import { Toaster } from '@/components/ui/toast';
 import { isPreviewSlug } from '@/features/design-system/preview-catalog';
 import { THEMES, type Theme } from './providers/theme-provider';
 import { HomePage } from '@/features/attendance/pages/home-page';
+import { DashboardPage } from '@/features/dashboard/pages/dashboard-page';
 import { TeamAttendancePage } from '@/features/attendance/pages/team-attendance-page';
 import { EmployeesPage } from '@/features/employees/pages/employees-page';
 import { ApprovalsPage } from '@/features/leave/pages/approvals-page';
@@ -23,7 +24,6 @@ import {
   createAuthRoutes,
   createPageRoute,
   createRequestRoute,
-  createUpcomingRoute,
 } from './routes';
 
 const DESIGN_SYSTEM_ENABLED =
@@ -38,6 +38,16 @@ const rootRoute = createRootRoute({
   ),
 });
 
+/** Loaded on demand: the chart and map libraries are large and most people never open these screens. */
+const ReportsPage = lazyRouteComponent(
+  () => import('@/features/reports/pages/reports-page'),
+  'ReportsPage',
+);
+const CompanySettingsPage = lazyRouteComponent(
+  () => import('@/features/settings/pages/company-settings-page'),
+  'CompanySettingsPage',
+);
+
 const authRoutes = createAuthRoutes(rootRoute);
 const appLayoutRoute = createAppLayoutRoute(rootRoute);
 const appPageRoutes = [
@@ -45,14 +55,14 @@ const appPageRoutes = [
   createPageRoute(appLayoutRoute, '/leave/new', NewLeavePage),
   createPageRoute(appLayoutRoute, '/requests', MyRequestsPage),
   createRequestRoute(appLayoutRoute, '/requests'),
-  createUpcomingRoute(appLayoutRoute, '/dashboard', 'dashboard', 7),
+  createPageRoute(appLayoutRoute, '/dashboard', DashboardPage),
   createPageRoute(appLayoutRoute, '/approvals', ApprovalsPage),
   createRequestRoute(appLayoutRoute, '/approvals'),
   createPageRoute(appLayoutRoute, '/team', TeamAttendancePage),
-  createUpcomingRoute(appLayoutRoute, '/reports', 'reports', 7),
+  createPageRoute(appLayoutRoute, '/reports', ReportsPage),
   createPageRoute(appLayoutRoute, '/admin/employees', EmployeesPage),
   createPageRoute(appLayoutRoute, '/admin/roles', RolesPermissionsPage),
-  createUpcomingRoute(appLayoutRoute, '/admin/settings', 'settings', 7),
+  createPageRoute(appLayoutRoute, '/admin/settings', CompanySettingsPage),
 ] as const;
 
 const designSystemRoute = createRoute({

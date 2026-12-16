@@ -15,7 +15,7 @@ export interface FieldControlProps {
 }
 
 interface FieldProps {
-  label: string;
+  label: ReactNode;
   help?: string;
   error?: string;
   className?: string;

@@ -1,6 +1,7 @@
 // Server state for attendance: your day, check-in / check-out, your month on the calendar, your team's day and
 // the home leave summary. Check-in sends only a location; the server sets the time and the status.
 import {
+  attendanceSummarySchema,
   leaveOverviewSchema,
   monthAttendanceSchema,
   teamAttendanceSchema,
@@ -21,6 +22,7 @@ export interface TeamFilters {
 export const ALL = 'all';
 
 const ATTENDANCE_KEY = ['attendance'] as const;
+const SUMMARY_REFRESH_MS = 60_000;
 
 function teamPath(filters: TeamFilters): string {
   const params = new URLSearchParams();
@@ -58,6 +60,15 @@ export function useTeamAttendance(filters: TeamFilters) {
   });
 }
 
+/** Today's head counts for the dashboard; refetched every minute while people arrive. */
+export function useAttendanceSummary() {
+  return useQuery({
+    queryKey: [...ATTENDANCE_KEY, 'summary'],
+    queryFn: () => apiRequest('/attendance/summary', { schema: attendanceSummarySchema }),
+    refetchInterval: SUMMARY_REFRESH_MS,
+  });
+}
+
 export function useLeaveOverview() {
   return useQuery({
     queryKey: ['leave', 'overview'],
@@ -74,6 +85,7 @@ function useAttendanceMutation<Input>(mutationFn: (input: Input) => Promise<Toda
       queryClient.setQueryData([...ATTENDANCE_KEY, 'today'], today);
       void queryClient.invalidateQueries({ queryKey: [...ATTENDANCE_KEY, 'month'] });
       void queryClient.invalidateQueries({ queryKey: [...ATTENDANCE_KEY, 'team'] });
+      void queryClient.invalidateQueries({ queryKey: [...ATTENDANCE_KEY, 'summary'] });
     },
   });
 }

@@ -1,0 +1,91 @@
+// The office on a Leaflet map with its check-in circle drawn to scale; the circle follows `radiusMeters` live.
+// Tiles come from VITE_MAP_TILE_URL (OpenStreetMap by default). The map itself never mirrors in Arabic.
+import 'leaflet/dist/leaflet.css';
+import type { LatLngExpression } from 'leaflet';
+import { useEffect } from 'react';
+import {
+  AttributionControl,
+  Circle,
+  CircleMarker,
+  MapContainer,
+  ScaleControl,
+  TileLayer,
+  useMap,
+} from 'react-leaflet';
+
+const TILE_URL: string =
+  import.meta.env.VITE_MAP_TILE_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_CREDIT = '&copy; OpenStreetMap contributors';
+/** The closest zoom at which the whole circle fits the 260px high map. */
+const CLOSE_ZOOM = 17;
+const MIDDLE_ZOOM = 16;
+const FAR_ZOOM = 15;
+const CLOSE_MAX_RADIUS = 110;
+const MIDDLE_MAX_RADIUS = 230;
+const CENTER_DOT_RADIUS = 9;
+const CIRCLE_STYLE = {
+  color: 'var(--primary)',
+  fillColor: 'var(--primary)',
+  fillOpacity: 0.12,
+  weight: 2,
+  dashArray: '6 5',
+};
+const CENTER_STYLE = {
+  color: 'var(--surface)',
+  fillColor: 'var(--primary)',
+  fillOpacity: 1,
+  weight: 3,
+};
+
+interface GeofenceMapProps {
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+  label: string;
+}
+
+function zoomFor(radiusMeters: number): number {
+  if (radiusMeters <= CLOSE_MAX_RADIUS) return CLOSE_ZOOM;
+  return radiusMeters <= MIDDLE_MAX_RADIUS ? MIDDLE_ZOOM : FAR_ZOOM;
+}
+
+/** Moves the map when the office moves or the circle no longer fits. */
+function FollowOffice({
+  latitude,
+  longitude,
+  zoom,
+}: Record<'latitude' | 'longitude' | 'zoom', number>) {
+  const map = useMap();
+  useEffect(() => {
+    map.setView([latitude, longitude], zoom);
+  }, [map, latitude, longitude, zoom]);
+  return null;
+}
+
+export function GeofenceMap({ latitude, longitude, radiusMeters, label }: GeofenceMapProps) {
+  const center: LatLngExpression = [latitude, longitude];
+  const zoom = zoomFor(radiusMeters);
+  return (
+    <div
+      role="region"
+      aria-label={label}
+      dir="ltr"
+      className="isolate h-65 overflow-hidden rounded-lg border border-border"
+    >
+      <MapContainer
+        center={center}
+        zoom={zoom}
+        scrollWheelZoom={false}
+        attributionControl={false}
+        className="size-full bg-muted! font-[inherit]!"
+      >
+        <TileLayer url={TILE_URL} attribution={TILE_CREDIT} />
+        <AttributionControl prefix={false} />
+        <ScaleControl imperial={false} />
+        <Circle center={center} radius={radiusMeters} pathOptions={CIRCLE_STYLE} />
+        <CircleMarker center={center} radius={CENTER_DOT_RADIUS} pathOptions={CENTER_STYLE} />
+        <FollowOffice latitude={latitude} longitude={longitude} zoom={zoom} />
+      </MapContainer>
+    </div>
+  );
+}
