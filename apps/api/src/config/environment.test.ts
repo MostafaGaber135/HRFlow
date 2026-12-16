@@ -37,15 +37,29 @@ describe('loadEnvironment', () => {
     ).toThrow(/DATABASE_URL/);
   });
 
+  const production = {
+    ...validSource,
+    NODE_ENV: 'production',
+    CORS_ALLOWED_ORIGINS: 'https://hr.example.com',
+    SMTP_URL: 'smtps://mail.example.com:465',
+    MAIL_FROM: 'HRFlow <hr@example.com>',
+    WEB_APP_URL: 'https://hr.example.com',
+  };
+
   it('needs the mail server, sender and web address in production', () => {
-    const production = { ...validSource, NODE_ENV: 'production' };
-    expect(() => loadEnvironment(production)).toThrow(/SMTP_URL, MAIL_FROM, WEB_APP_URL/);
-    const mail = {
-      SMTP_URL: 'smtps://mail.example.com:465',
-      MAIL_FROM: 'HRFlow <hr@example.com>',
-      WEB_APP_URL: 'https://hr.example.com',
-    };
-    expect(loadEnvironment({ ...production, ...mail }).WEB_APP_URL).toBe(mail.WEB_APP_URL);
+    const { SMTP_URL: _smtp, MAIL_FROM: _from, WEB_APP_URL: _web, ...withoutMail } = production;
+    expect(() => loadEnvironment(withoutMail)).toThrow(/SMTP_URL[^]*MAIL_FROM[^]*WEB_APP_URL/);
+    expect(loadEnvironment(production).WEB_APP_URL).toBe(production.WEB_APP_URL);
+  });
+
+  it('refuses the sample secret and plain http addresses in production', () => {
+    const sample = 'CHANGE_ME_access_secret_at_least_32_characters_long';
+    expect(() => loadEnvironment({ ...production, JWT_ACCESS_SECRET: sample })).toThrow(/sample/);
+    const http = 'http://hr.example.com';
+    expect(() => loadEnvironment({ ...production, WEB_APP_URL: http })).toThrow(/WEB_APP_URL/);
+    expect(() => loadEnvironment({ ...production, CORS_ALLOWED_ORIGINS: http })).toThrow(/CORS/);
+    const local = 'http://localhost:8080';
+    expect(loadEnvironment({ ...production, WEB_APP_URL: local }).WEB_APP_URL).toBe(local);
   });
 
   it('never echoes secret values in the error message', () => {

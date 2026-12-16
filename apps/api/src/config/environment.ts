@@ -16,6 +16,9 @@ const commaSeparatedUrls = z
   .transform((value) => value.split(',').map((origin) => origin.trim()))
   .pipe(z.array(z.url()));
 
+/** Marks the values of .env.example that everyone can read. */
+const SAMPLE_SECRET_MARK = 'CHANGE_ME';
+
 const DEFAULT_SMTP_URL = 'smtp://localhost:1025';
 const DEFAULT_MAIL_FROM = 'HRFlow <no-reply@hrflow.local>';
 const DEFAULT_WEB_APP_URL = 'http://localhost:5173';
@@ -57,13 +60,33 @@ function describeIssues(error: z.ZodError): string {
   return error.issues.map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`).join('\n');
 }
 
+/** Sign-in cookies and e-mailed links need https; a production build tried out on one's own computer does not. */
+function isSafeAddress(address: string): boolean {
+  const { protocol, hostname } = new URL(address);
+  return protocol === 'https:' || hostname === 'localhost';
+}
+
+/** What development allows and production must not. Names the variables, never their values. */
+function assertProductionReady(source: NodeJS.ProcessEnv, environment: Environment): void {
+  const problems = REQUIRED_IN_PRODUCTION.filter((name) => !source[name]).map(
+    (name) => `${name}: required`,
+  );
+  if (environment.JWT_ACCESS_SECRET.includes(SAMPLE_SECRET_MARK))
+    problems.push('JWT_ACCESS_SECRET: still the sample value');
+  if (!isSafeAddress(environment.WEB_APP_URL)) problems.push('WEB_APP_URL: must use https');
+  if (!environment.CORS_ALLOWED_ORIGINS.every(isSafeAddress))
+    problems.push('CORS_ALLOWED_ORIGINS: must use https');
+  if (problems.length > 0)
+    throw new Error(
+      `Invalid environment configuration for production:\n  - ${problems.join('\n  - ')}`,
+    );
+}
+
 export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): Environment {
-  const missing = REQUIRED_IN_PRODUCTION.filter((name) => !source[name]);
-  if (source.NODE_ENV === 'production' && missing.length > 0)
-    throw new Error(`Invalid environment configuration: production needs ${missing.join(', ')}`);
   const result = environmentSchema.safeParse(source);
   if (!result.success) {
     throw new Error(`Invalid environment configuration:\n${describeIssues(result.error)}`);
   }
+  if (result.data.NODE_ENV === 'production') assertProductionReady(source, result.data);
   return result.data;
 }
