@@ -159,7 +159,7 @@ export class AttendanceService {
       data: {
         companyId: requireCompanyId(),
         recipientId: person.managerId,
-        messageKey: 'attendance.checkedIn',
+        messageKey: late ? 'attendance.lateCheckIn' : 'attendance.checkedIn',
         params: { actorId: actor.id, time: clockTimeInTimeZone(now, policy.timeZone) },
         tone: late ? 'warning' : 'info',
         entityType: 'Attendance',

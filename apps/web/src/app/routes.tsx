@@ -1,7 +1,13 @@
 // Auth and signed-in routes. /login and /signup send a signed-in user to their first screen; the "app"
 // layout restores the session from the refresh cookie first; each page then needs its menu item's permission.
-import { createRoute, redirect, useParams, useSearch, type AnyRoute } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import {
+  createRoute,
+  redirect,
+  useParams,
+  useSearch,
+  type AnyRoute,
+  type RouteComponent,
+} from '@tanstack/react-router';
 import { ensureSession } from '@/features/auth/api/auth-api';
 import { SignInPage } from '@/features/auth/pages/sign-in-page';
 import { SignUpPage } from '@/features/auth/pages/sign-up-page';
@@ -13,13 +19,7 @@ import {
 import { AppShell } from '@/features/shell/components/app-shell';
 import { useSessionStore } from '@/features/auth/session-store';
 import { canAny } from '@/features/authorization/can';
-import {
-  homePathFor,
-  permissionsForPath,
-  type AppPath,
-  type ShellLabelKey,
-} from '@/features/shell/navigation';
-import { UpcomingPage } from '@/features/shell/pages/upcoming-page';
+import { homePathFor, permissionsForPath, type AppPath } from '@/features/shell/navigation';
 
 const FALLBACK_PATH = '/home';
 
@@ -87,7 +87,7 @@ export function requirePermissionFor(path: AppPath): () => void {
 export function createPageRoute<Layout extends AnyRoute, const Path extends AppPath>(
   layout: Layout,
   path: Path,
-  component: () => ReactNode,
+  component: RouteComponent,
 ) {
   return createRoute({
     getParentRoute: () => layout,
@@ -109,22 +109,6 @@ export function createRequestRoute<Layout extends AnyRoute, const List extends R
     component: function RequestDetailRoute() {
       const { requestId } = useParams({ strict: false });
       return <RequestDetailPage requestId={requestId ?? ''} list={list} />;
-    },
-  });
-}
-
-export function createUpcomingRoute<Layout extends AnyRoute, const Path extends AppPath>(
-  layout: Layout,
-  path: Path,
-  titleKey: ShellLabelKey,
-  phase: number,
-) {
-  return createRoute({
-    getParentRoute: () => layout,
-    path,
-    beforeLoad: requirePermissionFor(path),
-    component: function UpcomingRoute() {
-      return <UpcomingPage titleKey={titleKey} phase={phase} />;
     },
   });
 }

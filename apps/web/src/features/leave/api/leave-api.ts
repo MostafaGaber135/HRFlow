@@ -13,6 +13,7 @@ import {
 } from '@hrflow/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiDownload, apiRequest } from '@/lib/api-client';
+import { saveFile } from '@/lib/save-file';
 
 export type StatusFilter = RequestStatus | 'all';
 
@@ -122,12 +123,6 @@ export function useDecideLeave() {
   );
 }
 
-/** Saves the attachment through a temporary object URL. */
 export async function downloadAttachment(id: string, name: string): Promise<void> {
-  const url = URL.createObjectURL(await apiDownload(`${REQUESTS}/${id}/attachment`));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
+  saveFile(await apiDownload(`${REQUESTS}/${id}/attachment`), name);
 }

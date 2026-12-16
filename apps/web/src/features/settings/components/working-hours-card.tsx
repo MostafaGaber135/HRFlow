@@ -1,0 +1,91 @@
+// Working days, start and end of the working day, and the grace period after which a check-in counts as late.
+import { MAX_GRACE_PERIOD_MINUTES } from '@hrflow/shared';
+import { Controller } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { ToggleChip } from '@/components/ui/toggle-chip';
+import { WEEKDAYS } from '@/lib/calendar-format';
+import { cn } from '@/lib/cn';
+import type { SettingsForm } from '../hooks/use-settings-form';
+import { SettingsCard } from './settings-card';
+
+function WorkingDays({ form }: { form: SettingsForm }) {
+  const { t } = useTranslation('settings');
+  const { locale } = useLocale();
+  const invalid = form.formState.errors.workplace?.workingWeekdays !== undefined;
+  return (
+    <Controller
+      control={form.control}
+      name="workplace.workingWeekdays"
+      render={({ field: { value = [], onChange } }) => (
+        <div role="group" aria-label={t('workingDays')} className="grid gap-1.5">
+          <span className="text-label">{t('workingDays')}</span>
+          <div className="flex flex-wrap gap-2">
+            {WEEKDAYS[locale].map((name, weekday) => (
+              <ToggleChip
+                key={name}
+                pressed={value.includes(weekday)}
+                onPressedChange={(pressed) => {
+                  onChange(
+                    pressed ? [...value, weekday] : value.filter((chosen) => chosen !== weekday),
+                  );
+                }}
+              >
+                {name}
+              </ToggleChip>
+            ))}
+          </div>
+          <span
+            role={invalid ? 'alert' : undefined}
+            className={cn(
+              'text-caption font-normal text-ink-muted',
+              invalid && 'font-medium text-danger',
+            )}
+          >
+            {invalid ? t('workingDaysRequired') : t('workingDaysHelp')}
+          </span>
+        </div>
+      )}
+    />
+  );
+}
+
+export function WorkingHoursCard({ form }: { form: SettingsForm }) {
+  const { t } = useTranslation('settings');
+  const errors = form.formState.errors.workplace;
+  return (
+    <SettingsCard title={t('workingHours')}>
+      <WorkingDays form={form} />
+      <div className="grid grid-cols-3 gap-4 max-phone:grid-cols-1">
+        <Field label={t('startTime')} error={errors?.workStart && t('timeRequired')}>
+          {(control) => (
+            <Input type="time" dir="ltr" {...control} {...form.register('workplace.workStart')} />
+          )}
+        </Field>
+        <Field label={t('endTime')} error={errors?.workEnd && t('endAfterStart')}>
+          {(control) => (
+            <Input type="time" dir="ltr" {...control} {...form.register('workplace.workEnd')} />
+          )}
+        </Field>
+        <Field
+          label={t('gracePeriod')}
+          help={t('gracePeriodHelp')}
+          error={errors?.gracePeriodMinutes && t('numberRange', { max: MAX_GRACE_PERIOD_MINUTES })}
+        >
+          {(control) => (
+            <Input
+              type="number"
+              min={0}
+              max={MAX_GRACE_PERIOD_MINUTES}
+              dir="ltr"
+              {...control}
+              {...form.register('workplace.gracePeriodMinutes', { valueAsNumber: true })}
+            />
+          )}
+        </Field>
+      </div>
+    </SettingsCard>
+  );
+}

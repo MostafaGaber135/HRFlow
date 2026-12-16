@@ -61,6 +61,13 @@ export function formatTime(instant: Date, locale: Locale, timeZone = DEFAULT_TIM
   return `${find('hour').padStart(2, '0')}:${find('minute')} ${meridiem}`;
 }
 
+/** A stored HH:MM clock time as "09:15 ص" or "9:15 AM". */
+export function formatClockTime(time: string, locale: Locale): string {
+  const [hour = 0, minute = 0] = time.split(':').map(Number);
+  const text = formatTime(new Date(Date.UTC(2000, 0, 1, hour, minute)), locale, 'UTC');
+  return locale === 'en' ? text.replace(/^0/, '') : text;
+}
+
 /** "14 Dec · 07:56 AM": a moment in a request's history, without the year. */
 export function formatShortDateTime(
   instant: Date,

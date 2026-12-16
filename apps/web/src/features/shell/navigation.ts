@@ -96,7 +96,7 @@ const ITEMS = {
     path: '/admin/settings',
     labelKey: 'settings',
     icon: SlidersHorizontal,
-    permissions: ['co.set'],
+    permissions: ['co.set', 'lv.pol'],
   },
 } as const satisfies Record<string, NavItem>;
 
