@@ -35,7 +35,8 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save changes' }).
 test('saves the changed hours, days, radius and allowances', async ({ page }) => {
   const saves = await openSettings(page);
   await page.getByRole('button', { name: 'Saturday' }).click();
-  await page.getByLabel('Start time').fill('08:30');
+  await page.getByLabel('Start time: hour').selectOption('08');
+  await page.getByLabel('Start time: minute').selectOption('30');
   await page.getByRole('slider').press('ArrowRight');
   await page.getByLabel('Annual (days/yr)').fill('25');
   await page.getByRole('switch', { name: /Carry over/ }).click();
@@ -51,9 +52,19 @@ test('saves the changed hours, days, radius and allowances', async ({ page }) =>
   expect(saves[0]?.leavePolicy?.carryOverEnabled).toBe(false);
 });
 
+test('times follow the page language with Western digits', async ({ page }) => {
+  await mockApi(page, 'admin');
+  await prepareApp(page, { ...EN_LIGHT, locale: 'ar' });
+  await page.goto('/admin/settings');
+  const end = page.getByRole('group', { name: 'نهاية الدوام' });
+  await expect(end.getByRole('combobox').nth(0).locator('option:checked')).toHaveText('05');
+  await expect(end.getByRole('combobox').nth(2).locator('option:checked')).toHaveText('م');
+});
+
 test('refuses an end time before the start and a policy that is not a number', async ({ page }) => {
   const saves = await openSettings(page);
-  await page.getByLabel('End time').fill('08:00');
+  await page.getByLabel('End time: hour').selectOption('08');
+  await page.getByLabel('End time: AM or PM').selectOption('AM');
   await page.getByLabel('Sick (days/yr)').fill('');
   await save(page);
   await expect(page.getByText('The end time must be after the start time.')).toBeVisible();

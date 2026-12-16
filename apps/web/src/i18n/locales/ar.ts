@@ -15,6 +15,7 @@ export const ar = {
     languageEnglish: 'English',
     themeDark: 'الوضع الداكن',
     themeLight: 'الوضع الفاتح',
+    time: { hour: 'الساعة', minute: 'الدقيقة', half: 'صباحًا أو مساءً', am: 'ص', pm: 'م' },
     dayCount_zero: '{{count}} يوم',
     dayCount_one: 'يوم واحد',
     dayCount_two: 'يومان',
@@ -601,7 +602,8 @@ export const ar = {
     loading: 'تحميل',
   },
 } satisfies Messages &
-  Record<'common' | 'team' | 'dashboard', Record<string, string>> & {
+  Record<'team' | 'dashboard', Record<string, string>> & {
+    common: Record<string, unknown>;
     leave: Record<string, unknown>;
     notifications: { text: { employees: Record<string, string> }; age: Record<string, string> };
   };
