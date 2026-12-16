@@ -1,7 +1,7 @@
 // Employees of the caller's company: list with filters, add, edit and (de)activate. Every query goes through
 // the tenant client, ids from the request are checked against the company, and each change is audited.
 import { randomBytes } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   EMPLOYEE_PAGE_SIZE,
   roleKeySchema,
@@ -10,8 +10,8 @@ import {
   type EmployeeList,
   type EmployeeListQuery,
   type EmployeeRow,
+  type Locale,
 } from '@hrflow/shared';
-import { PasswordMailQueue } from '../accounts/password-mail.queue.js';
 import { AUTH_RATE_RULES, throttleKeys } from '../auth/auth-throttle.js';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { knownPermissions } from '../auth/known-permissions.js';
@@ -20,6 +20,7 @@ import { ApiException } from '../common/api-exception.js';
 import { isUniqueViolation } from '../common/prisma-errors.js';
 import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { MailQueue } from '../mail/mail.queue.js';
 import { notifyAboutJoiners } from '../notifications/joined-notice.js';
 import { RateLimiter } from '../security/rate-limiter.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
@@ -56,6 +57,7 @@ function storedFields(input: EmployeeInput) {
     nameEn: input.nameEn || input.nameAr,
     email: input.email,
     phone: input.phone || null,
+    ...(input.jobTitle === undefined ? {} : { jobTitle: input.jobTitle || null }),
     departmentId: input.departmentId,
     roleId: input.roleId,
     joinedOn: new Date(`${input.joinedOn}T00:00:00Z`),
@@ -69,6 +71,7 @@ function auditView(row: EmployeeRow) {
     name: row.name,
     email: row.email,
     phone: row.phone,
+    jobTitle: row.jobTitle,
     departmentId: row.department?.id ?? null,
     roleKey: row.role.key,
     status: row.status,
@@ -78,13 +81,11 @@ function auditView(row: EmployeeRow) {
 
 @Injectable()
 export class EmployeesService {
-  private readonly logger = new Logger(EmployeesService.name);
-
   constructor(
     private readonly tenant: TenantPrismaService,
     private readonly hasher: PasswordHasher,
     private readonly clock: Clock,
-    private readonly mails: PasswordMailQueue,
+    private readonly mails: MailQueue,
     private readonly limiter: RateLimiter,
   ) {}
 
@@ -131,7 +132,11 @@ export class EmployeesService {
     try {
       const row = await this.tenant.db.$transaction(async (tx) => {
         const created = await tx.user.create({
-          data: { companyId, passwordHash, awaitingPassword: true, ...storedFields(input) },
+          data: {
+            ...{ companyId, passwordHash, awaitingPassword: true },
+            ...storedFields(input),
+            locale: input.locale ?? (await this.languageOf(tx, actor.id)),
+          },
           select: EMPLOYEE_ROW_SELECT,
         });
         const row = toEmployeeRow(created);
@@ -163,7 +168,7 @@ export class EmployeesService {
         });
         const row = toEmployeeRow(updated);
         if (!input.active) await this.revokeSessions(tx, id);
-        // A link sent to the old address must not open the account any more.
+        // A code confirmed with the old address must not open the account any more.
         if (mailChanged) await tx.passwordToken.deleteMany({ where: { userId: id, usedAt: null } });
         await this.audit(tx, actor, 'employee.updated', id, auditView(before), auditView(row));
         return row;
@@ -201,7 +206,7 @@ export class EmployeesService {
     return row;
   }
 
-  /** "Reset password" in the employee's menu. The admin never sees the link. */
+  /** "Reset password" in the employee's menu: the person confirms a code and chooses; the admin sees neither. */
   async sendPasswordLink(id: string, actor: AuthenticatedUser): Promise<void> {
     const employee = await this.manageable(id, actor);
     if (employee.status !== 'active') throw new ApiException('NOT_FOUND');
@@ -210,10 +215,11 @@ export class EmployeesService {
       AUTH_RATE_RULES.adminLinksPerUser,
     );
     if (!sent.allowed) throw new ApiException('RATE_LIMITED', undefined, sent.retryAfterSeconds);
-    const purpose = (await this.isWaiting(id)) ? 'invite' : 'reset';
-    await this.mails.add({ userId: id, purpose });
+    const type = (await this.isWaiting(id)) ? 'invite' : 'resetRequested';
+    await this.mails.add({ kind: 'account', type, userId: id });
+    const action = type === 'invite' ? 'employee.invite_sent' : 'employee.reset_requested';
     await this.tenant.db.$transaction((tx) =>
-      this.audit(tx, actor, `employee.${purpose}_link_sent`, id, null, { email: employee.email }),
+      this.audit(tx, actor, action, id, null, { email: employee.email }),
     );
   }
 
@@ -224,14 +230,19 @@ export class EmployeesService {
     return waiting > 0;
   }
 
-  /** The employee is already saved, so a mail queue problem is logged; an admin can send the link again. */
+  /** The employee is already saved, so a mail queue problem is only logged; an admin can send the invite again. */
   private async inviteIfWaiting(id: string): Promise<void> {
     if (!(await this.isWaiting(id))) return;
-    try {
-      await this.mails.add({ userId: id, purpose: 'invite' });
-    } catch (error) {
-      this.logger.error(`Invite for user ${id} was not queued: ${String(error)}`);
-    }
+    await this.mails.addQuietly([{ kind: 'account', type: 'invite', userId: id }]);
+  }
+
+  /** The invite's language when the form names none: the admin's own. */
+  private async languageOf(tx: TenantTransaction, adminId: string): Promise<Locale | null> {
+    const admin = await tx.user.findFirstOrThrow({
+      where: { id: adminId },
+      select: { locale: true },
+    });
+    return admin.locale;
   }
 
   /** The employee, if they belong to the caller's company and the caller may manage their role. */

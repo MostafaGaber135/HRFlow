@@ -66,7 +66,7 @@ export class EmployeesController {
     return this.employees.update(id, input, actor);
   }
 
-  /** Mails the employee a link to choose a new password (an invite if they never chose one). */
+  /** Asks the employee by e-mail to choose a new password (an invite if they never chose one). */
   @Post(':id/password-link')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequirePermissions('pp.edit')

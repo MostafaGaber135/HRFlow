@@ -12,6 +12,7 @@ export const EMPLOYEE_ROW_SELECT = {
   phone: true,
   status: true,
   joinedOn: true,
+  jobTitle: true,
   department: { select: { id: true, nameAr: true, nameEn: true } },
   role: { select: { id: true, key: true, nameAr: true, nameEn: true } },
 } as const;
@@ -24,6 +25,7 @@ export interface StoredEmployee {
   phone: string | null;
   status: 'active' | 'inactive';
   joinedOn: Date;
+  jobTitle: string | null;
   department: { id: string; nameAr: string; nameEn: string } | null;
   role: { id: string; key: string; nameAr: string; nameEn: string };
 }
@@ -44,5 +46,6 @@ export function toEmployeeRow(user: StoredEmployee): EmployeeRow {
     },
     status: user.status,
     joinedOn: user.joinedOn.toISOString().slice(0, ISO_DATE_LENGTH),
+    jobTitle: user.jobTitle,
   };
 }
