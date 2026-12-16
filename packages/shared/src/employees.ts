@@ -4,15 +4,22 @@ import { z } from 'zod';
 import { bilingualSchema, optionalFilter } from './common-schemas.js';
 import { emailSchema } from './auth.js';
 import { employeeStatusSchema, roleKeySchema } from './domain.js';
+import { localeSchema } from './locale.js';
 import { isoDateSchema } from './working-days.js';
 
 export const EMPLOYEE_NAME_MAX_LENGTH = 100;
+export const JOB_TITLE_MAX_LENGTH = 100;
 export const EMPLOYEE_SEARCH_MAX_LENGTH = 100;
 export const PHONE_MAX_LENGTH = 32;
 /** The list returns at most this many rows per request; the design shows one page. */
 export const EMPLOYEE_PAGE_SIZE = 200;
 /** Digits with an optional leading +, spaces and dashes, as the design's "+20 100 000 0000". */
 const PHONE_PATTERN = /^\+?[0-9][0-9 -]{5,}$/;
+
+export const phoneSchema = z.union([
+  z.literal(''),
+  z.string().trim().max(PHONE_MAX_LENGTH).regex(PHONE_PATTERN),
+]);
 
 export const employeeListQuerySchema = z.object({
   q: z.string().trim().max(EMPLOYEE_SEARCH_MAX_LENGTH).optional(),
@@ -31,6 +38,7 @@ export const employeeRowSchema = z.object({
   role: z.object({ id: z.uuid(), key: roleKeySchema, name: bilingualSchema }),
   status: employeeStatusSchema,
   joinedOn: isoDateSchema,
+  jobTitle: z.string().nullable(),
 });
 export type EmployeeRow = z.infer<typeof employeeRowSchema>;
 
@@ -54,11 +62,14 @@ export const employeeInputSchema = z.object({
   nameAr: z.string().trim().min(1).max(EMPLOYEE_NAME_MAX_LENGTH),
   nameEn: z.string().trim().max(EMPLOYEE_NAME_MAX_LENGTH),
   email: emailSchema,
-  phone: z.union([z.literal(''), z.string().trim().max(PHONE_MAX_LENGTH).regex(PHONE_PATTERN)]),
+  phone: phoneSchema,
+  jobTitle: z.string().trim().max(JOB_TITLE_MAX_LENGTH).optional(),
   departmentId: z.uuid(),
   roleId: z.uuid(),
   joinedOn: isoDateSchema,
   active: z.boolean(),
+  /** Language of the invite, and then of the new person's account. Only read when somebody is added. */
+  locale: localeSchema.optional(),
 });
 export type EmployeeInput = z.infer<typeof employeeInputSchema>;
 

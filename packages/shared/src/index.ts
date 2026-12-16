@@ -19,4 +19,7 @@ export * from './leave-requests.js';
 export * from './leave-rules.js';
 export * from './company-settings.js';
 export * from './notifications.js';
+export * from './notification-preferences.js';
+export * from './otp.js';
+export * from './profile.js';
 export * from './reports.js';

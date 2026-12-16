@@ -131,6 +131,7 @@ export async function createUsers(tx: Transaction, references: UserReferences): 
         phone: employee.phone,
         departmentId: requireId(references.departmentIds, employee.department),
         roleId: requireId(references.roleIds, employee.role satisfies RoleKey),
+        emailVerifiedAt: new Date(),
         status: employee.active ? 'active' : 'inactive',
         joinedOn: asDate(employee.joinedOn),
       },
