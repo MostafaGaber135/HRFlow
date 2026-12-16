@@ -9,23 +9,21 @@ import {
   type RouteComponent,
 } from '@tanstack/react-router';
 import { ensureSession } from '@/features/auth/api/auth-api';
-import { ForgotPasswordPage } from '@/features/auth/pages/forgot-password-page';
-import {
-  SetPasswordPage,
-  type LinkHistoryState,
-  type LinkPath,
-} from '@/features/auth/pages/set-password-page';
-import { SignInPage } from '@/features/auth/pages/sign-in-page';
-import { SignUpPage } from '@/features/auth/pages/sign-up-page';
+import type { LinkHistoryState, LinkPath } from '@/features/auth/pages/set-password-page';
 import { safeRedirectPath } from '@/features/auth/redirect';
-import {
-  RequestDetailPage,
-  type RequestListPath,
-} from '@/features/leave/pages/request-detail-page';
-import { AppShell } from '@/features/shell/components/app-shell';
+import type { RequestListPath } from '@/features/leave/pages/request-detail-page';
 import { useSessionStore } from '@/features/auth/session-store';
 import { canAny } from '@/features/authorization/can';
 import { homePathFor, permissionsForPath, type AppPath } from '@/features/shell/navigation';
+
+import {
+  AppShell,
+  ForgotPasswordPage,
+  RequestDetailPage,
+  SetPasswordPage,
+  SignInPage,
+  SignUpPage,
+} from './lazy-pages';
 
 const FALLBACK_PATH = '/home';
 
