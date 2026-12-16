@@ -14,6 +14,7 @@ const ZONE_CLASS =
 interface AttachmentFieldProps {
   type: LeaveTypeKey;
   attachment: LeaveFormState['attachment'];
+  rule: LeaveFormState['attachmentRule'];
 }
 
 function UploadPrompt() {
@@ -78,13 +79,13 @@ function DropZone({ id, attachment }: { id: string } & Pick<AttachmentFieldProps
   );
 }
 
-export function AttachmentField({ type, attachment }: AttachmentFieldProps) {
+export function AttachmentField({ type, attachment, rule }: AttachmentFieldProps) {
   const { t } = useTranslation(['leave', 'errors']);
   const id = useId();
   return (
     <div className="grid gap-1.5">
       <label htmlFor={id} className="text-label">
-        {t('attachmentOptional')}
+        {t(rule.needed ? 'attachmentRequired' : 'attachmentOptional')}
       </label>
       <DropZone id={id} attachment={attachment} />
       {attachment.error ? (
@@ -92,7 +93,9 @@ export function AttachmentField({ type, attachment }: AttachmentFieldProps) {
           {t(`errors:${attachment.error}`)}
         </span>
       ) : type === 'sick' ? (
-        <span className="text-caption font-normal text-ink-muted">{t('medicalReport')}</span>
+        <span className="text-caption font-normal text-ink-muted">
+          {t(rule.requiredForType ? 'medicalReportRequired' : 'medicalReport')}
+        </span>
       ) : null}
     </div>
   );

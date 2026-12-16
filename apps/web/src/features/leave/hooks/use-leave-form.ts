@@ -18,7 +18,7 @@ import { notify } from '@/components/ui/toast';
 import { SERVER_ERROR_TYPE, fieldMessage } from '@/features/auth/field-message';
 import { errorKey, type ErrorCopyKey } from '@/lib/known-error';
 import { useCreateLeave } from '../api/leave-api';
-import { balanceFor, type PickedPeriod } from './leave-period';
+import { attachmentRule, balanceFor, type PickedPeriod } from './leave-period';
 
 const EMPTY_FORM: LeaveRequestInput = {
   type: 'annual',
@@ -118,12 +118,18 @@ export function useLeaveForm(options: LeaveFormOptions) {
     const { today, calendar } = options;
     const remainingDays = balanceFor(input.type, input, options)?.remainingDays ?? null;
     const problem = findLeavePeriodProblem(input, { today, calendar, remainingDays });
+    const fileMissing =
+      input.intent === 'submit' &&
+      !attachment.file &&
+      attachmentRule(input.type, input, options).needed;
     if (problem) showProblem(problem);
+    else if (fileMissing) showProblem('ATTACHMENT_REQUIRED');
     else create.mutate({ input, file: attachment.file }, { onSuccess: onSaved, onError });
   });
   return {
     ...fields,
     attachment,
+    attachmentRule: attachmentRule(fields.type, fields.period, options),
     pending: create.isPending,
     save: (intent: LeaveRequestInput['intent']) => {
       form.setValue('intent', intent);

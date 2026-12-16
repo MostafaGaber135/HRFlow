@@ -10,6 +10,11 @@ export const MAX_LEAVE_RANGE_DAYS = 366;
 /** Leave types with a required attachment need it only for more than this many working days. */
 export const DAYS_WITHOUT_ATTACHMENT = 2;
 
+/** One rule for the form and the server: such leave needs a file once it is longer than two working days. */
+export function needsAttachment(requiredForType: boolean, workingDays: number): boolean {
+  return requiredForType && workingDays > DAYS_WITHOUT_ATTACHMENT;
+}
+
 export type LeavePeriodProblem = 'LEAVE_IN_PAST' | 'NO_WORKING_DAYS' | 'INSUFFICIENT_BALANCE';
 
 export interface LeavePeriod {

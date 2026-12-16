@@ -3,6 +3,7 @@
 import {
   countWorkingDays,
   isWorkingDay,
+  needsAttachment,
   yearOf,
   type IsoDate,
   type LeaveFormOptions,
@@ -38,4 +39,15 @@ export function balanceFor(
 ): LeaveYearBalance | undefined {
   const year = yearOf(from || options.today);
   return options.balances.find((balance) => balance.type === type && balance.year === year);
+}
+
+/** Whether the company asks for a file with this type at all, and whether this period is long enough to need it. */
+export function attachmentRule(
+  type: LeaveTypeKey,
+  period: PickedPeriod,
+  options: LeaveFormOptions,
+): { requiredForType: boolean; needed: boolean } {
+  const requiredForType =
+    options.attachmentsAllowed && options.attachmentRequiredTypes.includes(type);
+  return { requiredForType, needed: needsAttachment(requiredForType, periodDays(period, options)) };
 }

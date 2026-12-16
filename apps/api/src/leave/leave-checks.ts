@@ -1,10 +1,10 @@
 // The server's checks before a leave request may be saved or submitted: the shared period rules against today,
 // the company calendar and the balance; no overlap with another request; and the required attachment.
 import {
-  DAYS_WITHOUT_ATTACHMENT,
   countWorkingDays,
   findLeavePeriodProblem,
   isoDateInTimeZone,
+  needsAttachment,
   yearOf,
   type LeavePeriod,
 } from '@hrflow/shared';
@@ -60,10 +60,12 @@ export async function checkOverlap(
 }
 
 export function checkAttachmentRule(
-  leaveType: { requiresAttachment: boolean },
+  leaveType: { requiresAttachment: boolean; company: { attachmentsAllowed: boolean } },
   workingDays: number,
   attached: boolean,
 ): void {
-  if (leaveType.requiresAttachment && workingDays > DAYS_WITHOUT_ATTACHMENT && !attached)
+  // A company that takes no files cannot ask for one.
+  const required = leaveType.requiresAttachment && leaveType.company.attachmentsAllowed;
+  if (needsAttachment(required, workingDays) && !attached)
     throw new ApiException('ATTACHMENT_REQUIRED');
 }
