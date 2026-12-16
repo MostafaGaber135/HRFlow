@@ -26,7 +26,7 @@ export class SignInService {
     });
     const passwordMatches = await this.hasher.verifyOrBurn(user?.passwordHash, input.password);
     if (!user || !passwordMatches || user.status !== 'active') {
-      return this.failAttempt(input.email);
+      return this.failAttempt(input.email, clientIp);
     }
     await this.limiter.reset(throttleKeys.signInEmail(input.email));
     return this.sessions.start({ userId: user.id, companyId: user.companyId }, input.remember);
@@ -37,7 +37,12 @@ export class SignInService {
       throttleKeys.signInIp(clientIp),
       AUTH_RATE_RULES.signInPerIp,
     );
-    if (!perIp.allowed) throw new ApiException('RATE_LIMITED', undefined, perIp.retryAfterSeconds);
+    const failures = await this.limiter.isBlocked(
+      throttleKeys.signInFailuresIp(clientIp),
+      AUTH_RATE_RULES.signInFailuresPerIp,
+    );
+    for (const { allowed, retryAfterSeconds } of [perIp, failures])
+      if (!allowed) throw new ApiException('RATE_LIMITED', undefined, retryAfterSeconds);
     const lock = await this.limiter.isBlocked(
       throttleKeys.signInEmail(email),
       AUTH_RATE_RULES.signInFailuresPerEmail,
@@ -45,7 +50,11 @@ export class SignInService {
     if (!lock.allowed) throw new ApiException('ACCOUNT_LOCKED', undefined, lock.retryAfterSeconds);
   }
 
-  private async failAttempt(email: string): Promise<never> {
+  private async failAttempt(email: string, clientIp: string): Promise<never> {
+    await this.limiter.hit(
+      throttleKeys.signInFailuresIp(clientIp),
+      AUTH_RATE_RULES.signInFailuresPerIp,
+    );
     const failures = await this.limiter.hit(
       throttleKeys.signInEmail(email),
       AUTH_RATE_RULES.signInFailuresPerEmail,

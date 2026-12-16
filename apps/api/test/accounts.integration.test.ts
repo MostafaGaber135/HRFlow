@@ -17,7 +17,7 @@ import {
 
 const NEW_PASSWORD = 'a-brand-new-password';
 const RESET_MAILS_PER_HOUR = 3;
-const FORGOT_REQUESTS_PER_IP = 10;
+const FORGOT_REQUESTS_PER_IP = 30;
 const MAIL_WAIT = { timeout: 5_000, interval: 20 };
 
 let testApp: TestApp;
