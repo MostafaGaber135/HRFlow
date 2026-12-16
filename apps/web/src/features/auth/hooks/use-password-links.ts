@@ -15,6 +15,7 @@ import { notify } from '@/components/ui/toast';
 import { ApiRequestError } from '@/lib/api-client';
 import { requestPasswordLink, setPassword, signOut } from '../api/auth-api';
 import { useSessionStore } from '../session-store';
+import { announceSession } from '../session-tabs';
 import { useServerErrors } from './use-server-errors';
 
 export function useForgotPasswordForm() {
@@ -59,6 +60,7 @@ export function useSetPasswordForm(token: string) {
     save.mutate(values, {
       onSuccess: () => {
         clearSession();
+        announceSession(null);
         queryClient.clear();
         notify.success(t('auth:passwordSaved'), t('auth:passwordSavedDetail'));
         void navigate({ to: '/login' });

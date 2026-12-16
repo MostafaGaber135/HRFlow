@@ -9,11 +9,14 @@ import { LocaleProvider } from './app/providers/locale-provider';
 import { queryClient } from './app/query-client';
 import { ThemeProvider } from './app/providers/theme-provider';
 import { router } from './app/router';
+import { followOtherTabs } from './features/auth/session-tabs';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Missing #root element in index.html');
 }
+
+followOtherTabs();
 
 createRoot(rootElement).render(
   <StrictMode>

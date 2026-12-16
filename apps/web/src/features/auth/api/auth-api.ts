@@ -1,5 +1,5 @@
 // Calls to /api/auth and the token source the API client uses. Refreshes are single-flight: concurrent
-// 401s share one refresh request, because a second use of a rotated token would end the session.
+// 401s share one refresh request, and tabs take turns, because reusing a rotated token would end the session.
 import {
   sessionSchema,
   sessionUserSchema,
@@ -9,8 +9,11 @@ import {
   type SignInInput,
   type SignUpInput,
 } from '@hrflow/shared';
-import { apiRequest, connectTokenSource } from '@/lib/api-client';
+import { ApiRequestError, apiRequest, connectTokenSource } from '@/lib/api-client';
 import { useSessionStore } from '../session-store';
+import { inTurn, reloadPage, showsSomeoneElse } from '../session-tabs';
+
+const SESSION_OVER_STATUSES: readonly number[] = [401, 403];
 
 export function signIn(input: SignInInput): Promise<Session> {
   return apiRequest('/auth/sign-in', {
@@ -46,6 +49,11 @@ export function fetchCurrentUser() {
   return apiRequest('/auth/me', { schema: sessionUserSchema });
 }
 
+/** The server's answer that nobody is signed in. A lost connection or a busy server says nothing about that. */
+function isSessionOver(error: unknown): boolean {
+  return error instanceof ApiRequestError && SESSION_OVER_STATUSES.includes(error.status);
+}
+
 let refreshInFlight: Promise<Session | null> | null = null;
 
 async function refreshOnce(): Promise<Session | null> {
@@ -55,17 +63,23 @@ async function refreshOnce(): Promise<Session | null> {
       schema: sessionSchema,
       authenticated: false,
     });
+    // Somebody else signed in from another tab: start over instead of mixing two people's data.
+    if (showsSomeoneElse(session.user.id)) reloadPage();
     useSessionStore.getState().setSession(session);
     return session;
-  } catch {
+  } catch (error) {
+    if (!isSessionOver(error)) return null;
+    const wasSignedIn = useSessionStore.getState().status === 'authenticated';
     useSessionStore.getState().clearSession();
+    // The guard of the reloaded page leads to the sign-in page and back here afterwards.
+    if (wasSignedIn) reloadPage();
     return null;
   }
 }
 
 /** Renews the session from the refresh cookie; resolves to null when the user must sign in again. */
 export function refreshSession(): Promise<Session | null> {
-  refreshInFlight ??= refreshOnce().finally(() => {
+  refreshInFlight ??= inTurn(refreshOnce).finally(() => {
     refreshInFlight = null;
   });
   return refreshInFlight;
