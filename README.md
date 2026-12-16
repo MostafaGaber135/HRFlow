@@ -131,6 +131,9 @@ and how.
   and "Reset password" in an employee's menu mail a reset link (valid 1 hour).
 - Locally nothing is really sent: `pnpm db:up` also starts Mailpit, and every message appears at
   <http://localhost:8025>.
+- **No mail?** `pnpm mail:test` checks the queue, the mail server and the running API one by one and sends a test
+  message. The API also says at startup whether mail is ready, and logs each mail it sends or leaves out (more than 3
+  requests an hour for one address, or no active account) without the address.
 - A link works once, a newer link cancels the older one, and setting a password signs the person out everywhere.
   The answer to "Forgot password?" is the same whether or not the address has an account.
 - Mail is sent by the process that runs the background jobs, so at least one server needs `JOBS_ENABLED=true`.

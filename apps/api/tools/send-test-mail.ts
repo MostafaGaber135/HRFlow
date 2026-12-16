@@ -1,0 +1,81 @@
+// `pnpm mail:test`: checks each step an account e-mail goes through (queue, a running API that takes mail from it,
+// mail server), then sends one test message. Development only; the message goes to a made-up address.
+import { Queue, QueueEvents } from 'bullmq';
+import { config as loadDotenv } from 'dotenv';
+import { Redis } from 'ioredis';
+import { MailCheck } from '../src/accounts/mail-check.js';
+import { MailTransport } from '../src/accounts/mail-transport.js';
+import {
+  MAIL_QUEUE_NAME,
+  mailQueuePrefix,
+  type PasswordMailTask,
+} from '../src/accounts/password-mail.queue.js';
+import { hostOf } from '../src/common/connection-error.js';
+import { loadEnvironment, type Environment } from '../src/config/environment.js';
+
+const RECIPIENT = 'mail-test@hrflow.local';
+const WORKER_WAIT_MILLISECONDS = 5_000;
+const REMOVE_WHEN_DONE = { removeOnComplete: true, removeOnFail: true } as const;
+
+/** Queues a task without a recipient and waits until a running API has taken it; the task itself sends nothing. */
+async function isQueueServed(environment: Environment): Promise<boolean> {
+  const connection = { url: environment.REDIS_URL };
+  const prefix = mailQueuePrefix(environment);
+  const queue = new Queue<PasswordMailTask>(MAIL_QUEUE_NAME, { connection, prefix });
+  const events = new QueueEvents(MAIL_QUEUE_NAME, { connection, prefix });
+  try {
+    await events.waitUntilReady();
+    const task = await queue.add('check', { userId: null, purpose: 'reset' }, REMOVE_WHEN_DONE);
+    try {
+      await task.waitUntilFinished(events, WORKER_WAIT_MILLISECONDS);
+      return true;
+    } catch {
+      await task.remove();
+      return false;
+    }
+  } finally {
+    await events.close();
+    await queue.close();
+  }
+}
+
+async function sendTestMail(transport: MailTransport): Promise<void> {
+  const sentAt = new Date().toLocaleTimeString('en-GB');
+  const text = `البريد شغال. أُرسلت الساعة ${sentAt}\n\nMail works. Sent at ${sentAt}`;
+  await transport.send({
+    to: RECIPIENT,
+    subject: `رسالة اختبار HRFlow | HRFlow test mail ${sentAt}`,
+    text,
+    html: `<p dir="rtl">البريد شغال. أُرسلت الساعة ${sentAt}</p><p>Mail works. Sent at ${sentAt}</p>`,
+  });
+}
+
+async function main(): Promise<void> {
+  loadDotenv({ path: ['.env', '../../.env'], quiet: true });
+  if (process.env.NODE_ENV === 'production')
+    throw new Error('mail:test is a development tool and refuses to run in production.');
+  const environment = loadEnvironment();
+  const transport = new MailTransport(environment);
+  const redis = new Redis(environment.REDIS_URL, { maxRetriesPerRequest: 2 });
+  redis.on('error', () => undefined); // The check below reports it.
+  try {
+    const problems = await new MailCheck(environment, redis, transport).findProblems();
+    if (problems.length > 0) throw new Error(problems.join('\n'));
+    console.warn(`OK    queue: Redis at ${hostOf(environment.REDIS_URL)}`);
+    console.warn(`OK    mail server: SMTP at ${hostOf(environment.SMTP_URL)}`);
+    await sendTestMail(transport);
+    console.warn(`OK    test mail sent to ${RECIPIENT}. With Mailpit: http://localhost:8025`);
+    if (!(await isQueueServed(environment)))
+      throw new Error(
+        'FAIL  no running API takes mail from the queue, so invites and resets wait. Start "pnpm dev" and check JOBS_ENABLED.',
+      );
+    console.warn('OK    a running API takes mail from the queue');
+  } finally {
+    redis.disconnect();
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});
