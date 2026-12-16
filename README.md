@@ -67,16 +67,29 @@ Sample users (all `@nile-tech.example`): `hoda.fathy` (company admin), `sara.ali
   The target is under 1%; any looser budget lives in `apps/web/e2e/visual/budgets.ts` with a reason.
 - Screens (from Phase 2) are compared with the reference PNGs for Arabic-light and English-dark, and
   with screenshots of the HRFlowApp prototype for Arabic-dark and English-light.
-  They run at 1440×900 @2x against a mocked `/api` (no backend needed). Screens whose page body
-  belongs to a later phase compare only the shell (sidebar, top bar) with the body masked.
+  They run at 1440×900 @2x against a mocked `/api` (no backend needed). Two parts are masked
+  because they differ on purpose: the sidebar menu of managers and admins (it follows permissions, so it is
+  longer than the prototype's) and the office map (a real map instead of a drawing).
 - Small controls (checkbox in every state, switch, badges, select, language switch, sign-in tabs) also get
   element-level comparisons: tight crops at 2x with a strict pixel threshold (0.05), in ar/en and
   light/dark, so a defect too small to move a full-screen diff still fails.
 - `pnpm --filter @hrflow/web test:layout` checks that /login and /signup fit the viewport with no scrolling
   (1920x1080 down to 360x640, ar/en, light/dark, with and without validation errors). The minimum supported
   viewport is 320x640; below 640px tall the auth page scrolls instead of cutting off the form.
-- `pnpm --filter @hrflow/web test:flows` runs signed-in flows on a mocked API: permission-gated routes and the
-  roles & permissions matrix (edit, discard, save).
+- `pnpm --filter @hrflow/web test:flows` runs signed-in flows on a mocked API: permission-gated routes, roles,
+  employees, check-in, leave and approvals, reports and exports, notifications, and company settings.
+
+## Reports, background jobs and the office map
+
+- **Exports**: `GET /api/reports/attendance/export?format=pdf|xlsx` builds the file on the server and streams it
+  (needs `rp.export`). The PDF embeds its Arabic font, so nothing has to be installed on the server.
+- **Jobs** run inside the API on a BullMQ queue in Redis: check-in reminders (every 5 minutes; sent from 10
+  minutes before work starts until the grace period ends), the monthly report notice, and the yearly carry-over
+  of unused annual leave. Each runs at most once per company and period, also with several API servers.
+  `JOBS_ENABLED=false` turns them off for a server that should only answer requests.
+- **Map tiles** come from OpenStreetMap unless the web build sets `VITE_MAP_TILE_URL`. The tile server sees which
+  area is being viewed, and OpenStreetMap's public servers are not meant for production traffic: use your own
+  provider there.
 
 ## Signing in locally
 
