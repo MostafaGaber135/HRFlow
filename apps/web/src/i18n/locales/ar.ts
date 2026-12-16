@@ -127,6 +127,7 @@ export const ar = {
     alerts: 'الإشعارات',
     more: 'المزيد',
     signOut: 'تسجيل الخروج',
+    accountMenu: 'الحساب: {{name}}',
     groupOverview: 'نظرة عامة',
     groupAdministration: 'الإدارة',
     home: 'الرئيسية',

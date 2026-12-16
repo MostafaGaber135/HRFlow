@@ -122,6 +122,7 @@ export const en = {
     alerts: 'Alerts',
     more: 'More',
     signOut: 'Sign out',
+    accountMenu: 'Account: {{name}}',
     groupOverview: 'Overview',
     groupAdministration: 'Administration',
     home: 'Home',

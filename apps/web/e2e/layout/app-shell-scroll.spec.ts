@@ -1,10 +1,9 @@
 // The signed-in shell has one vertical scrollbar at most: the document never scrolls, only <main> does, and the
 // sidebar, top bar and phone bottom bar stay where they are while it scrolls. Every app route, four viewports.
-import type { RoleKey } from '@hrflow/shared';
 import { expect, test, type Page } from '@playwright/test';
-import { sampleRequestId } from '../visual/leave-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
+import { APP_ROUTES } from './app-routes';
 
 const VIEWPORTS = [
   { width: 1440, height: 900 },
@@ -13,21 +12,6 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
 ] as const;
 const PHONE_MAX_WIDTH = 760;
-const ROUTES: readonly { path: string; role: RoleKey }[] = [
-  { path: '/home', role: 'employee' },
-  { path: '/leave/new', role: 'employee' },
-  { path: '/requests', role: 'employee' },
-  { path: `/requests/${sampleRequestId('R-1051')}`, role: 'employee' },
-  { path: '/dashboard', role: 'manager' },
-  { path: '/dashboard', role: 'admin' },
-  { path: '/approvals', role: 'manager' },
-  { path: `/approvals/${sampleRequestId('R-1052')}`, role: 'manager' },
-  { path: '/team', role: 'manager' },
-  { path: '/reports', role: 'admin' },
-  { path: '/admin/employees', role: 'admin' },
-  { path: '/admin/roles', role: 'admin' },
-  { path: '/admin/settings', role: 'admin' },
-];
 
 async function measureScroll(page: Page) {
   return page.evaluate(() => {
@@ -57,7 +41,7 @@ async function expectSignOutInside(page: Page, height: number): Promise<void> {
 }
 
 for (const viewport of VIEWPORTS)
-  for (const { path, role } of ROUTES)
+  for (const { path, role } of APP_ROUTES)
     test(`${path} (${role}) scrolls only <main> at ${String(viewport.width)}x${String(viewport.height)}`, async ({
       page,
     }) => {

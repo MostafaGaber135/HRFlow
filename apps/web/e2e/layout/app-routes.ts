@@ -1,0 +1,19 @@
+// Every signed-in route with a role that may open it, for checks that must hold on all screens.
+import type { RoleKey } from '@hrflow/shared';
+import { sampleRequestId } from '../visual/leave-fixtures';
+
+export const APP_ROUTES: readonly { path: string; role: RoleKey }[] = [
+  { path: '/home', role: 'employee' },
+  { path: '/leave/new', role: 'employee' },
+  { path: '/requests', role: 'employee' },
+  { path: `/requests/${sampleRequestId('R-1051')}`, role: 'employee' },
+  { path: '/dashboard', role: 'manager' },
+  { path: '/dashboard', role: 'admin' },
+  { path: '/approvals', role: 'manager' },
+  { path: `/approvals/${sampleRequestId('R-1052')}`, role: 'manager' },
+  { path: '/team', role: 'manager' },
+  { path: '/reports', role: 'admin' },
+  { path: '/admin/employees', role: 'admin' },
+  { path: '/admin/roles', role: 'admin' },
+  { path: '/admin/settings', role: 'admin' },
+];
