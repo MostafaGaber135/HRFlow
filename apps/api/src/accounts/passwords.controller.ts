@@ -1,6 +1,6 @@
 // /api/auth/password: ask for a reset link, and set a password with a link from an e-mail. Both are public and
 // rate limited; asking always gets the same answer, whether or not the address has an account.
-import { Body, Controller, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Logger, Post, Req } from '@nestjs/common';
 import {
   forgotPasswordSchema,
   passwordResetSchema,
@@ -23,6 +23,8 @@ function assertAllowed({ allowed, retryAfterSeconds }: RateDecision): void {
 
 @Controller('auth/password')
 export class PasswordsController {
+  private readonly logger = new Logger(PasswordsController.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly limiter: RateLimiter,
@@ -49,7 +51,10 @@ export class PasswordsController {
       where: { email, status: 'active' },
       select: { id: true },
     });
-    // Over the limit of one address nothing is sent, and the answer still does not say so.
+    // The answer never says why nothing is sent, so the log does, without the address.
+    if (!perEmail.allowed)
+      this.logger.warn('No reset mail: too many requests for one address within an hour');
+    else if (!user) this.logger.warn('No reset mail: the address has no active account');
     const userId = perEmail.allowed ? (user?.id ?? null) : null;
     await this.mails.add({ userId, purpose: 'reset' });
   }

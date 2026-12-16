@@ -26,13 +26,13 @@ export class PasswordLinkService {
     @Inject(ENVIRONMENT) private readonly environment: Environment,
   ) {}
 
-  /** Creates a link and mails it. Deactivated and deleted people get nothing. */
-  async send(userId: string, purpose: LinkPurpose): Promise<void> {
+  /** Creates a link and mails it. Deactivated and deleted people get nothing, and the result is false. */
+  async send(userId: string, purpose: LinkPurpose): Promise<boolean> {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, status: 'active' },
       include: { company: { select: { nameAr: true, nameEn: true } } },
     });
-    if (!user) return;
+    if (!user) return false;
     const token = newOpaqueToken();
     const expiresAt = new Date(Date.now() + LIFETIME_HOURS[purpose] * MILLISECONDS_PER_HOUR);
     await this.prisma.$transaction([
@@ -50,6 +50,7 @@ export class PasswordLinkService {
         company: { ar: user.company.nameAr, en: user.company.nameEn },
       }),
     );
+    return true;
   }
 
   /** Spends the link and sets the password. Unknown, used and expired links all get the same answer. */

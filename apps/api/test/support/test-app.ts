@@ -44,6 +44,7 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(new MemoryRateLimiterStore())
     .overrideProvider(MailTransport)
     .useValue({
+      verify: () => Promise.resolve(),
       send: (message: MailMessage) => {
         outbox.push(message);
         return Promise.resolve();

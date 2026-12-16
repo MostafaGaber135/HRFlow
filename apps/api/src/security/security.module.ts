@@ -12,6 +12,6 @@ import { redisProvider, RedisShutdown } from './redis.provider.js';
     { provide: RATE_LIMITER_STORE, useClass: RedisRateLimiterStore },
     RateLimiter,
   ],
-  exports: [RateLimiter],
+  exports: [RateLimiter, redisProvider],
 })
 export class SecurityModule {}

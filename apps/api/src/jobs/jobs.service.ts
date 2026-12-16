@@ -8,6 +8,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { Queue, QueueEvents, Worker, type Job } from 'bullmq';
+import { describeConnectionError } from '../common/connection-error.js';
 import { ENVIRONMENT, type Environment } from '../config/environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { runWithRequestContext } from '../tenancy/request-context.js';
@@ -71,7 +72,7 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
   start(prefix = `hrflow:${this.environment.NODE_ENV}`): Queue<TaskData> {
     const connection = { url: this.environment.REDIS_URL };
     const onError = (error: Error) => {
-      this.logger.error(`Queue connection: ${error.message}`);
+      this.logger.error(`Queue connection: ${describeConnectionError(error)}`);
     };
     this.queue = new Queue(QUEUE_NAME, { connection, prefix });
     this.queue.on('error', onError);
