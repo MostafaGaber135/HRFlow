@@ -21,11 +21,13 @@ describe('calendar wording', () => {
   });
 
   it('counts days with Arabic plural forms', () => {
-    expect([1, 2, 3, 11].map((count) => formatDays(count, 'ar'))).toEqual([
+    expect([1, 2, 3, 11, 100, 103].map((count) => formatDays(count, 'ar'))).toEqual([
       'يوم واحد',
       'يومان',
       '3 أيام',
       '11 يومًا',
+      '100 يوم',
+      '103 أيام',
     ]);
     expect(formatDays(1, 'en')).toBe('1 day');
   });

@@ -56,7 +56,7 @@ export const WEEKDAYS_SHORT: Record<Locale, readonly string[]> = {
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
 };
 const MINUTES_PER_HOUR = 60;
-const ARABIC_FEW_DAYS_MAX = 10;
+const ARABIC_PLURALS = new Intl.PluralRules('ar');
 
 function parts(isoDate: IsoDate) {
   const [year = 0, month = 1, day = 1] = isoDate.split('-').map(Number);
@@ -91,10 +91,17 @@ export function weekdayName(isoDate: IsoDate, locale: Locale): string {
 
 /** "يوم واحد", "يومان", "3 أيام", "11 يومًا" / "1 day", "3 days". */
 export function formatDays(count: number, locale: Locale): string {
-  if (locale === 'en') return `${String(count)} ${count === 1 ? 'day' : 'days'}`;
-  if (count === 1) return 'يوم واحد';
-  if (count === 2) return 'يومان';
-  return count <= ARABIC_FEW_DAYS_MAX ? `${String(count)} أيام` : `${String(count)} يومًا`;
+  const number = String(count);
+  if (locale === 'en') return `${number} ${count === 1 ? 'day' : 'days'}`;
+  const forms: Record<Intl.LDMLPluralRule, string> = {
+    zero: `${number} يوم`,
+    one: 'يوم واحد',
+    two: 'يومان',
+    few: `${number} أيام`,
+    many: `${number} يومًا`,
+    other: `${number} يوم`,
+  };
+  return forms[ARABIC_PLURALS.select(count)];
 }
 
 /** "8h 05m" / "8 س 05 د". */

@@ -50,12 +50,12 @@ export function TodayCard(props: TodayCardProps) {
           label={t('hoursWorked')}
         />
         <div className="text-caption text-ink-muted">
-          {t('dailyTarget', { hours: props.targetMinutes / MINUTES_PER_HOUR })}
+          {t('dailyTarget', { count: props.targetMinutes / MINUTES_PER_HOUR })}
         </div>
         {props.minutesLate > 0 ? (
           <div className="mt-3 flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2.5 text-body-sm text-warning-soft-fg">
             <Icon icon={TriangleAlert} size="sm" className="mt-px" />
-            <span>{t('lateNote', { minutes: props.minutesLate })}</span>
+            <span>{t('lateNote', { count: props.minutesLate })}</span>
           </div>
         ) : null}
       </CardBody>
