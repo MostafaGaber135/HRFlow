@@ -1,0 +1,205 @@
+// Turns a queued task into one e-mail in one language for one person. Account messages use the language the person
+// had on screen; notifications use the one saved by the person who receives them.
+import { Inject, Injectable } from '@nestjs/common';
+import { notificationParamsSchema, type Locale } from '@hrflow/shared';
+import { ENVIRONMENT, type Environment } from '../config/environment.js';
+import { PrismaService } from '../database/prisma.service.js';
+import type { OtpChallenge } from '../generated/prisma/client.js';
+import { OtpService } from '../otp/otp.service.js';
+import { mailContent, type MailData, type MailType } from './mail-copy.js';
+import { formatDays, formatMonth, formatPeriod, recipientLocale } from './mail-format.js';
+import { renderMail } from './mail-layout.js';
+import { MailLinks } from './mail-links.js';
+import type { MailTask } from './mail-task.js';
+import { MailTransport } from './mail-transport.js';
+
+type AccountTask = Extract<MailTask, { kind: 'account' }>;
+
+const RECIPIENT_SELECT = {
+  email: true,
+  nameAr: true,
+  nameEn: true,
+  locale: true,
+  status: true,
+  company: { select: { nameAr: true, nameEn: true, defaultLocale: true } },
+} as const;
+
+interface Names {
+  nameAr: string;
+  nameEn: string;
+}
+const nameIn = ({ nameAr, nameEn }: Names, locale: Locale) => (locale === 'ar' ? nameAr : nameEn);
+
+const NOTIFICATION_MAIL: Partial<Record<string, MailType>> = {
+  'leave.submitted': 'leaveSubmitted',
+  'leave.approved': 'leaveApproved',
+  'leave.rejected': 'leaveRejected',
+  'reports.monthlyReady': 'monthlyReport',
+  'attendance.checkInReminder': 'attendanceReminder',
+};
+const CODE_MAIL = {
+  sign_up: 'verification',
+  verify_email: 'verification',
+  password_reset: 'passwordReset',
+  email_change: 'emailChangeCode',
+} as const;
+
+@Injectable()
+export class MailSender {
+  private readonly links: MailLinks;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly transport: MailTransport,
+    private readonly otp: OtpService,
+    @Inject(ENVIRONMENT) private readonly environment: Environment,
+  ) {
+    this.links = new MailLinks(environment.WEB_APP_URL);
+  }
+
+  /** Returns false when there was nothing to send, e.g. the person was deactivated meanwhile. */
+  async process(task: MailTask): Promise<boolean> {
+    switch (task.kind) {
+      case 'check':
+        return true;
+      case 'purge':
+        await this.otp.purgeExpired();
+        return true;
+      case 'otp':
+        return this.sendCode(task.challengeId);
+      case 'account':
+        return this.sendAccountMail(task);
+      case 'notification':
+        return this.sendNotification(task.notificationId);
+    }
+  }
+
+  private async send<Type extends MailType>(
+    to: string,
+    type: Type,
+    locale: Locale,
+    data: MailData[Type],
+  ): Promise<true> {
+    const mail = renderMail(
+      mailContent(type, locale, data),
+      locale,
+      this.environment.MAIL_SUPPORT_ADDRESS,
+    );
+    await this.transport.send({ to, ...mail });
+    return true;
+  }
+
+  private async sendCode(challengeId: string): Promise<boolean> {
+    const pending = await this.prisma.otpChallenge.findUnique({ where: { id: challengeId } });
+    if (!pending) return false;
+    // A new address that already has an account: its owner is told, and no code is made.
+    const { purpose, email, locale, userId } = pending;
+    if (purpose === 'sign_up' || purpose === 'email_change') {
+      const owner = await this.prisma.user.findUnique({ where: { email } });
+      if (owner) {
+        const data = { name: nameIn(owner, locale), url: this.links.page('/login') };
+        return this.send(email, 'accountExists', locale, data);
+      }
+    } else if (!userId) return false;
+    const issued = await this.otp.issueCode(challengeId);
+    if (!issued) return false;
+    const { name, invited } = await this.personBehind(pending);
+    const type = invited ? 'verification' : CODE_MAIL[purpose];
+    return this.send(email, type, locale, { name, code: issued.code });
+  }
+
+  private async personBehind({
+    userId,
+    registrationId,
+    locale,
+  }: OtpChallenge): Promise<{ name: string | null; invited: boolean }> {
+    if (userId) {
+      const user = await this.prisma.user.findUnique({ where: { id: userId } });
+      return {
+        name: user ? nameIn(user, locale) : null,
+        invited: user?.awaitingPassword ?? false,
+      };
+    }
+    const registration = registrationId
+      ? await this.prisma.pendingRegistration.findUnique({ where: { id: registrationId } })
+      : null;
+    return { name: registration?.fullName ?? null, invited: false };
+  }
+
+  private async sendAccountMail(task: AccountTask): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: task.userId },
+      select: RECIPIENT_SELECT,
+    });
+    if (user?.status !== 'active') return false;
+    const locale = task.locale ?? recipientLocale(user.locale, user.company.defaultLocale);
+    const person = { name: nameIn(user, locale), company: nameIn(user.company, locale) };
+    const { email } = user;
+    switch (task.type) {
+      case 'welcome':
+        return this.send(email, 'welcome', locale, { ...person, url: this.links.page('/login') });
+      case 'emailChanged':
+        if (!task.formerEmail) return false;
+        return this.send(task.formerEmail, 'emailChanged', locale, { ...person, newEmail: email });
+      case 'invite':
+        return this.send(email, 'invite', locale, {
+          ...person,
+          url: this.links.pageFor('/accept-invite', email),
+        });
+      case 'passwordChanged':
+      case 'resetRequested':
+        return this.send(email, task.type, locale, {
+          ...person,
+          url: this.links.pageFor('/forgot-password', email),
+        });
+    }
+  }
+
+  private async sendNotification(notificationId: string): Promise<boolean> {
+    const notification = await this.prisma.notification.findUnique({
+      where: { id: notificationId },
+      include: { recipient: { select: RECIPIENT_SELECT } },
+    });
+    const type = NOTIFICATION_MAIL[notification?.messageKey ?? ''];
+    if (notification?.recipient.status !== 'active' || !type) return false;
+    const { recipient, entityId, companyId } = notification;
+    const locale = recipientLocale(recipient.locale, recipient.company.defaultLocale);
+    const person = { name: nameIn(recipient, locale), company: nameIn(recipient.company, locale) };
+    if (type === 'leaveSubmitted' || type === 'leaveApproved' || type === 'leaveRejected') {
+      const leave = await this.leaveDetails(entityId, companyId, locale);
+      if (!leave) return false;
+      const list = type === 'leaveSubmitted' ? 'approvals' : 'requests';
+      const url = this.links.page(`/${list}/${leave.id}`);
+      return this.send(recipient.email, type, locale, { ...person, ...leave, url });
+    }
+    const params = notificationParamsSchema.catch({}).parse(notification.params);
+    if (type === 'monthlyReport')
+      return this.send(recipient.email, type, locale, {
+        ...person,
+        month: formatMonth(params.month ?? '', locale),
+        rate: `${String(params.rate ?? 0)}%`,
+        url: this.links.page('/reports'),
+      });
+    return this.send(recipient.email, 'attendanceReminder', locale, {
+      ...person,
+      deadline: params.deadline ?? '',
+      url: this.links.page('/home'),
+    });
+  }
+
+  private async leaveDetails(requestId: string | null, companyId: string, locale: Locale) {
+    const request = await this.prisma.leaveRequest.findFirst({
+      where: { id: requestId ?? '', companyId },
+      include: { leaveType: true, user: { select: { nameAr: true, nameEn: true } } },
+    });
+    if (!request) return null;
+    return {
+      id: request.id,
+      employee: nameIn(request.user, locale),
+      leaveType: nameIn(request.leaveType, locale),
+      period: formatPeriod(request.startDate, request.endDate, locale),
+      days: formatDays(request.workingDays, locale),
+      requestCode: request.code,
+    };
+  }
+}

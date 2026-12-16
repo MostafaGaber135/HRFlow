@@ -1,0 +1,39 @@
+// Dates, months and counts as they read inside an e-mail, with Latin digits in both languages like the app.
+import { resolveLocale, type Locale } from '@hrflow/shared';
+
+const TAG: Record<Locale, string> = { ar: 'ar-EG-u-nu-latn', en: 'en-GB' };
+const ARABIC_DAYS: Partial<Record<Intl.LDMLPluralRule, (count: number) => string>> = {
+  one: () => 'يوم واحد',
+  two: () => 'يومان',
+  few: (count) => `${String(count)} أيام`,
+};
+
+export function recipientLocale(saved: string | null, company: string | null): Locale {
+  return resolveLocale({ saved, company });
+}
+
+export function formatPeriod(from: Date, to: Date, locale: Locale): string {
+  const formatter = new Intl.DateTimeFormat(TAG[locale], {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  const [first, last] = [formatter.format(from), formatter.format(to)];
+  return first === last ? first : `${first} – ${last}`;
+}
+
+/** "2026-11" as "November 2026". */
+export function formatMonth(month: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(TAG[locale], {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${month}-01T00:00:00Z`));
+}
+
+export function formatDays(count: number, locale: Locale): string {
+  if (locale === 'en') return count === 1 ? '1 day' : `${String(count)} days`;
+  const rule = new Intl.PluralRules('ar').select(count);
+  return ARABIC_DAYS[rule]?.(count) ?? `${String(count)} يومًا`;
+}

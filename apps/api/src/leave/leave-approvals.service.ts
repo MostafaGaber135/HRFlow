@@ -5,6 +5,7 @@ import { LEAVE_LIST_LIMIT, yearOf, type PendingApprovals, type PendingCount } fr
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
+import { MailQueue } from '../mail/mail.queue.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { reviewableBy, visibleTo } from './leave-access.js';
@@ -30,6 +31,7 @@ export class LeaveApprovalsService {
   constructor(
     private readonly tenant: TenantPrismaService,
     private readonly clock: Clock,
+    private readonly mails: MailQueue,
   ) {}
 
   async pending(actor: AuthenticatedUser): Promise<PendingApprovals> {
@@ -56,7 +58,7 @@ export class LeaveApprovalsService {
   async decide(actor: AuthenticatedUser, id: string, decision: LeaveDecision): Promise<void> {
     const now = this.clock.now();
     const approved = decision.outcome === 'approved';
-    await this.tenant.db.$transaction(async (tx) => {
+    const mails = await this.tenant.db.$transaction(async (tx) => {
       const request = await tx.leaveRequest.findFirst({
         where: { id, AND: [visibleTo(actor)] },
         select: DECIDED_SELECT,
@@ -72,7 +74,7 @@ export class LeaveApprovalsService {
       const year = yearOf(toIsoDate(request.startDate));
       if (approved) await chargeBalance(tx, { userId, leaveType, year, days });
       await this.record(tx, actor, id, decision, now);
-      await notifyAboutLeave(tx, {
+      return notifyAboutLeave(tx, {
         recipientIds: [userId],
         messageKey: approved ? 'leave.approved' : 'leave.rejected',
         params: { leaveType: leaveType.key, requestCode: request.code },
@@ -81,6 +83,7 @@ export class LeaveApprovalsService {
         at: now,
       });
     });
+    await this.mails.addQuietly(mails);
   }
 
   private async record(

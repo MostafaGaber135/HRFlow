@@ -5,9 +5,10 @@ import { isoDateInTimeZone } from '@hrflow/shared';
 import { loadAttendancePolicy } from '../attendance/attendance-policy.js';
 import { addDays } from '../attendance/day-status.js';
 import { Clock } from '../common/clock.js';
+import { MailQueue } from '../mail/mail.queue.js';
 import { holdersOf } from '../notifications/notification-recipients.js';
+import { notify } from '../notifications/notify.js';
 import { loadAttendanceReport } from '../reports/report-loader.js';
-import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { minutes, type CompanyJob } from './company-job.js';
 import { isDone, lockCompany, markDone } from './once-per-period.js';
@@ -24,6 +25,7 @@ export class MonthlyReportJob implements CompanyJob {
   constructor(
     private readonly tenant: TenantPrismaService,
     private readonly clock: Clock,
+    private readonly mails: MailQueue,
   ) {}
 
   async run(): Promise<void> {
@@ -51,20 +53,17 @@ export class MonthlyReportJob implements CompanyJob {
     rate: number,
     figures: Record<string, number | null>,
   ): Promise<void> {
-    await this.tenant.db.$transaction(async (tx) => {
+    const mails = await this.tenant.db.$transaction(async (tx) => {
       await lockCompany(tx);
-      if (await isDone(tx, ACTION, month)) return;
+      if (await isDone(tx, ACTION, month)) return [];
       await markDone(tx, ACTION, month, figures);
-      const recipientIds = await holdersOf(tx, 'rp.view');
-      await tx.notification.createMany({
-        data: recipientIds.map((recipientId) => ({
-          companyId: requireCompanyId(),
-          recipientId,
-          messageKey: 'reports.monthlyReady',
-          params: { month, rate },
-          createdAt: this.clock.now(),
-        })),
+      return notify(tx, {
+        recipientIds: await holdersOf(tx, 'rp.view'),
+        messageKey: 'reports.monthlyReady',
+        params: { month, rate },
+        at: this.clock.now(),
       });
     });
+    await this.mails.addQuietly(mails);
   }
 }
