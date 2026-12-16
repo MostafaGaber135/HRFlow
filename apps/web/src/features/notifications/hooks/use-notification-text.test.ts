@@ -41,3 +41,18 @@ describe('plural forms', () => {
     expect(createI18n('en').t('notifications:age.hours', { count })).toBe(english);
   });
 });
+
+describe('Arabic wording about people', () => {
+  const text = (key: 'leave.commented' | 'attendance.checkedIn' | 'attendance.lateCheckIn') =>
+    createI18n('ar').t(`notifications:text.${key}`, {
+      name: 'سارة علي',
+      code: 'R-1042',
+      time: '09:34 ص',
+    });
+
+  it('names the action instead of using a verb that guesses a gender', () => {
+    expect(text('leave.commented')).toBe('تعليق جديد من سارة علي على طلب الإجازة R-1042');
+    expect(text('attendance.checkedIn')).toBe('تم تسجيل حضور سارة علي 09:34 ص');
+    expect(text('attendance.lateCheckIn')).toBe('تسجيل حضور متأخر: سارة علي 09:34 ص');
+  });
+});
