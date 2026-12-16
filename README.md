@@ -92,13 +92,13 @@ company settings, and people you added yourself. The sample `medical-report.pdf`
 
 - `pnpm test:e2e` runs whole stories with nothing mocked: the production web build, the real API and real mail through
   Mailpit (start `pnpm db:up` first). It uses its own database (`hrflow_e2e`) and ports (3100, 5190), so it never
-  touches your data and can run next to `pnpm dev`. `E2E_BASE_URL=http://localhost:8080` points it at a running server.
+  touches your data and can run next to `pnpm dev`. It deletes its own messages from Mailpit and no others. `E2E_BASE_URL=http://localhost:8080` points it at a running server.
 - `pnpm --filter @hrflow/web test:a11y` audits every screen with axe (WCAG 2.2 A and AA), in both languages and themes
   and at phone width.
 
 ## Deploying
 
-[`docs/DEPLOY.md`](docs/DEPLOY.md) covers the Docker setup, [`docs/SECURITY.md`](docs/SECURITY.md) what is protected
+[`docs/DEPLOY.md`](docs/DEPLOY.md) covers the Docker setup and [`docs/SECURITY.md`](docs/SECURITY.md) what is protected
 and how.
 
 ## Reports, background jobs and the office map
@@ -125,19 +125,29 @@ and how.
 - The "Quick demo sign-in" buttons only fill in a seeded email; they show in development or when the
   web build has `VITE_DEMO_SIGN_IN=true`.
 
-## Invites and password resets
+## Accounts and e-mail
 
-- Adding an employee mails them an invite (valid 3 days) to choose a password. "Forgot password?" on the sign-in page
-  and "Reset password" in an employee's menu mail a reset link (valid 1 hour).
+- **Codes, not links.** Sign-up, "Forgot password?", invites and a new address are each confirmed with a 6-digit code:
+  valid 10 minutes, for one use and 5 attempts, a new one after 60 seconds. The company and its admin exist only after
+  the code is confirmed. Links in e-mails only open the right page with the address filled in; they carry no secret.
+- Answers never tell whether an address has an account. Somebody who signs up with a known address gets the same page,
+  and the owner of the address an e-mail saying so.
+- A new password signs the person out everywhere (on their profile page: everywhere else) and is announced by e-mail.
+- **Language**: the profile's, else this device's choice, else the browser's, else the company's, else English. Every
+  e-mail is written in one language: its reader's. The admin picks an invited person's first language.
+- **Profile** (`/profile`, from the avatar menu): picture, names, phone, language, theme (kept on the device),
+  notifications in the app and by e-mail, password, address and signed-in devices. Pictures are redrawn on the server
+  without their metadata and only colleagues can load them.
 - Locally nothing is really sent: `pnpm db:up` also starts Mailpit, and every message appears at
   <http://localhost:8025>.
+- **See every e-mail**: `pnpm mail:preview` writes all of them in both languages to `apps/api/mail-preview/index.html`
+  without sending; `pnpm mail:test --all` sends them to a made-up address in Mailpit.
 - **No mail?** `pnpm mail:test` checks the queue, the mail server and the running API one by one and sends a test
-  message. The API also says at startup whether mail is ready, and logs each mail it sends or leaves out (more than 3
-  requests an hour for one address, or no active account) without the address.
-- A link works once, a newer link cancels the older one, and setting a password signs the person out everywhere.
-  The answer to "Forgot password?" is the same whether or not the address has an account.
+  message. The API also says at startup whether mail is ready, and logs each mail it sends without the address.
 - Mail is sent by the process that runs the background jobs, so at least one server needs `JOBS_ENABLED=true`.
 - Production needs `SMTP_URL`, `MAIL_FROM` and `WEB_APP_URL`; the API refuses to start without them.
+  `MAIL_SUPPORT_ADDRESS` is optional: the contact in the footer and the Reply-To.
+- The terms and the privacy policy (`/terms`, `/privacy`) are drafts. Have them checked before real companies sign up.
 
 ## Conventions
 
