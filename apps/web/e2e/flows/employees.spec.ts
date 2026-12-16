@@ -62,6 +62,32 @@ test('the list shows every person with the "N of M" footer and filters through t
   await expect.poll(() => listRequests.at(-1)).toBe('?q=hossam&status=inactive');
 });
 
+test('opening the drawer before departments and roles have loaded still adds the person', async ({
+  page,
+}) => {
+  await mockApi(page, 'admin');
+  const sent = await recordWrites(page);
+  let finishLoading = () => {};
+  const loaded = new Promise<void>((resolve) => {
+    finishLoading = resolve;
+  });
+  await page.route('**/api/employees/form-options', async (route) => {
+    await loaded;
+    return route.fulfill({ json: SAMPLE_FORM_OPTIONS });
+  });
+  await page.goto('/admin/employees');
+  await page.getByRole('button', { name: 'Add employee' }).first().click();
+  const drawer = page.getByRole('dialog', { name: 'Add employee' });
+  await expect(drawer.getByRole('button', { name: 'Add employee' })).toBeDisabled();
+  finishLoading();
+  await drawer.getByRole('textbox', { name: 'Full name (Arabic)' }).fill('منى إبراهيم');
+  await drawer.getByRole('textbox', { name: 'Email' }).fill('mona.new@nile-tech.example');
+  await drawer.getByRole('button', { name: 'Add employee' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  const employeeRole = SAMPLE_FORM_OPTIONS.roles.find((role) => role.key === 'employee');
+  expect(sent[0]?.body).toMatchObject({ roleId: employeeRole?.id });
+});
+
 test('adding validates the drawer, then sends the form and confirms', async ({ page }) => {
   await mockApi(page, 'admin');
   const sent = await recordWrites(page);

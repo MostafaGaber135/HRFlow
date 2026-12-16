@@ -10,20 +10,38 @@ import { Drawer } from '@/components/ui/drawer';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { fieldMessage } from '@/features/auth/field-message';
 import { useIsSelf } from '../hooks/use-is-self';
 import { initialValues, useEmployeeForm } from '../hooks/use-employee-form';
+import { EmployeesError } from './employees-table';
 
 const FORM_ID = 'employee-form';
+const FIELD_COUNT = 6;
 
 interface EmployeeDrawerProps {
   /** undefined: closed; null: adding; a row: editing it. */
   employee: EmployeeRow | null | undefined;
   options: EmployeeFormOptions | undefined;
+  /** Set when the departments and roles could not be loaded. */
+  onRetryOptions: (() => void) | undefined;
   onClose: () => void;
 }
 
-export function EmployeeDrawer({ employee, options, onClose }: EmployeeDrawerProps) {
+/** The form takes its first department and role when it appears, so it waits for them. */
+function FormPending({ onRetry }: { onRetry: (() => void) | undefined }) {
+  if (onRetry) return <EmployeesError onRetry={onRetry} />;
+  return (
+    <div aria-busy="true" className="grid gap-4">
+      {Array.from({ length: FIELD_COUNT }, (_, index) => (
+        <Skeleton key={index} className="h-10" />
+      ))}
+    </div>
+  );
+}
+
+export function EmployeeDrawer(props: EmployeeDrawerProps) {
+  const { employee, options, onRetryOptions, onClose } = props;
   const { t } = useTranslation(['employees', 'common']);
   const open = employee !== undefined;
   return (
@@ -39,13 +57,13 @@ export function EmployeeDrawer({ employee, options, onClose }: EmployeeDrawerPro
           <Button variant="ghost" onClick={onClose}>
             {t('cancel')}
           </Button>
-          <Button type="submit" form={FORM_ID}>
+          <Button type="submit" form={FORM_ID} disabled={!options}>
             {employee ? t('submitSave') : t('submitAdd')}
           </Button>
         </>
       }
     >
-      {open ? (
+      {options ? (
         <EmployeeForm
           key={employee?.id ?? 'new'}
           defaults={initialValues(options, employee ?? undefined)}
@@ -53,7 +71,9 @@ export function EmployeeDrawer({ employee, options, onClose }: EmployeeDrawerPro
           options={options}
           onDone={onClose}
         />
-      ) : null}
+      ) : (
+        <FormPending onRetry={onRetryOptions} />
+      )}
     </Drawer>
   );
 }
@@ -61,7 +81,7 @@ export function EmployeeDrawer({ employee, options, onClose }: EmployeeDrawerPro
 interface EmployeeFormProps {
   defaults: EmployeeInput;
   employeeId: string | undefined;
-  options: EmployeeFormOptions | undefined;
+  options: EmployeeFormOptions;
   onDone: () => void;
 }
 
