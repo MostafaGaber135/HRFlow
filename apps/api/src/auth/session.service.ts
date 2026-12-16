@@ -1,9 +1,9 @@
 // Turns a verified user into a full session: a new refresh token (cookie) plus an access token and the
-// SessionUser (response body). Shared by sign-in, sign-up and refresh.
+// SessionUser (response body). Shared by sign-in, sign-up, refresh and password change.
 import { Injectable } from '@nestjs/common';
 import type { Session } from '@hrflow/shared';
 import { AccessTokenService } from './access-token.service.js';
-import type { IssuedRefreshToken, SessionOwner } from './refresh-token.service.js';
+import type { IssuedRefreshToken, SessionOptions, SessionOwner } from './refresh-token.service.js';
 import { RefreshTokenService } from './refresh-token.service.js';
 import { SessionUserReader } from './session-user.reader.js';
 
@@ -20,8 +20,8 @@ export class SessionService {
     private readonly users: SessionUserReader,
   ) {}
 
-  async start(owner: SessionOwner, persistent: boolean): Promise<StartedSession> {
-    return this.complete(await this.refreshTokens.issue(owner, persistent));
+  async start(owner: SessionOwner, options: SessionOptions): Promise<StartedSession> {
+    return this.complete(await this.refreshTokens.issue(owner, options));
   }
 
   async refresh(token: string): Promise<StartedSession> {
