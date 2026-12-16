@@ -14,6 +14,8 @@ export default tseslint.config(
       '**/coverage/**',
       'apps/api/src/generated/**',
       'docs/**',
+      // One plain script that runs before the app; its test runs it as the browser does.
+      'apps/web/public/**',
     ],
   },
   js.configs.recommended,

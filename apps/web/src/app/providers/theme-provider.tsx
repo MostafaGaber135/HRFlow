@@ -1,6 +1,14 @@
 // Holds the light/dark theme, mirrors it to <html data-theme>, and persists the choice.
-// First visit follows the operating system; useTheme() reads or toggles it.
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+// Until somebody chooses, it follows the operating system (public/boot.js does the same before React loads); useTheme() reads or toggles it.
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
 export const THEMES = ['light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -24,6 +32,14 @@ export function readInitialTheme(): Theme {
   return window.matchMedia(DARK_SCHEME_QUERY).matches ? 'dark' : 'light';
 }
 
+/** Also colours the browser's own bar on phones, from the page background token. */
+function applyTheme(theme: Theme): void {
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  const background = getComputedStyle(root).getPropertyValue('--bg').trim();
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', background);
+}
+
 interface ThemeProviderProps {
   children: ReactNode;
   initialTheme?: Theme;
@@ -33,19 +49,23 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(() => initialTheme ?? readInitialTheme());
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    applyTheme(theme);
   }, [theme]);
+
+  const choose = useCallback((next: Theme) => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    setTheme(next);
+  }, []);
 
   const value = useMemo(
     () => ({
       theme,
-      setTheme,
+      setTheme: choose,
       toggleTheme: () => {
-        setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
+        choose(theme === 'dark' ? 'light' : 'dark');
       },
     }),
-    [theme],
+    [theme, choose],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
