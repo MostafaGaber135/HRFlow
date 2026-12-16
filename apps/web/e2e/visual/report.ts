@@ -4,6 +4,8 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+const RENAME_ATTEMPTS = 20;
+const RENAME_PAUSE_MILLISECONDS = 25;
 export const OUTPUT_DIRECTORY = fileURLToPath(new URL('./__output__/', import.meta.url));
 const RESULTS_DIRECTORY = `${OUTPUT_DIRECTORY}results/`;
 
@@ -52,7 +54,15 @@ function toMarkdown(results: VisualResult[]): string {
 function replaceFile(path: string, content: string): void {
   const draft = `${path}.${String(process.pid)}.draft`;
   writeFileSync(draft, content);
-  renameSync(draft, path);
+  for (let attempt = 1; ; attempt += 1)
+    try {
+      renameSync(draft, path);
+      return;
+    } catch (error) {
+      // Windows refuses while another worker has the file open; that takes a few milliseconds.
+      if (attempt === RENAME_ATTEMPTS) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_PAUSE_MILLISECONDS);
+    }
 }
 
 /** Records one result, replacing an earlier run of the same key. */

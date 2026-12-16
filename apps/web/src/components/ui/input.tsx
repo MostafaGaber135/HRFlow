@@ -28,7 +28,7 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
 
 type InputWithIconProps = ComponentProps<'input'> & { icon: LucideIcon };
 
-/** Input with a leading icon at the inline start (mirrors automatically). */
+/** Input with a leading icon at the inline start of the page, also when the text itself reads left to right. */
 export function InputWithIcon({ icon, className, ...props }: InputWithIconProps) {
   return (
     <div className="relative">
@@ -36,7 +36,7 @@ export function InputWithIcon({ icon, className, ...props }: InputWithIconProps)
         icon={icon}
         className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted"
       />
-      <Input className={cn('ps-9.5', className)} {...props} />
+      <Input className={cn('ps-9.5', props.dir === 'ltr' && 'rtl:pr-9.5', className)} {...props} />
     </div>
   );
 }
