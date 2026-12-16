@@ -8,6 +8,7 @@ import {
   notFound,
   Outlet,
 } from '@tanstack/react-router';
+import { SplashScreen } from '@/components/hr/splash-screen';
 import { Toaster } from '@/components/ui/toast';
 import { DocumentTitle } from './document-title';
 import { NotFoundPage, RouteErrorPage } from './pages/route-problem-pages';
@@ -98,6 +99,10 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   defaultPreload: 'intent',
+  // A page that is not there after this long gets the splash, for long enough not to flicker.
+  defaultPendingMs: 300,
+  defaultPendingMinMs: 300,
+  defaultPendingComponent: SplashScreen,
   defaultErrorComponent: RouteErrorPage,
   defaultNotFoundComponent: NotFoundPage,
 });

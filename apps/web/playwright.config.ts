@@ -32,6 +32,7 @@ export default defineConfig({
         'visual/elements.visual.spec.ts',
         'visual/shell-parts.visual.spec.ts',
         'visual/scrollbars.visual.spec.ts',
+        'visual/splash.visual.spec.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],

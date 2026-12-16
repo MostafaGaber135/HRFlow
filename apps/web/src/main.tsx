@@ -6,6 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { handOverSplash } from './app/boot-splash';
 import { LocaleProvider } from './app/providers/locale-provider';
 import { queryClient } from './app/query-client';
 import { ThemeProvider } from './app/providers/theme-provider';
@@ -18,6 +19,7 @@ if (!rootElement) {
 }
 
 followOtherTabs();
+handOverSplash(router);
 
 createRoot(rootElement).render(
   <StrictMode>

@@ -28,6 +28,7 @@ export function referencePng(screen: string, mode: Mode): Buffer {
 
 export async function settle(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
+  await page.locator('#boot-splash').waitFor({ state: 'detached' });
   await page.mouse.move(0, 0);
 }
 
