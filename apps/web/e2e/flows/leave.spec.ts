@@ -2,7 +2,12 @@
 // multipart request, previews the balance and shows the server's refusals; reviewers must explain a rejection;
 // drafts are submitted from their page. Employees cannot open Approvals.
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { requestDetail, sampleRequestId, saraApprovals } from '../visual/leave-fixtures';
+import {
+  AHMED_FORM_OPTIONS,
+  requestDetail,
+  sampleRequestId,
+  saraApprovals,
+} from '../visual/leave-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
 
@@ -102,6 +107,33 @@ test('submitting sends the form with its file, then opens the request', async ({
   const body = sent[0]?.postDataBuffer()?.toString() ?? '';
   for (const part of ['2026-12-20', '2026-12-22', 'Family visit', 'submit', 'note.pdf'])
     expect(body).toContain(part);
+});
+
+test('long sick leave needs a medical report when the company asks for one', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await page.route('**/api/leave/requests/form-options', (route) =>
+    route.fulfill({ json: { ...AHMED_FORM_OPTIONS, attachmentRequiredTypes: ['sick'] } }),
+  );
+  const sent = await recordWrites(page, {
+    status: 201,
+    body: requestDetail(SICK, 'employee', 'en'),
+  });
+  await page.goto('/leave/new');
+  await fillRequest(page);
+  await expect(page.getByText('Attachment (optional)')).toBeVisible();
+  await page.getByRole('button', { name: /^Sick/ }).click();
+  await expect(page.getByText('Attachment (required)')).toBeVisible();
+  await expect(page.getByText(/needs a medical report/)).toBeVisible();
+  await submit(page);
+  await expect(page.getByRole('alert')).toContainText('Attach a medical report');
+  expect(sent).toHaveLength(0);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'report.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.7'),
+  });
+  await submit(page);
+  await expect.poll(() => sent.length).toBe(1);
 });
 
 test('a wrong or oversized file is refused before sending', async ({ page }) => {

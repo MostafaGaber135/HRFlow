@@ -11,6 +11,7 @@ const options: LeaveFormOptions = {
   balances: [balance(2026, 14), balance(2027, 21)],
   approver: null,
   attachmentsAllowed: true,
+  attachmentRequiredTypes: [],
 };
 const EMPTY = { from: '', to: '' } as const;
 

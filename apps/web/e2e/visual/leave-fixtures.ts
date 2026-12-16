@@ -149,4 +149,5 @@ export const AHMED_FORM_OPTIONS: LeaveFormOptions = {
   ),
   approver: actorOf(MANAGER),
   attachmentsAllowed: true,
+  attachmentRequiredTypes: [],
 };

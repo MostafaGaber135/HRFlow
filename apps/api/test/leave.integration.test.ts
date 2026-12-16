@@ -183,14 +183,35 @@ describe('creating a request', () => {
     expect(sent.map((notice) => notice.entityId)).toContain(request.id);
   });
 
-  it('asks for an attachment beyond two days when the leave type requires one', async () => {
-    const where = { companyId: companyIdOf(companyA), key: 'sick' };
-    await testApp.prisma.leaveType.updateMany({ where, data: { requiresAttachment: true } });
+  it('enforces the "medical report" switch of the company settings', async () => {
+    const setSwitch = (medicalReportRequired: boolean) =>
+      testApp.http
+        .put('/api/company/settings')
+        .set('Authorization', `Bearer ${adminA().token}`)
+        .send({
+          leavePolicy: {
+            allowances: { annual: 21, sick: 15, casual: 6 },
+            carryOverEnabled: true,
+            carryOverMaxDays: 5,
+            medicalReportRequired,
+          },
+        })
+        .expect(200);
+    await setSwitch(true);
     const ahmed = await employee();
+    const options = (await get(ahmed, '/requests/form-options').expect(200))
+      .body as LeaveFormOptions;
+    expect(options.attachmentRequiredTypes).toEqual(['sick']);
     const refused = await create(ahmed, { type: 'sick' }).expect(422);
     expect(refused.body).toMatchObject({ code: 'ATTACHMENT_REQUIRED' });
+    // A draft may wait without the report, but it cannot be sent without it.
+    const draft = await created(ahmed, { type: 'sick', intent: 'draft' });
+    const unsent = await post(ahmed, `/requests/${draft.id}/submit`).expect(422);
+    expect(unsent.body).toMatchObject({ code: 'ATTACHMENT_REQUIRED' });
     await create(ahmed, { type: 'sick', to: '2026-12-21' }).expect(201);
-    await testApp.prisma.leaveType.updateMany({ where, data: { requiresAttachment: false } });
+    await create(await employee(), { type: 'annual' }).expect(201);
+    await setSwitch(false);
+    await create(await employee(), { type: 'sick' }).expect(201);
   });
 });
 

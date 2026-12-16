@@ -40,13 +40,18 @@ interface NewRequest {
   now: Date;
 }
 
+const ATTACHMENT_RULE_SELECT = {
+  requiresAttachment: true,
+  company: { select: { attachmentsAllowed: true } },
+} as const;
+
 const DRAFT_SELECT = {
   code: true,
   status: true,
   startDate: true,
   endDate: true,
   attachmentStorageKey: true,
-  leaveType: { select: { key: true, requiresAttachment: true } },
+  leaveType: { select: { key: true, ...ATTACHMENT_RULE_SELECT } },
 } as const;
 
 const CREATED: LeaveEventEntry = { event: 'created', after: 'draft' };
@@ -109,7 +114,7 @@ export class LeaveSubmissionService {
     await lockPerson(tx, actor.id);
     const leaveType = await tx.leaveType.findFirst({
       where: { key: input.type },
-      select: { id: true, requiresAttachment: true },
+      select: { id: true, ...ATTACHMENT_RULE_SELECT },
     });
     if (!leaveType) throw new ApiException('NOT_FOUND');
     const workingDays = await checkPeriod(tx, actor.id, input.type, input, now);

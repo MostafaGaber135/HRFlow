@@ -5,6 +5,7 @@ import { Injectable } from '@nestjs/common';
 import {
   LEAVE_LIST_LIMIT,
   isoDateInTimeZone,
+  leaveTypeKeySchema,
   yearOf,
   type LeaveCommentInput,
   type LeaveFormOptions,
@@ -56,13 +57,17 @@ export class LeaveRequestsService {
     const { timeZone, calendar } = await loadAttendancePolicy(this.tenant.db);
     const today = isoDateInTimeZone(this.clock.now(), timeZone);
     const year = yearOf(today);
-    const [company, person, balances] = await Promise.all([
+    const [company, person, balances, typesWithFile] = await Promise.all([
       this.tenant.db.company.findFirstOrThrow({ select: { attachmentsAllowed: true } }),
       this.tenant.db.user.findFirstOrThrow({
         where: { id: actor.id },
         select: { manager: { select: PERSON_SELECT } },
       }),
       loadBalances(this.tenant.db, actor.id, [year, year + 1]),
+      this.tenant.db.leaveType.findMany({
+        where: { requiresAttachment: true },
+        select: { key: true },
+      }),
     ]);
     return {
       today,
@@ -73,6 +78,7 @@ export class LeaveRequestsService {
       balances,
       approver: person.manager ? toPerson(person.manager) : null,
       attachmentsAllowed: company.attachmentsAllowed,
+      attachmentRequiredTypes: typesWithFile.map(({ key }) => leaveTypeKeySchema.parse(key)),
     };
   }
 

@@ -55,6 +55,8 @@ export const leaveFormOptionsSchema = z.object({
   /** Null when the person has no line manager: the request then goes to the company admins. */
   approver: leavePersonSchema.nullable(),
   attachmentsAllowed: z.boolean(),
+  /** Types that need a file once the leave is longer than DAYS_WITHOUT_ATTACHMENT working days. */
+  attachmentRequiredTypes: z.array(leaveTypeKeySchema),
 });
 export type LeaveFormOptions = z.infer<typeof leaveFormOptionsSchema>;
 export type LeaveYearBalance = LeaveFormOptions['balances'][number];

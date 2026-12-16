@@ -117,7 +117,7 @@ function FormFields({ form, options }: LeaveFormProps) {
         )}
       </Field>
       {options.attachmentsAllowed ? (
-        <AttachmentField type={form.type} attachment={form.attachment} />
+        <AttachmentField type={form.type} attachment={form.attachment} rule={form.attachmentRule} />
       ) : null}
     </CardBody>
   );
