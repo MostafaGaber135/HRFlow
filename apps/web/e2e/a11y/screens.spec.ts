@@ -1,0 +1,51 @@
+// Accessibility audit of every screen in both languages and themes, plus phone width: axe-core's WCAG 2.2 A and AA
+// rules and its best practices (landmarks, headings). Any finding fails the test and is named in it.
+import { AxeBuilder } from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { openScreen, SCREENS, type ScreenCase } from '../visual/screen-cases';
+import { MODES } from '../visual/screen-steps';
+
+const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+const PHONE = { width: 390, height: 844 };
+/** The map's tiles and attribution are drawn by Leaflet. */
+const THIRD_PARTY = '.leaflet-container';
+
+const PASSWORD_PAGES: readonly ScreenCase[] = [
+  { screen: 'ForgotPassword', path: '/forgot-password' },
+  { screen: 'ResetPassword', path: `/reset-password#${'a'.repeat(43)}` },
+  { screen: 'AcceptInvite', path: `/accept-invite#${'a'.repeat(43)}` },
+  { screen: 'NotFound', path: '/no-such-page' },
+];
+
+/** The account button is named after the person; the initials drawn on it are a picture, not a text label. */
+function isInitials(rule: string, html: string): boolean {
+  return rule === 'label-content-name-mismatch' && html.includes('aria-haspopup="menu"');
+}
+
+async function findings(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(RULES)
+    .exclude(THIRD_PARTY)
+    .analyze();
+  return violations.flatMap(({ id, nodes }) =>
+    nodes
+      .filter((node) => !isInitials(id, node.html))
+      .map((node) => `${id}: ${node.target.join(' ')} (${node.any[0]?.message ?? node.html})`),
+  );
+}
+
+for (const entry of [...SCREENS, ...PASSWORD_PAGES])
+  for (const mode of MODES)
+    test(`${entry.screen} (${mode.locale}-${mode.theme})`, async ({ page }) => {
+      await openScreen(page, entry, mode);
+      expect(await findings(page)).toEqual([]);
+    });
+
+test.describe('phone', () => {
+  test.use({ viewport: PHONE });
+  for (const entry of SCREENS.filter(({ fill }) => fill?.name !== 'openNotifications'))
+    test(entry.screen, async ({ page }) => {
+      await openScreen(page, entry, { locale: 'ar', theme: 'light', reference: 'png' });
+      expect(await findings(page)).toEqual([]);
+    });
+});

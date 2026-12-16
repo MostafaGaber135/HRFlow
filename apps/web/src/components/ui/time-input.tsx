@@ -15,7 +15,7 @@ const HALVES: readonly DayHalf[] = ['am', 'pm'];
 const BOX_CLASS =
   'flex h-10 items-center gap-1.5 px-3 focus-within:border-primary focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring';
 const PART_CLASS =
-  'cursor-pointer appearance-none rounded-sm border-0 bg-transparent p-0 text-center text-ui text-inherit outline-none focus-visible:bg-primary focus-visible:text-primary-fg';
+  'cursor-pointer appearance-none rounded-sm border-0 bg-transparent p-0 min-h-6 min-w-6 text-center text-ui text-inherit outline-none focus-visible:bg-primary focus-visible:text-primary-fg';
 /** The open list is drawn by the system, which needs the surface colours spelled out. */
 const OPTION_CLASS = 'bg-surface text-ink';
 

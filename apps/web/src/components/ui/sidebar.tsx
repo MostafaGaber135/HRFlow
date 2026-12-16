@@ -11,12 +11,13 @@ import { Icon } from './icon';
 
 const SidebarContext = createContext({ collapsed: false });
 
-type SidebarProps = ComponentProps<'aside'> & { collapsed?: boolean };
+type SidebarProps = ComponentProps<'nav'> & { collapsed?: boolean };
 
 export function Sidebar({ collapsed = false, className, ...props }: SidebarProps) {
   return (
     <SidebarContext.Provider value={{ collapsed }}>
-      <aside
+      <nav
+        data-slot="sidebar"
         data-collapsed={collapsed || undefined}
         className={cn(
           'flex w-sidebar shrink-0 flex-col gap-1 short:gap-0.5 border-e border-border bg-surface px-3 py-4 transition-[width] duration-150',

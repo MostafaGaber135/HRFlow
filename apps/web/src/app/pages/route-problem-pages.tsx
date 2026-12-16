@@ -12,6 +12,7 @@ export function RouteErrorPage() {
       <EmptyState
         tone="error"
         icon={TriangleAlert}
+        titleAs="h1"
         title={t('crashTitle')}
         description={t('crashBody')}
         action={
@@ -34,6 +35,7 @@ export function NotFoundPage() {
     <main className="grid min-h-[60dvh] place-content-center">
       <EmptyState
         icon={SearchX}
+        titleAs="h1"
         title={t('notFoundTitle')}
         description={t('notFoundBody')}
         action={

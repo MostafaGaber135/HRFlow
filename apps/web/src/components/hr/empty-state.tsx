@@ -11,6 +11,8 @@ interface EmptyStateProps {
   description: string;
   action?: ReactNode;
   tone?: 'default' | 'error';
+  /** 'h1' when the state is the whole page. */
+  titleAs?: 'p' | 'h1';
   className?: string;
 }
 
@@ -20,6 +22,7 @@ export function EmptyState({
   description,
   action,
   tone = 'default',
+  titleAs: Title = 'p',
   className,
 }: EmptyStateProps) {
   const isError = tone === 'error';
@@ -39,7 +42,7 @@ export function EmptyState({
       >
         <Icon icon={icon} size="empty" />
       </div>
-      <h4 className="m-0 text-title-sm text-ink">{title}</h4>
+      <Title className="m-0 text-title-sm text-ink">{title}</Title>
       <p className="m-0 mb-2 max-w-90 text-body-sm">{description}</p>
       {action}
     </div>
