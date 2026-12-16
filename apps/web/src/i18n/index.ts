@@ -20,6 +20,7 @@ export function createI18n(initialLocale: AppLocale = FALLBACK_LOCALE) {
     ns: [
       'common',
       'auth',
+      'legal',
       'validation',
       'errors',
       'shell',

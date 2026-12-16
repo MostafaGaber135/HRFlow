@@ -8,11 +8,11 @@ const ARABIC_FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];
 const NOUN_AFTER_VALUE =
   /\{\{(?:count|value|total|days|hours|minutes)\}\} (?:day|hour|minute|employee|request|file)s?\b/;
 
-type Copy = { [key: string]: string | Copy };
+type Copy = { readonly [key: string]: string | Copy | readonly Copy[] };
 
 function flatten(copy: Copy, path = ''): [string, string][] {
   return Object.entries(copy).flatMap(([key, value]): [string, string][] =>
-    typeof value === 'string' ? [[path + key, value]] : flatten(value, `${path}${key}.`),
+    typeof value === 'string' ? [[path + key, value]] : flatten(value as Copy, `${path}${key}.`),
   );
 }
 

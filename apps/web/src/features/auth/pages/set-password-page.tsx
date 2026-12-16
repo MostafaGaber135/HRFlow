@@ -94,7 +94,7 @@ export function SetPasswordPage({ path }: { path: LinkPath }) {
   });
   const state = useSetPasswordForm(token);
   return (
-    <AuthLayout title={t(COPY[path].title)} subtitle={t(COPY[path].subtitle)}>
+    <AuthLayout title={t(COPY[path].title)} subtitle={t(COPY[path].subtitle)} keepSubtitle>
       {!token || state.linkInvalid ? (
         <LinkInvalid path={path} />
       ) : (

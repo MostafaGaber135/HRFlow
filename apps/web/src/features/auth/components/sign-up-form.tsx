@@ -1,9 +1,10 @@
 // Company sign-up card body from the prototype: company name, full name, work email (LTR), password with
 // its "At least 8 characters" help, team size, terms checkbox and the large primary button.
 import { TEAM_SIZES } from '@hrflow/shared';
-import { useId } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useId, type ReactNode } from 'react';
 import { Controller } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
@@ -51,6 +52,19 @@ function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
   );
 }
 
+/** Opens beside the form, so nothing typed is lost. */
+function LegalLink({ to, children }: { to: '/terms' | '/privacy'; children?: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      target="_blank"
+      className="font-semibold text-primary underline underline-offset-2 hover:no-underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      {children}
+    </Link>
+  );
+}
+
 function AcceptTerms({ state }: { state: SignUpFormState }) {
   const { t } = useTranslation('auth');
   const error = state.form.formState.errors.acceptTerms;
@@ -58,7 +72,7 @@ function AcceptTerms({ state }: { state: SignUpFormState }) {
   const errorId = useId();
   return (
     <div className="grid gap-(--auth-terms-gap)">
-      <label htmlFor={checkboxId} className="flex items-center gap-2">
+      <label htmlFor={checkboxId} className="flex items-center gap-2.5">
         <Controller
           control={state.form.control}
           name="acceptTerms"
@@ -74,7 +88,13 @@ function AcceptTerms({ state }: { state: SignUpFormState }) {
             />
           )}
         />
-        <span className="text-body-sm">{t('acceptTerms')}</span>
+        <span className="text-body-sm">
+          <Trans
+            t={t}
+            i18nKey="acceptTerms"
+            components={{ terms: <LegalLink to="/terms" />, privacy: <LegalLink to="/privacy" /> }}
+          />
+        </span>
       </label>
       {error ? (
         <span id={errorId} role="alert" className="text-caption font-medium text-danger">
@@ -150,6 +170,7 @@ export function SignUpForm({ state }: { state: SignUpFormState }) {
   const { t } = useTranslation('auth');
   return (
     <form
+      data-long-form
       className="grid gap-(--auth-form-gap)"
       noValidate
       onSubmit={(event) => {
@@ -159,7 +180,12 @@ export function SignUpForm({ state }: { state: SignUpFormState }) {
       <IdentityFields state={state} />
       <PasswordAndTeamSize state={state} />
       <AcceptTerms state={state} />
-      <Button type="submit" size="lg" className="h-(--auth-button-h)" disabled={state.pending}>
+      <Button
+        type="submit"
+        size="lg"
+        className="mt-(--auth-submit-gap) h-(--auth-button-h)"
+        disabled={state.pending}
+      >
         {t('createCompany')}
       </Button>
     </form>
