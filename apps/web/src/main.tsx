@@ -1,5 +1,6 @@
 // Web entry point: global styles, theme and locale providers (lang/dir/data-theme on <html>), then the router.
 // TanStack Query holds server data; the auth session lives in a Zustand store (features/auth).
+import './lib/zod-without-eval';
 import './styles/globals.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
