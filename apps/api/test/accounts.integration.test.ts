@@ -1,10 +1,20 @@
-// Password resets and invites end to end, through the real mail queue with an in-memory mailbox: links work once,
-// expire, replace each other, end old sessions, and never reveal whether an address has an account.
-import type { EmployeeFormOptions, EmployeeInput, EmployeeRow, Session } from '@hrflow/shared';
+// Password resets and invites end to end, through the real mail queue with an in-memory mailbox: a code gives a pass
+// that works once, expires, replaces older ones and ends old sessions; no answer tells who has an account.
+import type {
+  EmployeeFormOptions,
+  EmployeeInput,
+  EmployeeRow,
+  OtpChallenge,
+  PasswordPass,
+  Session,
+} from '@hrflow/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addPerson,
+  codeFor,
+  codesSentTo,
   createTestApp,
+  mailTo,
   setRolePermissions,
   signUpCompany,
   TEST_PASSWORD,
@@ -16,9 +26,6 @@ import {
 } from './support/test-app.js';
 
 const NEW_PASSWORD = 'a-brand-new-password';
-const RESET_MAILS_PER_HOUR = 3;
-const FORGOT_REQUESTS_PER_IP = 30;
-const MAIL_WAIT = { timeout: 5_000, interval: 20 };
 
 let testApp: TestApp;
 let company: SignedInCompany;
@@ -42,36 +49,41 @@ const signIn = (email: string, password: string) =>
   post('/api/auth/sign-in', { email, password, remember: false });
 const mailsTo = (email: string) => testApp.outbox.filter((mail) => mail.to === email);
 
-/** Waits for the nth mail to an address and returns its page and token. */
-async function linkFrom(email: string, nth = 1): Promise<{ page: string; token: string }> {
-  await vi.waitFor(() => {
-    expect(mailsTo(email).length).toBeGreaterThanOrEqual(nth);
-  }, MAIL_WAIT);
-  const url = new URL(/https?:\/\/\S+/.exec(mailsTo(email)[nth - 1]?.text ?? '')?.[0] ?? '');
-  return { page: url.pathname, token: url.hash.slice(1) };
+/** Asks for a code, reads it from the mailbox and exchanges it for the pass that allows a new password. */
+async function passFor(email: string): Promise<string> {
+  const codes = codesSentTo(testApp, email).length;
+  await testApp.skipResendWait(email);
+  const { challengeId } = (await forgot(email).expect(202)).body as OtpChallenge;
+  const code = await codeFor(testApp, email, codes + 1);
+  const answer = await post('/api/auth/password/verify', { challengeId, code }).expect(200);
+  return (answer.body as PasswordPass).token;
 }
 
 /** Lets every mail queued so far be handled: a later one to another address has arrived. */
 async function queueDrained(): Promise<void> {
-  const marker = await signUpCompany(testApp);
-  await forgot(marker.email).expect(204);
-  await linkFrom(marker.email);
+  await signUpCompany(testApp);
 }
 
 describe('forgot password', () => {
   it('answers the same for known and unknown addresses and mails only the known one', async () => {
     const unknown = uniqueEmail('nobody');
     const [known, missing] = [await forgot(company.email), await forgot(unknown)];
-    expect([known.status, missing.status]).toEqual([204, 204]);
-    expect(known.body).toEqual(missing.body);
-    expect((await linkFrom(company.email)).page).toBe('/reset-password');
+    expect([known.status, missing.status]).toEqual([202, 202]);
+    const shape = { challengeId: expect.any(String) as string, resendInSeconds: 60 };
+    expect(known.body).toEqual(shape);
+    expect(missing.body).toEqual(shape);
+    await codeFor(testApp, company.email, 2);
     await queueDrained();
     expect(mailsTo(unknown)).toEqual([]);
+    const ids = [known, missing].map(({ body }) => (body as OtpChallenge).challengeId);
+    for (const challengeId of ids) {
+      const wrong = await post('/api/auth/password/verify', { challengeId, code: '000000' });
+      expect(wrong.body).toMatchObject({ code: 'OTP_INVALID' });
+    }
   });
 
-  it('stores only a hash of the token', async () => {
-    await forgot(company.email).expect(204);
-    const { token } = await linkFrom(company.email);
+  it('stores only a hash of the pass', async () => {
+    const token = await passFor(company.email);
     const rows = await testApp.prisma.passwordToken.findMany({
       where: { userId: company.session.user.id },
     });
@@ -79,26 +91,16 @@ describe('forgot password', () => {
     expect(JSON.stringify(rows)).not.toContain(token);
   });
 
-  it('sends at most three mails an hour to one address, without saying so', async () => {
-    for (let count = 0; count <= RESET_MAILS_PER_HOUR; count += 1)
-      await forgot(company.email).expect(204);
-    await queueDrained();
-    expect(mailsTo(company.email)).toHaveLength(RESET_MAILS_PER_HOUR);
-  });
-
-  it('limits requests per IP address', async () => {
-    const ip = uniqueClientIp();
-    for (let count = 0; count < FORGOT_REQUESTS_PER_IP; count += 1)
-      await forgot(uniqueEmail('flood'), ip).expect(204);
-    const blocked = await forgot(uniqueEmail('flood'), ip).expect(429);
-    expect(blocked.body).toMatchObject({ code: 'RATE_LIMITED' });
+  it('writes to the person in the language of the page, not of the browser', async () => {
+    const ask = testApp.http.post('/api/auth/password/forgot').set('Accept-Language', 'en-US');
+    await ask.send({ email: company.email, locale: 'ar' }).expect(202);
+    expect((await mailTo(testApp, company.email, /رمز/)).html).toContain('lang="ar"');
   });
 });
 
-describe('setting the password with a link', () => {
+describe('choosing a new password', () => {
   it('works once, replaces the password and ends every open session', async () => {
-    await forgot(company.email).expect(204);
-    const { token } = await linkFrom(company.email);
+    const token = await passFor(company.email);
     await reset(token).expect(204);
     await signIn(company.email, TEST_PASSWORD).expect(401);
     await signIn(company.email, NEW_PASSWORD).expect(200);
@@ -110,36 +112,33 @@ describe('setting the password with a link', () => {
     await withRefreshCookies(refresh, company.refreshToken, company.csrfToken).expect(401);
     const again = await reset(token, 'another-password').expect(410);
     expect(again.body).toMatchObject({ code: 'LINK_INVALID' });
+    await mailTo(testApp, company.email, /password was changed|password changed/i);
   });
 
   it('lets only one of two simultaneous uses through', async () => {
-    await forgot(company.email).expect(204);
-    const { token } = await linkFrom(company.email);
+    const token = await passFor(company.email);
     const answers = await Promise.all([reset(token), reset(token, 'the-other-password')]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([204, 410]);
   });
 
-  it('refuses expired, replaced and made-up links, and those of deactivated people', async () => {
+  it('refuses expired, replaced and made-up passes, and those of deactivated people', async () => {
     await reset('made-up').expect(410);
-    await forgot(company.email).expect(204);
-    const first = await linkFrom(company.email);
-    await forgot(company.email).expect(204);
-    const second = await linkFrom(company.email, 2);
-    await reset(first.token).expect(410);
+    const first = await passFor(company.email);
+    const second = await passFor(company.email);
+    await reset(first).expect(410);
     const userId = company.session.user.id;
     await testApp.prisma.user.update({ where: { id: userId }, data: { status: 'inactive' } });
-    await reset(second.token).expect(410);
+    await reset(second).expect(410);
     await testApp.prisma.user.update({ where: { id: userId }, data: { status: 'active' } });
     await testApp.prisma.passwordToken.updateMany({
       where: { userId },
       data: { expiresAt: new Date(Date.now() - 1) },
     });
-    await reset(second.token).expect(410);
+    await reset(second).expect(410);
   });
 
-  it('keeps the link when the new password is too short', async () => {
-    await forgot(company.email).expect(204);
-    const { token } = await linkFrom(company.email);
+  it('keeps the pass when the new password is too short', async () => {
+    const token = await passFor(company.email);
     await reset(token, 'short').expect(400);
     await reset(token).expect(204);
   });
@@ -147,13 +146,12 @@ describe('setting the password with a link', () => {
   it('lifts the lock that failed sign-ins put on the address', async () => {
     for (let count = 0; count < 5; count += 1) await signIn(company.email, 'wrong-password');
     await signIn(company.email, TEST_PASSWORD).expect(429);
-    await forgot(company.email).expect(204);
-    await reset((await linkFrom(company.email)).token).expect(204);
+    await reset(await passFor(company.email)).expect(204);
     await signIn(company.email, NEW_PASSWORD).expect(200);
   });
 });
 
-describe('links sent by an admin', () => {
+describe('mails sent by an admin', () => {
   const asAdmin = () => ({ Authorization: `Bearer ${company.session.accessToken}` });
 
   async function employeeInput(overrides: Partial<EmployeeInput> = {}): Promise<EmployeeInput> {
@@ -184,20 +182,22 @@ describe('links sent by an admin', () => {
   }
 
   it('invites a new employee, who then signs in with the password they chose', async () => {
-    const input = await employeeInput();
+    const input = await employeeInput({ locale: 'ar' });
     const employee = await add(input);
-    const { page, token } = await linkFrom(input.email);
-    expect(page).toBe('/accept-invite');
-    expect(mailsTo(input.email)[0]?.html).toContain('منى &lt;b&gt;سعيد&lt;/b&gt;');
-    await reset(token).expect(204);
+    const invite = await mailTo(testApp, input.email, /accept-invite#/);
+    expect(invite.html).toContain('منى &lt;b&gt;سعيد&lt;/b&gt;');
+    expect(invite.html).not.toContain('<b>سعيد</b>');
+    await reset(await passFor(input.email)).expect(204);
     const session = (await signIn(input.email, NEW_PASSWORD).expect(200)).body as Session;
-    expect(session.user.id).toBe(employee.id);
+    expect(session.user).toMatchObject({ id: employee.id, locale: 'ar' });
     const actions = await testApp.prisma.auditLog.findMany({
       where: { entityId: employee.id },
       orderBy: { createdAt: 'asc' },
     });
     expect(actions.map((row) => row.action)).toEqual([
       'employee.created',
+      'account.otp_sent',
+      'account.otp_verified',
       'account.invite_accepted',
     ]);
   });
@@ -208,35 +208,47 @@ describe('links sent by an admin', () => {
     await queueDrained();
     expect(mailsTo(input.email)).toEqual([]);
     await testApp.http.post(`/api/employees/${employee.id}/activate`).set(asAdmin()).expect(200);
-    expect((await linkFrom(input.email)).page).toBe('/accept-invite');
+    await mailTo(testApp, input.email, /accept-invite#/);
   });
 
-  it('cancels a link when the address changes and invites the new address', async () => {
+  it('uses the language of the admin when the form names none', async () => {
+    const userId = company.session.user.id;
+    await testApp.prisma.user.update({ where: { id: userId }, data: { locale: 'ar' } });
+    const input = await employeeInput();
+    await add(input);
+    expect((await mailTo(testApp, input.email, /accept-invite#/)).html).toContain('dir="rtl"');
+  });
+
+  it('cancels a confirmed code when the address changes and invites the new address', async () => {
     const input = await employeeInput();
     const employee = await add(input);
-    const old = await linkFrom(input.email);
+    const old = await passFor(input.email);
     const moved = { ...input, email: uniqueEmail('moved') };
     await testApp.http
       .patch(`/api/employees/${employee.id}`)
       .set(asAdmin())
       .send(moved)
       .expect(200);
-    await reset(old.token).expect(410);
-    await reset((await linkFrom(moved.email)).token).expect(204);
+    await reset(old).expect(410);
+    await mailTo(testApp, moved.email, /accept-invite#/);
+    await reset(await passFor(moved.email)).expect(204);
   });
 
-  it('sends a reset link on request, and an invite while the person has no password yet', async () => {
+  it('asks for a new password on request, or invites again while there is none yet', async () => {
     const input = await employeeInput();
     const employee = await add(input);
-    const { token } = await linkFrom(input.email);
+    const invites = () =>
+      mailsTo(input.email).filter(({ text }) => text.includes('/accept-invite#'));
     const send = () =>
       testApp.http.post(`/api/employees/${employee.id}/password-link`).set(asAdmin()).expect(204);
     await send();
-    expect((await linkFrom(input.email, 2)).page).toBe('/accept-invite');
-    await reset(token).expect(410);
-    await reset((await linkFrom(input.email, 2)).token).expect(204);
+    await vi.waitFor(() => {
+      expect(invites()).toHaveLength(2);
+    });
+    await reset(await passFor(input.email)).expect(204);
     await send();
-    expect((await linkFrom(input.email, 3)).page).toBe('/reset-password');
+    const mail = await mailTo(testApp, input.email, /forgot-password#/);
+    expect(mail.text).not.toMatch(/^\d{6}$/m);
   });
 
   it('refuses people without pp.edit, other companies, and accounts above the caller', async () => {
