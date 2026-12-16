@@ -187,8 +187,46 @@
   textarea {
     font-family: inherit;
   }
+  /* Native parts (scrollbars, date pickers, select lists) follow the theme too. */
+  :root,
+  [data-theme='light'] {
+    color-scheme: light;
+  }
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
   :focus-visible {
     outline-color: var(--focus-ring);
+  }
+}
+
+/* Scrollbars: a thin rounded thumb on no track, in token colours. Chrome, Edge and Safari take the ::-webkit rules,
+   which have hover and active states; a browser without them (Firefox) takes the standard properties. Setting both
+   would make Chrome ignore the ::-webkit rules. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  /* The clear border leaves a 6px thumb with room to grab. */
+  border: 2px solid transparent;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--border-strong) 55%, transparent) content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--border-strong);
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--ink-muted);
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
   }
 }
 

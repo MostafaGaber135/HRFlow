@@ -28,7 +28,11 @@ export default defineConfig({
     },
     {
       name: 'elements',
-      testMatch: ['visual/elements.visual.spec.ts', 'visual/shell-parts.visual.spec.ts'],
+      testMatch: [
+        'visual/elements.visual.spec.ts',
+        'visual/shell-parts.visual.spec.ts',
+        'visual/scrollbars.visual.spec.ts',
+      ],
       use: {
         ...devices['Desktop Chrome'],
         viewport: SCREEN_VIEWPORT,
