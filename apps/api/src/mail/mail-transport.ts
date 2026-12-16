@@ -2,6 +2,7 @@
 // In development SMTP_URL points to Mailpit, which catches every message: http://localhost:8025.
 import { Inject, Injectable } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
+import { LOGO_CID, LOGO_PNG_BASE64 } from './logo.js';
 import { ENVIRONMENT, type Environment } from '../config/environment.js';
 
 /** Nodemailer waits two minutes by default, far too long to notice a mail server that does not answer. */
@@ -32,6 +33,23 @@ export class MailTransport {
   }
 
   async send(message: MailMessage): Promise<void> {
-    await this.transporter.sendMail({ ...message, from: this.environment.MAIL_FROM });
+    const { MAIL_FROM, MAIL_SUPPORT_ADDRESS } = this.environment;
+    await this.transporter.sendMail({
+      ...message,
+      from: MAIL_FROM,
+      ...(MAIL_SUPPORT_ADDRESS ? { replyTo: MAIL_SUPPORT_ADDRESS } : {}),
+      attachments: [
+        {
+          filename: 'hrflow.png',
+          cid: LOGO_CID,
+          content: LOGO_PNG_BASE64,
+          encoding: 'base64',
+          contentType: 'image/png',
+          contentDisposition: 'inline',
+        },
+      ],
+      // Says "automated" to other mail servers, so no out-of-office reply comes back.
+      headers: { 'Auto-Submitted': 'auto-generated' },
+    });
   }
 }

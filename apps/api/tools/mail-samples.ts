@@ -1,0 +1,46 @@
+// Made-up values for every kind of e-mail, in both languages: used by `pnpm mail:preview` and by the mail tests.
+import type { Locale } from '@hrflow/shared';
+import type { MailData } from '../src/mail/mail-copy.js';
+
+export const SAMPLE_CODE = '482913';
+
+export function mailSamples(locale: Locale, webAppUrl: string): MailData {
+  const arabic = locale === 'ar';
+  const name = arabic ? 'منى إبراهيم' : 'Mona Ibrahim';
+  const company = arabic ? 'شركة النيل' : 'Nile Company';
+  const page = (path: string) => new URL(path, webAppUrl).href;
+  const person = { name, company };
+  const leave = {
+    ...person,
+    leaveType: arabic ? 'إجازة سنوية' : 'Annual leave',
+    period: arabic ? '20 ديسمبر 2026 – 22 ديسمبر 2026' : '20 Dec 2026 – 22 Dec 2026',
+    days: arabic ? '3 أيام' : '3 days',
+    requestCode: 'LR-1042',
+    url: page('/requests'),
+  };
+  return {
+    verification: { name, code: SAMPLE_CODE },
+    passwordReset: { name, code: SAMPLE_CODE },
+    emailChangeCode: { name, code: SAMPLE_CODE },
+    accountExists: { name, url: page('/login') },
+    welcome: { ...person, url: page('/login') },
+    passwordChanged: { ...person, url: page('/forgot-password#mona%40example.test') },
+    emailChanged: { ...person, newEmail: 'mona.new@example.test' },
+    invite: { ...person, url: page('/accept-invite#mona%40example.test') },
+    resetRequested: { ...person, url: page('/forgot-password#mona%40example.test') },
+    leaveSubmitted: {
+      ...leave,
+      employee: arabic ? 'عمر فاروق' : 'Omar Farouk',
+      url: page('/approvals'),
+    },
+    leaveApproved: leave,
+    leaveRejected: leave,
+    monthlyReport: {
+      ...person,
+      month: arabic ? 'نوفمبر 2026' : 'November 2026',
+      rate: '96%',
+      url: page('/reports'),
+    },
+    attendanceReminder: { ...person, deadline: '09:15', url: page('/home') },
+  };
+}

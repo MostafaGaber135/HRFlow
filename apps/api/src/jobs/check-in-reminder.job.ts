@@ -13,7 +13,9 @@ import { loadApprovedLeaves } from '../attendance/approved-leaves.js';
 import { loadAttendancePolicy } from '../attendance/attendance-policy.js';
 import { asDbDate } from '../attendance/day-status.js';
 import { Clock } from '../common/clock.js';
-import { requireCompanyId } from '../tenancy/request-context.js';
+import type { MailTask } from '../mail/mail-task.js';
+import { MailQueue } from '../mail/mail.queue.js';
+import { notify } from '../notifications/notify.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { minutes, type CompanyJob } from './company-job.js';
 import { lockCompany } from './once-per-period.js';
@@ -37,6 +39,7 @@ export class CheckInReminderJob implements CompanyJob {
   constructor(
     private readonly tenant: TenantPrismaService,
     private readonly clock: Clock,
+    private readonly mails: MailQueue,
   ) {}
 
   async run(): Promise<void> {
@@ -49,10 +52,11 @@ export class CheckInReminderJob implements CompanyJob {
     const tooEarly = minute < start - REMIND_BEFORE_START_MINUTES;
     if (tooEarly || minute >= deadline || !isWorkingDay(today, policy.calendar)) return;
     const dayStart = zonedTimeToUtc(today, MIDNIGHT, policy.timeZone);
-    await this.tenant.db.$transaction(async (tx) => {
+    const mails = await this.tenant.db.$transaction(async (tx) => {
       await lockCompany(tx);
-      await this.remind(tx, { today, dayStart, deadline: toClockTime(deadline), now });
+      return this.remind(tx, { today, dayStart, deadline: toClockTime(deadline), now });
     });
+    await this.mails.addQuietly(mails);
   }
 
   private async remind(
@@ -63,17 +67,9 @@ export class CheckInReminderJob implements CompanyJob {
       deadline,
       now,
     }: { today: IsoDate; dayStart: Date; deadline: string; now: Date },
-  ): Promise<void> {
+  ): Promise<MailTask[]> {
     const recipientIds = await this.peopleToRemind(tx, today, dayStart);
-    await tx.notification.createMany({
-      data: recipientIds.map((recipientId) => ({
-        companyId: requireCompanyId(),
-        recipientId,
-        messageKey: MESSAGE_KEY,
-        params: { deadline },
-        createdAt: now,
-      })),
-    });
+    return notify(tx, { recipientIds, messageKey: MESSAGE_KEY, params: { deadline }, at: now });
   }
 
   private async peopleToRemind(

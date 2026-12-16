@@ -15,6 +15,7 @@ coverage/
 # Generated
 apps/api/src/generated/
 apps/api/uploads/
+apps/api/mail-preview/
 
 # Test output
 playwright-report/

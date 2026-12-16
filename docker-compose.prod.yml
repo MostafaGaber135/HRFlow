@@ -53,6 +53,7 @@ services:
       CORS_ALLOWED_ORIGINS: ${WEB_APP_URL:?}
       SMTP_URL: ${SMTP_URL:?}
       MAIL_FROM: ${MAIL_FROM:?}
+      MAIL_SUPPORT_ADDRESS: ${MAIL_SUPPORT_ADDRESS:-}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
     volumes: ['uploads:/data']
     depends_on:

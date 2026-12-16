@@ -32,7 +32,7 @@ export class MailCheck implements OnModuleInit {
     for (const problem of problems) this.logger.error(problem);
     if (!this.environment.JOBS_ENABLED)
       this.logger.warn(
-        'JOBS_ENABLED is false: this server queues invites and password resets but does not send them.',
+        'JOBS_ENABLED is false: this server queues e-mails (codes, invites, notices) but does not send them.',
       );
     else if (problems.length === 0)
       this.logger.log(`Account mail is ready (SMTP ${hostOf(this.environment.SMTP_URL)})`);
@@ -60,7 +60,7 @@ export class MailCheck implements OnModuleInit {
       return undefined;
     } catch (error) {
       const reason = describeConnectionError(error).replace(/\.+$/, '');
-      return `${what}, so invites and password resets will not arrive: ${reason}. ${START_HINT}`;
+      return `${what}, so codes, invites and other e-mails will not arrive: ${reason}. ${START_HINT}`;
     }
   }
 }

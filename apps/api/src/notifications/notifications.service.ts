@@ -24,7 +24,7 @@ interface Lookups {
 }
 
 function ownedBy(actor: AuthenticatedUser): Prisma.NotificationWhereInput {
-  return { recipientId: actor.id, messageKey: { in: [...NOTIFICATION_KEYS] } };
+  return { recipientId: actor.id, inApp: true, messageKey: { in: [...NOTIFICATION_KEYS] } };
 }
 
 function actorIdOf({ params }: Notification): string | undefined {

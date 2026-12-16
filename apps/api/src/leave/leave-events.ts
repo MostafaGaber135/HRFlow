@@ -2,7 +2,9 @@
 // message key plus parameters. Always called inside the transaction that made the change.
 import type { LeaveEvent, RequestStatus } from '@hrflow/shared';
 import type { NotificationTone } from '../generated/prisma/client.js';
+import type { MailTask } from '../mail/mail-task.js';
 import { holdersOf } from '../notifications/notification-recipients.js';
+import { notify } from '../notifications/notify.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 
@@ -46,22 +48,12 @@ interface LeaveNotification {
   at: Date;
 }
 
+/** Returns the e-mails to queue once the transaction has committed. */
 export async function notifyAboutLeave(
   tx: TenantTransaction,
-  { recipientIds, messageKey, params, tone, requestId, at }: LeaveNotification,
-): Promise<void> {
-  await tx.notification.createMany({
-    data: recipientIds.map((recipientId) => ({
-      companyId: requireCompanyId(),
-      recipientId,
-      messageKey,
-      params,
-      tone,
-      entityType: LEAVE_ENTITY,
-      entityId: requestId,
-      createdAt: at,
-    })),
-  });
+  { requestId, ...notification }: LeaveNotification,
+): Promise<MailTask[]> {
+  return notify(tx, { ...notification, entity: { type: LEAVE_ENTITY, id: requestId } });
 }
 
 /** The line manager, or every active admin (lv.all) when the person has no manager. Never the person. */

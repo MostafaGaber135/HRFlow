@@ -46,6 +46,8 @@ export const environmentSchema = z.object({
   /** Mail server for invites and password resets. The default is Mailpit from docker-compose.yml. */
   SMTP_URL: z.url({ protocol: /^smtps?$/ }).default(DEFAULT_SMTP_URL),
   MAIL_FROM: z.string().min(1).default(DEFAULT_MAIL_FROM),
+  /** Where replies and questions go. Without it the messages point to the company admin. */
+  MAIL_SUPPORT_ADDRESS: z.union([z.literal('').transform(() => undefined), z.email()]).optional(),
   /** Address of the web app, used in e-mailed links. Never taken from a request's Host header. */
   WEB_APP_URL: z.url({ protocol: /^https?$/ }).default(DEFAULT_WEB_APP_URL),
   /** Runs the background jobs in this process. Turn off on servers that should only answer requests. */

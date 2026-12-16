@@ -1,15 +1,14 @@
 // `pnpm mail:test`: checks each step an account e-mail goes through (queue, a running API that takes mail from it,
-// mail server), then sends one test message. Development only; the message goes to a made-up address.
+// mail server), then sends a test message in each language. Development only; they go to a made-up address.
 import { Queue, QueueEvents } from 'bullmq';
 import { config as loadDotenv } from 'dotenv';
 import { Redis } from 'ioredis';
-import { MailCheck } from '../src/accounts/mail-check.js';
-import { MailTransport } from '../src/accounts/mail-transport.js';
-import {
-  MAIL_QUEUE_NAME,
-  mailQueuePrefix,
-  type PasswordMailTask,
-} from '../src/accounts/password-mail.queue.js';
+import { MailCheck } from '../src/mail/mail-check.js';
+import { MailTransport } from '../src/mail/mail-transport.js';
+import { mailContent } from '../src/mail/mail-copy.js';
+import { renderMail } from '../src/mail/mail-layout.js';
+import type { MailTask } from '../src/mail/mail-task.js';
+import { MAIL_QUEUE_NAME, mailQueuePrefix } from '../src/mail/mail.queue.js';
 import { hostOf } from '../src/common/connection-error.js';
 import { loadEnvironment, type Environment } from '../src/config/environment.js';
 
@@ -21,11 +20,11 @@ const REMOVE_WHEN_DONE = { removeOnComplete: true, removeOnFail: true } as const
 async function isQueueServed(environment: Environment): Promise<boolean> {
   const connection = { url: environment.REDIS_URL };
   const prefix = mailQueuePrefix(environment);
-  const queue = new Queue<PasswordMailTask>(MAIL_QUEUE_NAME, { connection, prefix });
+  const queue = new Queue<MailTask>(MAIL_QUEUE_NAME, { connection, prefix });
   const events = new QueueEvents(MAIL_QUEUE_NAME, { connection, prefix });
   try {
     await events.waitUntilReady();
-    const task = await queue.add('check', { userId: null, purpose: 'reset' }, REMOVE_WHEN_DONE);
+    const task = await queue.add('check', { kind: 'check' }, REMOVE_WHEN_DONE);
     try {
       await task.waitUntilFinished(events, WORKER_WAIT_MILLISECONDS);
       return true;
@@ -39,15 +38,15 @@ async function isQueueServed(environment: Environment): Promise<boolean> {
   }
 }
 
-async function sendTestMail(transport: MailTransport): Promise<void> {
-  const sentAt = new Date().toLocaleTimeString('en-GB');
-  const text = `البريد شغال. أُرسلت الساعة ${sentAt}\n\nMail works. Sent at ${sentAt}`;
-  await transport.send({
-    to: RECIPIENT,
-    subject: `رسالة اختبار HRFlow | HRFlow test mail ${sentAt}`,
-    text,
-    html: `<p dir="rtl">البريد شغال. أُرسلت الساعة ${sentAt}</p><p>Mail works. Sent at ${sentAt}</p>`,
-  });
+/** One real message per language, so logo, direction and plain text can be looked at too. */
+async function sendTestMail(transport: MailTransport, environment: Environment): Promise<void> {
+  const url = environment.WEB_APP_URL;
+  for (const locale of ['ar', 'en'] as const) {
+    const person = locale === 'ar' ? 'رسالة اختبار' : 'test message';
+    const data = { name: person, company: 'HRFlow', url };
+    const mail = renderMail(mailContent('welcome', locale, data), locale);
+    await transport.send({ to: RECIPIENT, ...mail });
+  }
 }
 
 async function main(): Promise<void> {
@@ -63,8 +62,10 @@ async function main(): Promise<void> {
     if (problems.length > 0) throw new Error(problems.join('\n'));
     console.warn(`OK    queue: Redis at ${hostOf(environment.REDIS_URL)}`);
     console.warn(`OK    mail server: SMTP at ${hostOf(environment.SMTP_URL)}`);
-    await sendTestMail(transport);
-    console.warn(`OK    test mail sent to ${RECIPIENT}. With Mailpit: http://localhost:8025`);
+    await sendTestMail(transport, environment);
+    console.warn(
+      `OK    two test mails (Arabic, English) sent to ${RECIPIENT}. With Mailpit: http://localhost:8025`,
+    );
     if (!(await isQueueServed(environment)))
       throw new Error(
         'FAIL  no running API takes mail from the queue, so invites and resets wait. Start "pnpm dev" and check JOBS_ENABLED.',

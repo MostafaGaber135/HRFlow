@@ -5,6 +5,8 @@ import type { LeaveRequestInput } from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
+import type { MailTask } from '../mail/mail-task.js';
+import { MailQueue } from '../mail/mail.queue.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { checkAttachment, type UploadedAttachment } from './attachment-file.js';
@@ -63,6 +65,7 @@ export class LeaveSubmissionService {
     private readonly tenant: TenantPrismaService,
     private readonly clock: Clock,
     private readonly storage: AttachmentStorage,
+    private readonly mails: MailQueue,
   ) {}
 
   /** Returns the new request's id. The file is stored first and removed again if the request is refused. */
@@ -73,7 +76,11 @@ export class LeaveSubmissionService {
   ): Promise<string> {
     const attachment = file ? await this.store(file) : undefined;
     try {
-      return await this.tenant.db.$transaction((tx) => this.insert(tx, actor, input, attachment));
+      const { id, mails } = await this.tenant.db.$transaction((tx) =>
+        this.insert(tx, actor, input, attachment),
+      );
+      await this.mails.addQuietly(mails);
+      return id;
     } catch (error) {
       if (attachment) await this.storage.remove(attachment.attachmentStorageKey);
       throw error;
@@ -83,7 +90,7 @@ export class LeaveSubmissionService {
   /** Sends a saved draft. Its dates and balance are checked again: both may have changed since it was saved. */
   async submitDraft(actor: AuthenticatedUser, id: string): Promise<void> {
     const now = this.clock.now();
-    await this.tenant.db.$transaction(async (tx) => {
+    const mails = await this.tenant.db.$transaction(async (tx) => {
       await lockPerson(tx, actor.id);
       const draft = await tx.leaveRequest.findFirst({
         where: { id, userId: actor.id },
@@ -100,8 +107,9 @@ export class LeaveSubmissionService {
         data: { status: 'pending', submittedAt: now, workingDays },
       });
       await recordLeaveEvents(tx, actor.id, id, now, [SUBMITTED]);
-      await this.notifyReviewers(tx, actor, id, draft.code, draft.leaveType.key, now);
+      return this.notifyReviewers(tx, actor, id, draft.code, draft.leaveType.key, now);
     });
+    await this.mails.addQuietly(mails);
   }
 
   private async insert(
@@ -109,7 +117,7 @@ export class LeaveSubmissionService {
     actor: AuthenticatedUser,
     input: LeaveRequestInput,
     attachment: AttachmentColumns | undefined,
-  ): Promise<string> {
+  ): Promise<{ id: string; mails: MailTask[] }> {
     const now = this.clock.now();
     await lockPerson(tx, actor.id);
     const leaveType = await tx.leaveType.findFirst({
@@ -126,8 +134,8 @@ export class LeaveSubmissionService {
     const request = { input, leaveTypeId: leaveType.id, workingDays, attachment, now };
     const { id, code } = await this.createRow(tx, actor, request);
     await recordLeaveEvents(tx, actor.id, id, now, submit ? [CREATED, SUBMITTED] : [CREATED]);
-    if (submit) await this.notifyReviewers(tx, actor, id, code, input.type, now);
-    return id;
+    const mails = submit ? await this.notifyReviewers(tx, actor, id, code, input.type, now) : [];
+    return { id, mails };
   }
 
   private async createRow(
@@ -183,8 +191,8 @@ export class LeaveSubmissionService {
     requestCode: string,
     leaveType: string,
     at: Date,
-  ): Promise<void> {
-    await notifyAboutLeave(tx, {
+  ): Promise<MailTask[]> {
+    return notifyAboutLeave(tx, {
       recipientIds: await reviewersOf(tx, actor.id),
       messageKey: 'leave.submitted',
       params: { actorId: actor.id, leaveType, requestCode },
