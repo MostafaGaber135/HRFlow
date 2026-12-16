@@ -177,6 +177,7 @@ export function EmployeesPage() {
       <EmployeeDrawer
         employee={editing}
         options={options.data}
+        onRetryOptions={options.isError ? () => void options.refetch() : undefined}
         onClose={() => {
           setEditing(undefined);
         }}
