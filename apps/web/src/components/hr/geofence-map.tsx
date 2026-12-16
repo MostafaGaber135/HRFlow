@@ -1,6 +1,7 @@
 // The office on a Leaflet map with its check-in circle drawn to scale; the circle follows `radiusMeters` live.
 // Tiles come from VITE_MAP_TILE_URL (OpenStreetMap by default). The map itself never mirrors in Arabic.
 import 'leaflet/dist/leaflet.css';
+import './geofence-map.css';
 import type { LatLngExpression } from 'leaflet';
 import { useEffect } from 'react';
 import {

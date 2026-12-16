@@ -1,0 +1,24 @@
+/* Map tiles: no hairlines between them, and a softer map in dark mode. */
+
+/* On screens with a fractional pixel ratio (125%, 150%) tiles end between two pixels and the background shows
+   through. Each tile is drawn 1px larger, under its neighbour; Leaflet sets the size inline, hence !important.
+   Leaflet's additive blending would make that overlap glow, so it is turned off. */
+.leaflet-container img.leaflet-tile {
+  width: 257px !important;
+  height: 257px !important;
+  mix-blend-mode: normal;
+}
+
+/* Public tiles are drawn for light pages: turned dark, with hues kept (a park stays green) and less contrast. */
+[data-theme='dark'] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.82) saturate(0.6);
+}
+
+[data-theme='dark'] .leaflet-container .leaflet-bar a,
+[data-theme='dark'] .leaflet-container .leaflet-control-scale-line,
+[data-theme='dark'] .leaflet-container .leaflet-control-attribution {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  text-shadow: none;
+}
