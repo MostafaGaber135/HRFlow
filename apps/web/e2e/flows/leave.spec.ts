@@ -2,7 +2,7 @@
 // multipart request, previews the balance and shows the server's refusals; reviewers must explain a rejection;
 // drafts are submitted from their page. Employees cannot open Approvals.
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { requestDetail, sampleRequestId } from '../visual/leave-fixtures';
+import { requestDetail, sampleRequestId, saraApprovals } from '../visual/leave-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
 
@@ -177,4 +177,25 @@ test('someone else’s request says not found, and employees cannot open Approva
   await expect(page.getByText('Request not found')).toBeVisible();
   await page.goto('/approvals');
   await expect(page).toHaveURL(/\/home$/);
+});
+
+test('reasons line up at the start of their column whatever language they are in', async ({
+  page,
+}) => {
+  await mockApi(page, 'manager', { locale: 'en' });
+  const queue = saraApprovals('en');
+  const [first, ...rest] = queue.items;
+  if (!first) throw new Error('The sample queue is empty');
+  await page.route(
+    (url) => url.pathname === '/api/leave/approvals',
+    (route) =>
+      route.fulfill({
+        json: { ...queue, items: [{ ...first, reason: 'رحلة عائلية إلى الأقصر' }, ...rest] },
+      }),
+  );
+  await prepareApp(page, EN_LIGHT);
+  await page.goto('/approvals');
+  const startOf = async (text: string) => (await page.getByTitle(text).boundingBox())?.x;
+  await page.getByTitle('رحلة عائلية إلى الأقصر').waitFor();
+  expect(await startOf('رحلة عائلية إلى الأقصر')).toBe(await startOf('Family trip to Luxor'));
 });
