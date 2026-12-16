@@ -1,0 +1,35 @@
+# Static web app plus the /api proxy. TLS ends in front of this server (load balancer, Caddy, Cloudflare ...).
+# A whole office can share one address, so this limit only stops floods; the API has its own limits per account.
+limit_req_zone $binary_remote_addr zone=api:10m rate=50r/s;
+
+server {
+  listen 8080;
+  server_tokens off;
+  root /usr/share/nginx/html;
+  # Leave attachments are at most 5 MB; the form around them adds a little.
+  client_max_body_size 6m;
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  location /api/ {
+    limit_req zone=api burst=200 nodelay;
+    limit_req_status 429;
+    proxy_pass http://${API_UPSTREAM};
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
+  # File names carry a hash of their content, so a copy never goes stale.
+  location /assets/ {
+    include /etc/nginx/conf.d/security-headers.inc;
+    expires 1y;
+    try_files $uri =404;
+  }
+
+  location / {
+    include /etc/nginx/conf.d/security-headers.inc;
+    expires -1;
+    try_files $uri /index.html;
+  }
+}

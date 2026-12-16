@@ -1,0 +1,15 @@
+# Nothing here belongs in an image: secrets, local output, and folders that each build creates itself.
+.git
+.github
+.husky
+**/node_modules
+**/dist
+**/dist-tools
+**/.env
+**/.env.*
+**/uploads
+**/generated
+**/test-results
+**/*.tsbuildinfo
+apps/web/e2e
+docs

@@ -1,5 +1,5 @@
 // Response headers of the built web app. `vite preview` sends them, and security-headers.test.ts keeps
-// docker/web/default.conf.template (production) equal to them.
+// docker/web/security-headers.inc.template (production) equal to them.
 export const DEFAULT_TILE_ORIGIN = 'https://tile.openstreetmap.org';
 
 /**
