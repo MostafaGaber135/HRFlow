@@ -2,6 +2,7 @@
 // message key plus parameters. Always called inside the transaction that made the change.
 import type { LeaveEvent, RequestStatus } from '@hrflow/shared';
 import type { NotificationTone } from '../generated/prisma/client.js';
+import { holdersOf } from '../notifications/notification-recipients.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 
@@ -70,13 +71,5 @@ export async function reviewersOf(tx: TenantTransaction, userId: string): Promis
     select: { managerId: true },
   });
   if (person.managerId) return [person.managerId];
-  const admins = await tx.user.findMany({
-    where: {
-      id: { not: userId },
-      status: 'active',
-      role: { permissions: { some: { permissionKey: 'lv.all' } } },
-    },
-    select: { id: true },
-  });
-  return admins.map((admin) => admin.id);
+  return holdersOf(tx, 'lv.all', userId);
 }

@@ -1,0 +1,114 @@
+// Background jobs on BullMQ. Redis holds one timer per job; when it fires, one task per company is queued, and the
+// worker runs it inside that company's tenant context. Several API servers can share the queue safely.
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
+import { Queue, Worker, type Job } from 'bullmq';
+import { ENVIRONMENT, type Environment } from '../config/environment.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { runWithRequestContext } from '../tenancy/request-context.js';
+import { CheckInReminderJob } from './check-in-reminder.job.js';
+import type { CompanyJob } from './company-job.js';
+import { LeaveCarryOverJob } from './leave-carry-over.job.js';
+import { MonthlyReportJob } from './monthly-report.job.js';
+
+const QUEUE_NAME = 'company-jobs';
+const WORKER_CONCURRENCY = 4;
+/** Finished and failed tasks are removed: their names are reused, and failures are in the log. */
+const TASK_OPTIONS = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 5_000 },
+  removeOnComplete: true,
+  removeOnFail: true,
+} as const;
+
+interface TaskData {
+  /** Missing on the timer's own task, which only queues one task per company. */
+  companyId?: string;
+}
+
+@Injectable()
+export class JobsService implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly logger = new Logger(JobsService.name);
+  private readonly jobs: readonly CompanyJob[];
+  private queue: Queue<TaskData> | undefined;
+  private worker: Worker<TaskData> | undefined;
+
+  constructor(
+    @Inject(ENVIRONMENT) private readonly environment: Environment,
+    private readonly prisma: PrismaService,
+    reminder: CheckInReminderJob,
+    monthlyReport: MonthlyReportJob,
+    carryOver: LeaveCarryOverJob,
+  ) {
+    this.jobs = [reminder, monthlyReport, carryOver];
+  }
+
+  async onApplicationBootstrap(): Promise<void> {
+    if (!this.environment.JOBS_ENABLED) return;
+    const queue = this.start();
+    for (const { name, everyMilliseconds } of this.jobs)
+      await queue.upsertJobScheduler(
+        name,
+        { every: everyMilliseconds },
+        { name, data: {}, opts: TASK_OPTIONS },
+      );
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.worker?.close();
+    await this.queue?.close();
+  }
+
+  /** Opens the queue and its worker without timers; tests use it to run single tasks. */
+  start(): Queue<TaskData> {
+    // Keys carry the environment, so tests and a development server on one Redis never take each other's tasks.
+    const prefix = `hrflow:${this.environment.NODE_ENV}`;
+    const connection = { url: this.environment.REDIS_URL };
+    const onError = (error: Error) => {
+      this.logger.error(`Queue connection: ${error.message}`);
+    };
+    this.queue = new Queue(QUEUE_NAME, { connection, prefix });
+    this.queue.on('error', onError);
+    this.worker = new Worker<TaskData>(QUEUE_NAME, (task) => this.process(task), {
+      connection: { ...connection, maxRetriesPerRequest: null },
+      prefix,
+      concurrency: WORKER_CONCURRENCY,
+    });
+    this.worker.on('error', onError);
+    this.worker.on('failed', (task, error) => {
+      const company = task?.data.companyId ?? 'all companies';
+      this.logger.error(`Job ${task?.name ?? 'unknown'} for ${company} failed: ${error.message}`);
+    });
+    return this.queue;
+  }
+
+  async enqueue(name: string, companyIds: readonly string[]): Promise<void> {
+    await this.queue?.addBulk(
+      companyIds.map((companyId) => ({
+        name,
+        data: { companyId },
+        // One waiting task per company and job: a slow queue does not pile up repeats.
+        opts: { ...TASK_OPTIONS, jobId: `${name}_${companyId}` },
+      })),
+    );
+  }
+
+  private async process({ name, data: { companyId } }: Job<TaskData>): Promise<void> {
+    const job = this.jobs.find((candidate) => candidate.name === name);
+    if (!job) throw new Error(`Unknown job ${name}`);
+    if (companyId) {
+      await runWithRequestContext({ companyId }, () => job.run());
+      return;
+    }
+    const companies = await this.prisma.company.findMany({ select: { id: true } });
+    await this.enqueue(
+      name,
+      companies.map((company) => company.id),
+    );
+  }
+}

@@ -139,7 +139,11 @@ describe('tenant-scoped database client', () => {
 describe('tenant isolation over HTTP', () => {
   it('counts only the caller’s own unread notifications', async () => {
     await testApp.prisma.notification.create({
-      data: { companyId: idOf(companyB), recipientId: userOf(companyB), messageKey: 'test.only' },
+      data: {
+        companyId: idOf(companyB),
+        recipientId: userOf(companyB),
+        messageKey: 'attendance.checkInReminder',
+      },
     });
     const forA = await testApp.http
       .get('/api/notifications/unread-count')

@@ -1,24 +1,46 @@
-// /api/notifications: Phase 2 exposes only the unread count for the top-bar bell; the panel arrives in Phase 7.
-// Reads through the tenant client, so the count can never include another company's rows.
-import { Controller, Get } from '@nestjs/common';
+// /api/notifications: the signed-in person's own notifications. No permission key is needed: everyone has some,
+// and the service never looks at anyone else's.
+import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import type { NotificationList, UnreadCount } from '@hrflow/shared';
+import { z } from 'zod';
 import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.js';
 import { AnyAuthenticated } from '../authorization/authorization-policy.js';
-import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
-
-export interface UnreadCount {
-  unread: number;
-}
+import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { NotificationsService } from './notifications.service.js';
 
 @Controller('notifications')
+@AnyAuthenticated()
 export class NotificationsController {
-  constructor(private readonly tenant: TenantPrismaService) {}
+  constructor(private readonly notifications: NotificationsService) {}
+
+  @Get()
+  list(@CurrentUser() actor: AuthenticatedUser): Promise<NotificationList> {
+    return this.notifications.list(actor);
+  }
 
   @Get('unread-count')
-  @AnyAuthenticated()
-  async unreadCount(@CurrentUser() user: AuthenticatedUser): Promise<UnreadCount> {
-    const unread = await this.tenant.db.notification.count({
-      where: { recipientId: user.id, readAt: null },
-    });
-    return { unread };
+  unreadCount(@CurrentUser() actor: AuthenticatedUser): Promise<UnreadCount> {
+    return this.notifications.unreadCount(actor);
+  }
+
+  @Post('read-all')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  markAllRead(@CurrentUser() actor: AuthenticatedUser): Promise<void> {
+    return this.notifications.markAllRead(actor);
+  }
+
+  @Post(':id/read')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  markRead(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(z.uuid())) id: string,
+  ): Promise<void> {
+    return this.notifications.markRead(actor, id);
+  }
+
+  @Delete()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  clear(@CurrentUser() actor: AuthenticatedUser): Promise<void> {
+    return this.notifications.clear(actor);
   }
 }

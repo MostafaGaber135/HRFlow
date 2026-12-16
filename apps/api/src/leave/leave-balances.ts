@@ -38,7 +38,8 @@ export async function loadBalances(
         type: leaveTypeKeySchema.parse(type.key),
         totalDays,
         usedDays,
-        remainingDays: totalDays - usedDays,
+        // A smaller allowance can leave fewer days than were already used; that reads as none left.
+        remainingDays: Math.max(0, totalDays - usedDays),
       };
     }),
   );

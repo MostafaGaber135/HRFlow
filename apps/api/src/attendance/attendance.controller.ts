@@ -5,6 +5,7 @@ import {
   checkInInputSchema,
   monthAttendanceQuerySchema,
   teamAttendanceQuerySchema,
+  type AttendanceSummary,
   type CheckInInput,
   type MonthAttendance,
   type TeamAttendance,
@@ -64,6 +65,12 @@ export class AttendanceController {
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<MonthAttendance> {
     return this.history.month(actor, query.month);
+  }
+
+  @Get('summary')
+  @RequirePermissions('att.team')
+  summary(@CurrentUser() actor: AuthenticatedUser): Promise<AttendanceSummary> {
+    return this.history.summary(actor);
   }
 
   @Get('team')

@@ -16,7 +16,9 @@ import { knownPermissions } from '../auth/known-permissions.js';
 import { PasswordHasher } from '../auth/password-hasher.js';
 import { ApiException } from '../common/api-exception.js';
 import { isUniqueViolation } from '../common/prisma-errors.js';
+import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { notifyAboutJoiners } from '../notifications/joined-notice.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { assertCanManageRole } from './employee-access.js';
@@ -76,6 +78,7 @@ export class EmployeesService {
   constructor(
     private readonly tenant: TenantPrismaService,
     private readonly hasher: PasswordHasher,
+    private readonly clock: Clock,
   ) {}
 
   async list(query: EmployeeListQuery): Promise<EmployeeList> {
@@ -126,6 +129,7 @@ export class EmployeesService {
         });
         const row = toEmployeeRow(created);
         await this.audit(tx, actor, 'employee.created', row.id, null, auditView(row));
+        await notifyAboutJoiners(tx, actor.id, this.clock.now());
         return row;
       });
     } catch (error) {

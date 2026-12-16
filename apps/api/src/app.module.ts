@@ -5,7 +5,10 @@ import { AuthModule } from './auth/auth.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
-import { NotificationsController } from './notifications/notifications.controller.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { ReportsModule } from './reports/reports.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
+import { CompaniesModule } from './companies/companies.module.js';
 import { AttendanceModule } from './attendance/attendance.module.js';
 import { ClockModule } from './common/clock.module.js';
 import { LeaveModule } from './leave/leave.module.js';
@@ -27,8 +30,12 @@ import { TenancyModule } from './tenancy/tenancy.module.js';
     ClockModule,
     AttendanceModule,
     LeaveModule,
+    NotificationsModule,
+    ReportsModule,
+    CompaniesModule,
+    JobsModule,
   ],
-  controllers: [HealthController, NotificationsController],
+  controllers: [HealthController],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
