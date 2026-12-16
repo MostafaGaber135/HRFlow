@@ -2,6 +2,7 @@
 // The API parses every request body with these schemas; the web reuses them in React Hook Form.
 import { z } from 'zod';
 import { localeSchema } from './locale.js';
+import { otpChallengeSchema } from './otp.js';
 import { bilingualSchema } from './common-schemas.js';
 import { permissionKeySchema } from './permissions.js';
 
@@ -43,16 +44,26 @@ export const signInSchema = z.object({
   /** No policy check on sign-in: an old password must still be able to fail with the generic error. */
   password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
   remember: z.boolean(),
+  /** The language on screen; kept as the person's own when they have not saved one yet. */
+  locale: localeSchema.optional(),
 });
 export type SignInInput = z.infer<typeof signInSchema>;
 
-export const forgotPasswordSchema = z.object({ email: emailSchema });
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+  locale: localeSchema.optional(),
+});
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+/** Answer to a correct code: a short-lived, one-time pass for choosing the new password. */
+export const passwordPassSchema = z.object({ token: z.string() });
+export type PasswordPass = z.infer<typeof passwordPassSchema>;
 
 const LINK_TOKEN_MAX_LENGTH = 128;
 export const passwordResetSchema = z.object({
   token: z.string().min(1).max(LINK_TOKEN_MAX_LENGTH),
   password: newPasswordSchema,
+  locale: localeSchema.optional(),
 });
 export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
 
@@ -63,6 +74,8 @@ export const sessionUserSchema = z.object({
   role: z.object({ key: z.string(), name: bilingualSchema }),
   permissions: z.array(permissionKeySchema),
   company: z.object({ id: z.uuid(), name: bilingualSchema }),
+  /** The saved language; null until one is known. */
+  locale: localeSchema.nullable(),
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
@@ -73,6 +86,13 @@ export const sessionSchema = z.object({
   user: sessionUserSchema,
 });
 export type Session = z.infer<typeof sessionSchema>;
+
+/** A right password for an address that was never confirmed starts the code step instead of a session. */
+export const signInResultSchema = z.union([
+  sessionSchema,
+  z.object({ verification: otpChallengeSchema }),
+]);
+export type SignInResult = z.infer<typeof signInResultSchema>;
 
 /** Names of the cookies and header used by the refresh flow (see the API's auth module). */
 export const AUTH_COOKIE_NAMES = { refreshToken: 'hrflow_rt', csrfToken: 'hrflow_csrf' } as const;

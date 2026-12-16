@@ -42,6 +42,18 @@ enum PasswordTokenPurpose {
   invite
 }
 
+enum Locale {
+  ar
+  en
+}
+
+enum OtpPurpose {
+  sign_up
+  verify_email
+  password_reset
+  email_change
+}
+
 enum ApprovalFlow {
   manager
   manager_then_hr
@@ -66,6 +78,8 @@ model Company {
   attachmentsAllowed     Boolean      @default(true)
   approvalFlow           ApprovalFlow @default(manager)
   nextLeaveRequestNumber Int          @default(1001)
+  /// Used for people whose own language is not known.
+  defaultLocale          Locale?
   /// Team size chosen at sign-up (1-10, 11-50, 51-200, 201+).
   teamSize               String?      @db.VarChar(16)
   createdAt              DateTime     @default(now())
@@ -146,27 +160,37 @@ model RolePermission {
 }
 
 model User {
-  id                  String         @id @default(uuid()) @db.Uuid
-  companyId           String         @db.Uuid
+  id                      String         @id @default(uuid()) @db.Uuid
+  companyId               String         @db.Uuid
   /// Stored lower-cased. Unique across the platform so sign-in needs no company picker.
-  email               String         @unique
-  passwordHash        String
-  nameAr              String
-  nameEn              String
-  phone               String?        @db.VarChar(32)
-  departmentId        String?        @db.Uuid
-  roleId              String         @db.Uuid
-  managerId           String?        @db.Uuid
-  status              EmployeeStatus @default(active)
-  joinedOn            DateTime       @db.Date
-  failedLoginAttempts Int            @default(0)
-  lockedUntil         DateTime?
-  /// Access tokens issued before this moment are refused.
-  passwordChangedAt   DateTime?
-  /// Added by an admin and has not chosen a password yet: links sent to them are invites.
-  awaitingPassword    Boolean        @default(false)
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  email                   String         @unique
+  passwordHash            String
+  nameAr                  String
+  nameEn                  String
+  phone                   String?        @db.VarChar(32)
+  departmentId            String?        @db.Uuid
+  roleId                  String         @db.Uuid
+  managerId               String?        @db.Uuid
+  status                  EmployeeStatus @default(active)
+  joinedOn                DateTime       @db.Date
+  failedLoginAttempts     Int            @default(0)
+  lockedUntil             DateTime?
+  /// Access tokens issued before this moment are refused: a new password, or "sign out of other devices".
+  passwordChangedAt       DateTime?
+  /// Null until the address was confirmed with a code; nobody signs in before that.
+  emailVerifiedAt         DateTime?
+  /// Language of the app and of e-mails; null until one is known.
+  locale                  Locale?
+  /// Switched-off notifications per topic (packages/shared/src/notification-preferences.ts).
+  notificationPreferences Json           @default("{}")
+  /// Random file name of the picture; null shows initials.
+  /// Free text, optional; shown on the profile page.
+  jobTitle                String?        @db.VarChar(100)
+  avatarKey               String?        @db.VarChar(64)
+  /// Added by an admin and has not chosen a password yet: they are still invited.
+  awaitingPassword        Boolean        @default(false)
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
 
   company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   department      Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
@@ -182,6 +206,7 @@ model User {
   notifications   Notification[]
   refreshTokens   RefreshToken[]
   passwordTokens  PasswordToken[]
+  otpChallenges   OtpChallenge[]
 
   @@index([companyId])
   @@index([companyId, departmentId])
@@ -332,6 +357,8 @@ model Notification {
   tone        NotificationTone @default(info)
   entityType  String?          @db.VarChar(32)
   entityId    String?          @db.VarChar(64)
+  /// False when the person switched this topic off in the app; the row still marks it as handled.
+  inApp       Boolean          @default(true)
   readAt      DateTime?
   createdAt   DateTime         @default(now())
 
@@ -366,6 +393,8 @@ model RefreshToken {
   tokenHash  String    @unique @db.Char(64)
   /// "Remember me": the cookie survives a browser restart and the family lives longer.
   persistent Boolean   @default(false)
+  /// The browser's own description, for the list of active sessions.
+  userAgent  String?   @db.VarChar(255)
   expiresAt  DateTime
   usedAt     DateTime?
   revokedAt  DateTime?
@@ -395,4 +424,45 @@ model PasswordToken {
 
   @@index([companyId])
   @@index([userId])
+}
+
+/// A sign-up whose address is not confirmed yet. No company or account exists until it is; rows end after a day.
+model PendingRegistration {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String
+  passwordHash String
+  companyName  String
+  fullName     String
+  teamSize     String   @db.VarChar(16)
+  locale       Locale
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  challenges OtpChallenge[]
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+/// One request for a code. Holds only an HMAC of the code; rows without a user or registration belong to addresses
+/// that have no account and can never be answered correctly.
+model OtpChallenge {
+  id             String     @id @default(uuid()) @db.Uuid
+  purpose        OtpPurpose
+  email          String
+  locale         Locale
+  userId         String?    @db.Uuid
+  registrationId String?    @db.Uuid
+  codeHash       String?    @db.Char(64)
+  attempts       Int        @default(0)
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  createdAt      DateTime   @default(now())
+
+  user         User?                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  registration PendingRegistration? @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([registrationId])
 }

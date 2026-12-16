@@ -10,6 +10,7 @@
     "start": "node dist/main.js",
     "jobs:run": "tsc -p tsconfig.tools.json && node dist-tools/tools/run-job.js",
     "mail:test": "tsc -p tsconfig.tools.json && node dist-tools/tools/send-test-mail.js",
+    "mail:preview": "tsc -p tsconfig.tools.json && node dist-tools/tools/preview-mails.js",
     "e2e:server": "tsc -p tsconfig.tools.json && node dist-tools/tools/e2e-server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
@@ -43,6 +44,7 @@
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sharp": "^0.35.6",
     "write-excel-file": "^4.1.17",
     "zod": "^4.6.7"
   },
