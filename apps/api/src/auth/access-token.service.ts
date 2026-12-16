@@ -7,10 +7,16 @@ import { ENVIRONMENT, type Environment } from '../config/environment.js';
 const ISSUER = 'hrflow-api';
 const AUDIENCE = 'hrflow-web';
 const ALGORITHM = 'HS256';
+/** JWT counts in seconds; the fraction is kept so that a password change can tell tokens apart exactly. */
+const MILLISECONDS_PER_SECOND = 1000;
 
-export interface AccessClaims {
+export interface TokenOwner {
   userId: string;
   companyId: string;
+}
+
+export interface AccessClaims extends TokenOwner {
+  issuedAt: Date;
 }
 
 @Injectable()
@@ -25,13 +31,13 @@ export class AccessTokenService {
     return this.environment.ACCESS_TOKEN_TTL_SECONDS;
   }
 
-  sign(claims: AccessClaims): Promise<string> {
+  sign(claims: TokenOwner): Promise<string> {
     return new SignJWT({ cid: claims.companyId })
       .setProtectedHeader({ alg: ALGORITHM })
       .setSubject(claims.userId)
       .setIssuer(ISSUER)
       .setAudience(AUDIENCE)
-      .setIssuedAt()
+      .setIssuedAt(Date.now() / MILLISECONDS_PER_SECOND)
       .setExpirationTime(`${String(this.lifetimeSeconds)}s`)
       .sign(this.key);
   }
@@ -44,8 +50,13 @@ export class AccessTokenService {
         issuer: ISSUER,
         audience: AUDIENCE,
       });
-      if (typeof payload.sub !== 'string' || typeof payload.cid !== 'string') return null;
-      return { userId: payload.sub, companyId: payload.cid };
+      const { sub, cid, iat } = payload;
+      if (typeof sub !== 'string' || typeof cid !== 'string' || iat === undefined) return null;
+      return {
+        userId: sub,
+        companyId: cid,
+        issuedAt: new Date(Math.round(iat * MILLISECONDS_PER_SECOND)),
+      };
     } catch {
       return null;
     }

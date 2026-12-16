@@ -70,6 +70,13 @@ export function useSaveEmployee() {
   });
 }
 
+/** Mails the employee a link to choose a new password. */
+export function useSendPasswordLink() {
+  return useMutation({
+    mutationFn: (id: string) => apiRequest(`/employees/${id}/password-link`, { method: 'POST' }),
+  });
+}
+
 export function useSetEmployeeActive() {
   const refresh = useRefreshEmployees();
   return useMutation({

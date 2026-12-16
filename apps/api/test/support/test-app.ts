@@ -13,6 +13,8 @@ import {
   type SignUpInput,
 } from '@hrflow/shared';
 import request from 'supertest';
+import { MailTransport, type MailMessage } from '../../src/accounts/mail-transport.js';
+import { PasswordMailQueue } from '../../src/accounts/password-mail.queue.js';
 import { AppModule } from '../../src/app.module.js';
 import { ENVIRONMENT, type Environment } from '../../src/config/environment.js';
 import { PasswordHasher } from '../../src/auth/password-hasher.js';
@@ -29,20 +31,31 @@ export interface TestApp {
   prisma: PrismaService;
   environment: Environment;
   allowedOrigin: string;
+  /** Every e-mail the app sent, oldest first; nothing reaches a mail server. */
+  outbox: MailMessage[];
   trackCompany: (companyId: string) => void;
   close: () => Promise<void>;
 }
 
 export async function createTestApp(): Promise<TestApp> {
+  const outbox: MailMessage[] = [];
   const moduleRef = await Test.createTestingModule({ imports: [AppModule, DiscoveryModule] })
     .overrideProvider(RATE_LIMITER_STORE)
     .useValue(new MemoryRateLimiterStore())
+    .overrideProvider(MailTransport)
+    .useValue({
+      send: (message: MailMessage) => {
+        outbox.push(message);
+        return Promise.resolve();
+      },
+    })
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
   const environment = app.get<Environment>(ENVIRONMENT);
   /** One trusted proxy hop lets each test act from its own client IP through X-Forwarded-For. */
   configureApp(app, { ...environment, TRUST_PROXY_HOPS: 1 });
   await app.init();
+  app.get(PasswordMailQueue).startWorker();
   const prisma = app.get(PrismaService);
   const companies: string[] = [];
   return {
@@ -51,6 +64,7 @@ export async function createTestApp(): Promise<TestApp> {
     prisma,
     environment,
     allowedOrigin: environment.CORS_ALLOWED_ORIGINS[0] ?? '',
+    outbox,
     trackCompany: (companyId) => companies.push(companyId),
     close: async () => {
       await prisma.company.deleteMany({ where: { id: { in: companies } } });

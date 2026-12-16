@@ -48,7 +48,7 @@
     grid-row: 1;
     grid-column: 1;
   }
-  .auth-page [data-slot='field'] > [data-slot='field-error'] {
+  .auth-page [data-slot='field'] > label ~ [data-slot='field-error'] {
     grid-row: 1;
     grid-column: 2;
     align-self: center;

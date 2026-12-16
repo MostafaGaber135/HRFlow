@@ -37,6 +37,17 @@ describe('loadEnvironment', () => {
     ).toThrow(/DATABASE_URL/);
   });
 
+  it('needs the mail server, sender and web address in production', () => {
+    const production = { ...validSource, NODE_ENV: 'production' };
+    expect(() => loadEnvironment(production)).toThrow(/SMTP_URL, MAIL_FROM, WEB_APP_URL/);
+    const mail = {
+      SMTP_URL: 'smtps://mail.example.com:465',
+      MAIL_FROM: 'HRFlow <hr@example.com>',
+      WEB_APP_URL: 'https://hr.example.com',
+    };
+    expect(loadEnvironment({ ...production, ...mail }).WEB_APP_URL).toBe(mail.WEB_APP_URL);
+  });
+
   it('never echoes secret values in the error message', () => {
     const leakedSecret = 'tooshort-secret';
     let message = '';

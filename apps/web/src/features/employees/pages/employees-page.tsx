@@ -15,6 +15,7 @@ import { ApiRequestError } from '@/lib/api-client';
 import {
   useEmployeeFormOptions,
   useEmployees,
+  useSendPasswordLink,
   useSetEmployeeActive,
   type EmployeeFilters,
 } from '../api/employees-api';
@@ -85,6 +86,23 @@ function useToggleActive() {
   return { confirming, setConfirming, onToggleActive, confirm };
 }
 
+const LINK_ERRORS = ['FORBIDDEN', 'RATE_LIMITED', 'NETWORK'] as const;
+
+function useResetPassword() {
+  const { t } = useTranslation(['employees', 'errors']);
+  const { locale } = useLocale();
+  const sendLink = useSendPasswordLink();
+  return (employee: EmployeeRow) => {
+    sendLink.mutate(employee.id, {
+      onSuccess: () => notify.success(t('resetLinkSent'), employee.name[locale]),
+      onError: (error) => {
+        const code = error instanceof ApiRequestError ? error.code : undefined;
+        notify.danger(t(`errors:${LINK_ERRORS.find((known) => known === code) ?? 'GENERIC'}`));
+      },
+    });
+  };
+}
+
 interface CardBodyProps {
   filters: EmployeeFilters;
   onAdd: (() => void) | undefined;
@@ -140,7 +158,11 @@ export function EmployeesPage() {
         setEditing(null);
       }
     : undefined;
-  const actions: RowActions = { onEdit: setEditing, onToggleActive: toggle.onToggleActive };
+  const actions: RowActions = {
+    onEdit: setEditing,
+    onToggleActive: toggle.onToggleActive,
+    onResetPassword: useResetPassword(),
+  };
   return (
     <>
       <PageHeader onAdd={onAdd} />

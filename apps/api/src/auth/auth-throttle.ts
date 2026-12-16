@@ -13,6 +13,12 @@ export const AUTH_RATE_RULES = {
   signInFailuresPerEmail: { limit: 5, windowSeconds: 15 * MINUTE },
   signUpPerIp: { limit: 5, windowSeconds: HOUR },
   refreshPerIp: { limit: 60, windowSeconds: MINUTE },
+  forgotPasswordPerIp: { limit: 10, windowSeconds: HOUR },
+  /** More requests for one address get the same answer but send nothing. */
+  forgotPasswordPerEmail: { limit: 3, windowSeconds: HOUR },
+  passwordResetPerIp: { limit: 20, windowSeconds: 15 * MINUTE },
+  /** Links an admin sends to one employee. */
+  adminLinksPerUser: { limit: 5, windowSeconds: HOUR },
 } as const satisfies Record<string, RateRule>;
 
 export const throttleKeys = {
@@ -20,4 +26,8 @@ export const throttleKeys = {
   signInEmail: (email: string) => `sign-in:email:${digestOf(email)}`,
   signUpIp: (ip: string) => `sign-up:ip:${ip}`,
   refreshIp: (ip: string) => `refresh:ip:${ip}`,
+  forgotIp: (ip: string) => `forgot:ip:${ip}`,
+  forgotEmail: (email: string) => `forgot:email:${digestOf(email)}`,
+  resetIp: (ip: string) => `password-reset:ip:${ip}`,
+  adminLink: (userId: string) => `admin-link:user:${userId}`,
 };

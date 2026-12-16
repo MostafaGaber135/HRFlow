@@ -111,6 +111,17 @@ company settings, and people you added yourself. The sample `medical-report.pdf`
 - The "Quick demo sign-in" buttons only fill in a seeded email; they show in development or when the
   web build has `VITE_DEMO_SIGN_IN=true`.
 
+## Invites and password resets
+
+- Adding an employee mails them an invite (valid 3 days) to choose a password. "Forgot password?" on the sign-in page
+  and "Reset password" in an employee's menu mail a reset link (valid 1 hour).
+- Locally nothing is really sent: `pnpm db:up` also starts Mailpit, and every message appears at
+  <http://localhost:8025>.
+- A link works once, a newer link cancels the older one, and setting a password signs the person out everywhere.
+  The answer to "Forgot password?" is the same whether or not the address has an account.
+- Mail is sent by the process that runs the background jobs, so at least one server needs `JOBS_ENABLED=true`.
+- Production needs `SMTP_URL`, `MAIL_FROM` and `WEB_APP_URL`; the API refuses to start without them.
+
 ## Conventions
 
 - Branches `feat/...`, `fix/...`; conventional commit messages; small commits.
