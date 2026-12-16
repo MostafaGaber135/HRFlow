@@ -9,6 +9,7 @@ import {
   Outlet,
 } from '@tanstack/react-router';
 import { Toaster } from '@/components/ui/toast';
+import { DocumentTitle } from './document-title';
 import { NotFoundPage, RouteErrorPage } from './pages/route-problem-pages';
 import * as pages from './lazy-pages';
 import { isPreviewSlug } from '@/features/design-system/preview-catalog';
@@ -27,6 +28,7 @@ const DESIGN_SYSTEM_ENABLED =
 const rootRoute = createRootRoute({
   component: () => (
     <>
+      <DocumentTitle />
       <Outlet />
       <Toaster />
     </>

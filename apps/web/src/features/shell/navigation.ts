@@ -138,10 +138,16 @@ export function permissionsForPath(path: AppPath): readonly PermissionKey[] {
   return item.permissions;
 }
 
+/** A leave request opened from one of the two lists. */
+export const REQUEST_DETAIL_PATH = /^\/(requests|approvals)\/./;
+
+export function knownLabelFor(pathname: string): ShellLabelKey | undefined {
+  return Object.values(ITEMS).find((candidate) => pathname.startsWith(candidate.path))?.labelKey;
+}
+
 /** The screen's name for the top bar; Home when unknown. */
 export function labelForPathname(pathname: string): ShellLabelKey {
-  const item = Object.values(ITEMS).find((candidate) => pathname.startsWith(candidate.path));
-  return item?.labelKey ?? 'home';
+  return knownLabelFor(pathname) ?? 'home';
 }
 
 /** Where a user lands after sign-in: the first screen of their menu (Home or Dashboard in the design). */
