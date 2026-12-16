@@ -118,3 +118,18 @@ export const teamAttendanceSchema = z.object({
   items: z.array(teamAttendanceRowSchema),
 });
 export type TeamAttendance = z.infer<typeof teamAttendanceSchema>;
+
+/** Today's head counts for the dashboard cards, over the same people as the team table. */
+export const attendanceSummarySchema = z.object({
+  date: isoDateSchema,
+  scope: teamAttendanceSchema.shape.scope,
+  department: teamAttendanceSchema.shape.department,
+  total: z.number().int().min(0),
+  counts: z.object({
+    present: z.number().int().min(0),
+    absent: z.number().int().min(0),
+    late: z.number().int().min(0),
+    leave: z.number().int().min(0),
+  }),
+});
+export type AttendanceSummary = z.infer<typeof attendanceSummarySchema>;
