@@ -13,6 +13,7 @@ import {
   isWorkingDay,
   listDatesInRange,
   zonedTimeToUtc,
+  type AttendanceSummary,
   type DayStatus,
   type LeaveOverview,
   type MonthAttendance,
@@ -29,7 +30,7 @@ import {
   LEAVE_REQUESTS,
   USED_LEAVE_DAYS,
 } from '../../../api/prisma/seed/sample-data';
-import { sampleEmployeeId } from './employee-fixtures';
+import { departmentId, sampleEmployeeId } from './employee-fixtures';
 import { sampleRequestId } from './leave-fixtures';
 
 export const DEMO_NOW = new Date('2026-12-14T06:52:10Z');
@@ -132,33 +133,61 @@ export const AHMED_LEAVE: LeaveOverview = {
 
 const cairo = (time: string) => zonedTimeToUtc(DEMO_TODAY, time, DEFAULT_TIME_ZONE).toISOString();
 
+type SamplePerson = (typeof EMPLOYEES)[number];
+
+function teamRow(person: SamplePerson): TeamAttendance['items'][number] {
+  const { today } = person;
+  const checkIn = today.status === 'present' || today.status === 'late' ? today.checkIn : null;
+  return {
+    employee: {
+      id: sampleEmployeeId(person.key),
+      name: person.name,
+      role: { key: person.role, name: DEFAULT_ROLE_NAMES[person.role] },
+      department: {
+        id: departmentId(person.department),
+        name: DEFAULT_DEPARTMENTS[person.department] ?? person.name,
+      },
+    },
+    status: today.status,
+    checkInAt: checkIn ? cairo(checkIn) : null,
+    checkOutAt: null,
+    workedMinutes: null,
+  };
+}
+
+const ACTIVE = EMPLOYEES.filter((person) => person.active);
+
 /** Sara's team this morning: herself and the people who report to her, in the prototype's order. */
 export const SARA_TEAM: TeamAttendance = {
   date: DEMO_TODAY,
   scope: 'team',
-  department: {
-    id: '00000000-0000-4000-a000-000000000001',
-    name: DEFAULT_DEPARTMENTS.it ?? { ar: '', en: '' },
-  },
-  items: EMPLOYEES.filter(
-    (person) => person.active && (person.key === MANAGER || person.managerKey === MANAGER),
-  ).map((person) => {
-    const today = person.today;
-    const checkIn = today.status === 'present' || today.status === 'late' ? today.checkIn : null;
-    return {
-      employee: {
-        id: sampleEmployeeId(person.key),
-        name: person.name,
-        role: { key: person.role, name: DEFAULT_ROLE_NAMES[person.role] },
-        department: {
-          id: '00000000-0000-4000-a000-000000000001',
-          name: DEFAULT_DEPARTMENTS[person.department] ?? person.name,
-        },
-      },
-      status: today.status,
-      checkInAt: checkIn ? cairo(checkIn) : null,
-      checkOutAt: null,
-      workedMinutes: null,
-    };
-  }),
+  department: { id: departmentId('it'), name: DEFAULT_DEPARTMENTS.it ?? { ar: '', en: '' } },
+  items: ACTIVE.filter((person) => person.key === MANAGER || person.managerKey === MANAGER).map(
+    teamRow,
+  ),
 };
+
+/** Hoda's view of the same morning: every active employee. */
+export const COMPANY_ATTENDANCE: TeamAttendance = {
+  date: DEMO_TODAY,
+  scope: 'company',
+  department: null,
+  items: ACTIVE.map(teamRow),
+};
+
+/** The dashboard's head counts for either view. */
+export function summaryOf({ date, scope, department, items }: TeamAttendance): AttendanceSummary {
+  const count = (status: DayStatus) => items.filter((row) => row.status === status).length;
+  return {
+    date,
+    scope,
+    department,
+    total: items.length,
+    counts: {
+      present: count('present'),
+      absent: count('absent'),
+      late: count('late'),
+      leave: count('leave'),
+    },
+  };
+}

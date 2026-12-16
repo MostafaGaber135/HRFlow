@@ -14,11 +14,16 @@ const AVATAR_TONES = 5;
 const HEX_RADIX = 16;
 const ID_SUFFIX_LENGTH = 12;
 
-/** HRFlowApp's `hash`: the prototype colours an avatar by hash(personKey) % 5. */
-function prototypeTone(key: string): number {
+/** HRFlowApp's `hash`, behind its avatar colours and its report figures. */
+export function prototypeHash(text: string): number {
   let hash = 7;
-  for (const character of key) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
-  return hash % AVATAR_TONES;
+  for (const character of text) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  return hash;
+}
+
+/** The prototype colours an avatar by hash(personKey) % 5. */
+function prototypeTone(key: string): number {
+  return prototypeHash(key) % AVATAR_TONES;
 }
 
 /** A stable uuid for the person whose avatar colour matches the prototype's. */
@@ -31,7 +36,7 @@ function idWithTone(index: number, tone: number): string {
 }
 
 const departmentIds = Object.keys(DEFAULT_DEPARTMENTS);
-const departmentId = (code: string) =>
+export const departmentId = (code: string) =>
   `00000000-0000-4000-a000-${String(departmentIds.indexOf(code) + 1).padStart(ID_SUFFIX_LENGTH, '0')}`;
 
 export const SAMPLE_FORM_OPTIONS: EmployeeFormOptions = {

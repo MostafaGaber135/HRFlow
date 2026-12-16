@@ -15,8 +15,8 @@ interface ScreenCase {
   screen: string;
   path: string;
   role?: RoleKey;
-  /** Shell screens: the page body is a later phase, so only the sidebar, top bar and bottom bar are compared. */
-  shellOnly?: boolean;
+  /** A part that cannot match, e.g. a real map against the prototype's drawing; left out of the comparison. */
+  mask?: string;
   fill?: (page: Page) => Promise<void>;
   scenario?: MockScenario;
 }
@@ -64,6 +64,28 @@ async function waitForRetryButton(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^(Try again|إعادة المحاولة)$/ }).waitFor();
 }
 
+async function waitForDashboard(page: Page): Promise<void> {
+  await waitForRows(page);
+  await page
+    .getByText(/^(Present|حاضر)$/)
+    .first()
+    .waitFor();
+}
+
+async function waitForChart(page: Page): Promise<void> {
+  await page.locator('.recharts-line-curve').waitFor();
+}
+
+async function waitForMap(page: Page): Promise<void> {
+  await page.locator('.leaflet-interactive').first().waitFor();
+}
+
+async function openNotifications(page: Page): Promise<void> {
+  await waitForHome(page);
+  await page.getByRole('button', { name: /^(Notifications|الإشعارات)/ }).click();
+  await page.getByRole('dialog').waitFor();
+}
+
 const SCREENS: readonly ScreenCase[] = [
   { screen: '01-LoginScreen', path: '/login', fill: fillSignIn },
   { screen: '02-SignupScreen', path: '/signup' },
@@ -77,7 +99,7 @@ const SCREENS: readonly ScreenCase[] = [
   },
   { screen: '05-LeaveRequest', path: '/leave/new', role: 'employee', fill: waitForCalendar },
   { screen: '06-MyRequests', path: '/requests', role: 'employee', fill: waitForRows },
-  { screen: '07-ManagerDashboard', path: '/dashboard', role: 'manager', shellOnly: true },
+  { screen: '07-ManagerDashboard', path: '/dashboard', role: 'manager', fill: waitForDashboard },
   { screen: '08-Approvals', path: '/approvals', role: 'manager', fill: waitForRows },
   { screen: '09-TeamAttendance', path: '/team', role: 'manager', fill: waitForTeam },
   {
@@ -100,7 +122,8 @@ const SCREENS: readonly ScreenCase[] = [
     role: 'manager',
     fill: waitForFacts,
   },
-  { screen: '15-AdminDashboard', path: '/dashboard', role: 'admin', shellOnly: true },
+  { screen: '14-Reports', path: '/reports', role: 'admin', fill: waitForChart },
+  { screen: '15-AdminDashboard', path: '/dashboard', role: 'admin', fill: waitForDashboard },
   { screen: '16-Employees', path: '/admin/employees', role: 'admin' },
   {
     screen: '17-AddEmployeeDrawer',
@@ -109,7 +132,44 @@ const SCREENS: readonly ScreenCase[] = [
     fill: openAddEmployee,
   },
   { screen: '18-RolesPermissions', path: '/admin/roles', role: 'admin' },
+  {
+    screen: '19-CompanySettings',
+    path: '/admin/settings',
+    role: 'admin',
+    fill: waitForMap,
+    mask: '#main [role=region]',
+  },
+  { screen: '20-Notifications', path: '/home', role: 'employee', fill: openNotifications },
+  {
+    screen: '21-NotificationsEmpty',
+    path: '/home',
+    role: 'employee',
+    scenario: { notifications: 'empty' },
+    fill: openNotifications,
+  },
 ];
+
+/**
+ * Reviewers' menus list every screen their permissions open (requested after phase 6), so they are longer than the
+ * prototype's. The menu is left out here, which keeps the strict limit on everything else; navigation tests cover it.
+ */
+const hasReviewerMenu = (entry: ScreenCase) => entry.role === 'manager' || entry.role === 'admin';
+
+function maskNote(entry: ScreenCase): string {
+  return [
+    hasReviewerMenu(entry) ? 'Sidebar menu masked. ' : '',
+    entry.mask ? 'Map masked. ' : '',
+  ].join('');
+}
+
+/** The sidebar between the brand at its top and the signed-in person at its bottom. */
+async function menuRegion(page: Page): Promise<Region | null> {
+  const brand = await page.locator('aside > :first-child').first().boundingBox();
+  const spacer = await page.locator('aside > .flex-1').boundingBox();
+  if (!brand || !spacer) return null;
+  const y = brand.y + brand.height;
+  return { x: brand.x, y, width: brand.width, height: spacer.y + spacer.height - y };
+}
 
 async function prototypeScreenshot(page: Page, screen: string, mode: Mode): Promise<Buffer> {
   await openPrototype(page, screen, mode);
@@ -120,7 +180,7 @@ async function appScreenshot(
   page: Page,
   entry: ScreenCase,
   mode: Mode,
-): Promise<{ png: Buffer; main?: Region }> {
+): Promise<{ png: Buffer; masked: Region[] }> {
   await prepareApp(page, mode);
   await mockApi(page, entry.role, { ...entry.scenario, locale: mode.locale });
   await page.goto(entry.path, {
@@ -128,10 +188,11 @@ async function appScreenshot(
   });
   await entry.fill?.(page);
   await settle(page);
-  const main = entry.shellOnly
-    ? ((await page.locator('#main').boundingBox()) ?? undefined)
-    : undefined;
-  return { png: await page.screenshot({ animations: 'disabled', caret: 'hide' }), main };
+  const masked = [
+    entry.mask ? await page.locator(entry.mask).boundingBox() : null,
+    hasReviewerMenu(entry) ? await menuRegion(page) : null,
+  ].filter((region) => region !== null);
+  return { png: await page.screenshot({ animations: 'disabled', caret: 'hide' }), masked };
 }
 
 for (const entry of SCREENS) {
@@ -145,7 +206,7 @@ for (const entry of SCREENS) {
           ? referencePng(entry.screen, mode)
           : await prototypeScreenshot(page, entry.screen, mode);
       const actual = await appScreenshot(page, entry, mode);
-      const masks = actual.main ? [actual.main] : [];
+      const masks = actual.masked;
       const expected = maskRegions(reference, masks, DEVICE_SCALE);
       const shot = maskRegions(actual.png, masks, DEVICE_SCALE);
       const comparison = comparePngs(expected, shot);
@@ -161,7 +222,7 @@ for (const entry of SCREENS) {
         budgetPercent: budget.maxPercent,
         sizeMatches: comparison.sizeMatches,
         size: `${String(comparison.width)}x${String(comparison.height)}`,
-        note: entry.shellOnly ? `Shell only (page body masked). ${budget.reason}` : budget.reason,
+        note: `${maskNote(entry)}${budget.reason}`,
       });
       expect(
         comparison.diffPercent,
