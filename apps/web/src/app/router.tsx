@@ -13,6 +13,7 @@ import { Toaster } from '@/components/ui/toast';
 import { DocumentTitle } from './document-title';
 import { NotFoundPage, RouteErrorPage } from './pages/route-problem-pages';
 import * as pages from './lazy-pages';
+import { LanguageSync } from '@/features/preferences/use-language';
 import { isPreviewSlug } from '@/features/design-system/preview-catalog';
 import { THEMES, type Theme } from './providers/theme-provider';
 import {
@@ -31,6 +32,7 @@ const rootRoute = createRootRoute({
   component: () => (
     <>
       <DocumentTitle />
+      <LanguageSync />
       <Outlet />
       <Toaster />
     </>

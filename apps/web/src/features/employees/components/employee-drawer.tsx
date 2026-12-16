@@ -43,6 +43,7 @@ function FormPending({ onRetry }: { onRetry: (() => void) | undefined }) {
 export function EmployeeDrawer(props: EmployeeDrawerProps) {
   const { employee, options, onRetryOptions, onClose } = props;
   const { t } = useTranslation(['employees', 'common']);
+  const { locale } = useLocale();
   const open = employee !== undefined;
   return (
     <Drawer
@@ -66,7 +67,7 @@ export function EmployeeDrawer(props: EmployeeDrawerProps) {
       {options ? (
         <EmployeeForm
           key={employee?.id ?? 'new'}
-          defaults={initialValues(options, employee ?? undefined)}
+          defaults={initialValues(options, employee ?? undefined, locale)}
           employeeId={employee?.id}
           options={options}
           onDone={onClose}
@@ -96,7 +97,7 @@ function EmployeeForm({ defaults, employeeId, options, onDone }: EmployeeFormPro
       <div className="grid grid-cols-2 gap-4">
         <OrganisationFields form={form} options={options} isSelf={isSelf} />
       </div>
-      <HireAndStatusFields form={form} isSelf={isSelf} />
+      <HireAndStatusFields form={form} isSelf={isSelf} isNew={!employeeId} />
     </form>
   );
 }
@@ -224,13 +225,50 @@ function RoleField({
   );
 }
 
-function HireAndStatusFields({ form, isSelf }: { form: Form; isSelf: boolean }) {
+/** Not in the design: the job title on the profile page, and the language of the invite and of the new account. */
+function JobFields({ form, isNew }: { form: Form; isNew: boolean }) {
+  const { t } = useTranslation(['employees', 'common']);
+  return (
+    <div className={isNew ? 'grid grid-cols-2 gap-4' : undefined}>
+      <Field label={t('jobTitle')}>
+        {(control) => (
+          <Input
+            {...control}
+            {...form.register('jobTitle')}
+            placeholder={t('jobTitlePlaceholder')}
+          />
+        )}
+      </Field>
+      {isNew ? (
+        <Field label={t('inviteLanguage')}>
+          {(control) => (
+            <Select {...control} {...form.register('locale')}>
+              <option value="ar">{t('common:languageArabic')}</option>
+              <option value="en">{t('common:languageEnglish')}</option>
+            </Select>
+          )}
+        </Field>
+      ) : null}
+    </div>
+  );
+}
+
+function HireAndStatusFields({
+  form,
+  isSelf,
+  isNew,
+}: {
+  form: Form;
+  isSelf: boolean;
+  isNew: boolean;
+}) {
   const { t } = useTranslation('employees');
   return (
     <>
       <Field label={t('hireDate')}>
         {(control) => <Input {...control} {...form.register('joinedOn')} type="date" dir="ltr" />}
       </Field>
+      <JobFields form={form} isNew={isNew} />
       <Controller
         control={form.control}
         name="active"
