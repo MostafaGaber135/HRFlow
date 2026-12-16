@@ -3,12 +3,12 @@
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { DEFAULT_WORKING_WEEKDAYS } from '@hrflow/shared';
-import { config as loadDotenv } from 'dotenv';
-import { z } from 'zod';
 import { PrismaClient } from '../src/generated/prisma/client.js';
-import { createAttendance } from './seed/attendance-step.js';
+import { AttachmentStorage } from '../src/leave/attachment-storage.js';
+import { DEMO_MORNING, createAttendance } from './seed/attendance-step.js';
 import { createNotifications } from './seed/notification-step.js';
-import { HOLIDAYS } from './seed/sample-data.js';
+import { HOLIDAYS, LEAVE_REQUESTS, NOTIFICATIONS } from './seed/sample-data.js';
+import { readSeedEnvironment, TRANSACTION_TIMEOUT_MILLISECONDS } from './seed/seed-environment.js';
 import {
   createBalances,
   createCompany,
@@ -21,18 +21,9 @@ import {
   removeDemoCompany,
   seedPermissionCatalogue,
   type ContentLanguage,
+  type SaveFile,
   type Transaction,
 } from './seed/seed-steps.js';
-
-const TRANSACTION_TIMEOUT_MILLISECONDS = 120_000;
-const MINIMUM_SEED_PASSWORD_LENGTH = 12;
-
-const seedEnvironmentSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  DATABASE_URL: z.url(),
-  SEED_DEFAULT_PASSWORD: z.string().min(MINIMUM_SEED_PASSWORD_LENGTH),
-  SEED_CONTENT_LANGUAGE: z.enum(['ar', 'en']).default('ar'),
-});
 
 const WORK_CALENDAR = {
   workingWeekdays: DEFAULT_WORKING_WEEKDAYS,
@@ -43,9 +34,10 @@ async function seedTenant(
   tx: Transaction,
   passwordHash: string,
   language: ContentLanguage,
-): Promise<number> {
+  saveFile: SaveFile,
+): Promise<{ attendanceRows: number; replacedFiles: string[] }> {
   await seedPermissionCatalogue(tx);
-  await removeDemoCompany(tx);
+  const replacedFiles = await removeDemoCompany(tx);
   const companyId = await createCompany(tx);
   const departmentIds = await createDepartments(tx, companyId);
   const roleIds = await createRoles(tx, companyId);
@@ -59,27 +51,35 @@ async function seedTenant(
     leaveTypeIds,
     calendar: WORK_CALENDAR,
     language,
+    requests: LEAVE_REQUESTS,
+    saveFile,
   });
-  await createNotifications(tx, companyId, userIds);
-  return createAttendance(tx, companyId, userIds, WORK_CALENDAR);
+  await createNotifications(tx, companyId, userIds, NOTIFICATIONS);
+  const attendanceRows = await createAttendance(tx, companyId, userIds, {
+    ...DEMO_MORNING,
+    calendar: WORK_CALENDAR,
+    requests: LEAVE_REQUESTS,
+  });
+  return { attendanceRows, replacedFiles };
 }
 
 async function main(): Promise<void> {
-  loadDotenv({ path: ['.env', '../../.env'], quiet: true });
-  const environment = seedEnvironmentSchema.parse(process.env);
-  if (environment.NODE_ENV === 'production') {
-    throw new Error('Refusing to seed demo data in production.');
-  }
+  const environment = readSeedEnvironment();
+  const storage = new AttachmentStorage(environment);
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: environment.DATABASE_URL }),
   });
   try {
     // @node-rs/argon2 uses argon2id by default (verified: hashes start with $argon2id$).
     const passwordHash = await hash(environment.SEED_DEFAULT_PASSWORD);
-    const attendanceRows = await prisma.$transaction(
-      (tx) => seedTenant(tx, passwordHash, environment.SEED_CONTENT_LANGUAGE),
+    const { attendanceRows, replacedFiles } = await prisma.$transaction(
+      (tx) =>
+        seedTenant(tx, passwordHash, environment.SEED_CONTENT_LANGUAGE, (companyId, content) =>
+          storage.save(companyId, content),
+        ),
       { timeout: TRANSACTION_TIMEOUT_MILLISECONDS },
     );
+    for (const key of replacedFiles) await storage.remove(key);
     console.warn(
       `Seeded Nile Tech Solutions: 13 users, 10 leave requests, ${String(attendanceRows)} attendance rows.`,
     );

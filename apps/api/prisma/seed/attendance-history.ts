@@ -1,15 +1,18 @@
 // Generates deterministic past attendance with the same hash rule as the design prototype,
 // so the seeded calendar and tables match the reference screens. Pure: no database access.
 import {
+  DEFAULT_WORK_START,
   classifyArrival,
   isWorkingDay,
   listDatesInRange,
+  minutesSinceMidnight,
   type ArrivalPolicy,
   type WorkCalendar,
 } from '@hrflow/shared';
 
 const HASH_SEED = 7;
 const HASH_MULTIPLIER = 31;
+const LAST_MINUTE_OF_DAY = 24 * 60 - 1;
 const PRESENT_THRESHOLD = 72;
 const LATE_THRESHOLD = 84;
 const ABSENT_THRESHOLD = 91;
@@ -46,6 +49,12 @@ function clock(totalMinutes: number): string {
   return `${pad(Math.floor(totalMinutes / 60))}:${pad(totalMinutes % 60)}`;
 }
 
+/** The design's times assume a 09:00 start; another start time moves the whole day with it. */
+export function startShift(time: string, policy: ArrivalPolicy): string {
+  const shift = minutesSinceMidnight(policy.workStart) - minutesSinceMidnight(DEFAULT_WORK_START);
+  return clock(Math.min(Math.max(minutesSinceMidnight(time) + shift, 0), LAST_MINUTE_OF_DAY));
+}
+
 /** The prototype also rolls "leave"; without a request behind it we record the day as present. */
 function rollStatus(employeeKey: string, date: string): HistoryStatus {
   const roll = prototypeHash(employeeKey + date) % 100;
@@ -77,8 +86,9 @@ export function buildDay(
   if (status === 'absent') {
     return { date, status, checkIn: null, checkOut: null, minutesLate: 0 };
   }
-  const [checkIn, checkOut] =
-    status === 'late' ? lateTimes(employeeKey, date) : presentTimes(employeeKey, date);
+  const [checkIn, checkOut] = (
+    status === 'late' ? lateTimes(employeeKey, date) : presentTimes(employeeKey, date)
+  ).map((time) => startShift(time, policy)) as [string, string];
   return {
     date,
     status,

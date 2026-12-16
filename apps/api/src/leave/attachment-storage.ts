@@ -15,7 +15,7 @@ const OWNER_ONLY_FILE = 0o600;
 export class AttachmentStorage {
   private readonly root: string;
 
-  constructor(@Inject(ENVIRONMENT) environment: Environment) {
+  constructor(@Inject(ENVIRONMENT) environment: Pick<Environment, 'UPLOAD_DIR'>) {
     this.root = resolve(environment.UPLOAD_DIR);
   }
 
