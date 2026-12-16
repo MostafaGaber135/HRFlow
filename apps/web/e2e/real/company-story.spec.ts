@@ -2,15 +2,16 @@
 // that another company sees nothing of it.
 import { expect, type Page } from '@playwright/test';
 import {
+  acceptInvite,
   FAR_AWAY,
-  mailedLink,
+  mailWith,
   newAccount,
   OFFICE,
-  setPassword,
   signIn,
   signOut,
   signUp,
   speakEnglish,
+  SUBJECTS,
   test,
   type Account,
 } from './support';
@@ -100,13 +101,14 @@ test('a company from sign-up to its first approved leave', async ({ page, browse
   const context = await browser.newContext({ permissions: ['geolocation'], geolocation: OFFICE });
   await speakEnglish(context);
   const desk = await context.newPage();
-  await setPassword(desk, await mailedLink(employee.email), employee.password);
-  await expect(desk).toHaveURL(/\/login$/);
+  await acceptInvite(desk, employee);
   await signIn(desk, employee);
   await checkInAtOffice(desk);
   const requestId = await requestSickLeave(desk);
+  await mailWith(admin.email, SUBJECTS.leaveSubmitted);
 
   await approve(page);
+  await mailWith(employee.email, SUBJECTS.leaveApproved);
 
   await desk.goto('/requests');
   await expect(desk.getByRole('row').filter({ hasText: 'Sick' })).toContainText('Approved');

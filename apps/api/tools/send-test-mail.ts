@@ -1,15 +1,18 @@
 // `pnpm mail:test`: checks each step an account e-mail goes through (queue, a running API that takes mail from it,
-// mail server), then sends a test message in each language. Development only; they go to a made-up address.
+// mail server), then sends a test message in each language, or with `--all` every kind of e-mail in both languages.
+// Development only; they go to a made-up address.
+import { LOCALES } from '@hrflow/shared';
 import { Queue, QueueEvents } from 'bullmq';
 import { config as loadDotenv } from 'dotenv';
 import { Redis } from 'ioredis';
 import { MailCheck } from '../src/mail/mail-check.js';
 import { MailTransport } from '../src/mail/mail-transport.js';
-import { mailContent } from '../src/mail/mail-copy.js';
+import { MAIL_TYPES, mailContent } from '../src/mail/mail-copy.js';
 import { renderMail } from '../src/mail/mail-layout.js';
 import type { MailTask } from '../src/mail/mail-task.js';
 import { MAIL_QUEUE_NAME, mailQueuePrefix } from '../src/mail/mail.queue.js';
 import { hostOf } from '../src/common/connection-error.js';
+import { mailSamples } from './mail-samples.js';
 import { loadEnvironment, type Environment } from '../src/config/environment.js';
 
 const RECIPIENT = 'mail-test@hrflow.local';
@@ -38,15 +41,27 @@ async function isQueueServed(environment: Environment): Promise<boolean> {
   }
 }
 
+/** Every kind of e-mail with made-up values, as `pnpm mail:preview` shows them, but really sent. */
+async function sendEveryMail(transport: MailTransport, environment: Environment): Promise<number> {
+  for (const type of MAIL_TYPES)
+    for (const locale of LOCALES) {
+      const data = mailSamples(locale, environment.WEB_APP_URL)[type];
+      const mail = renderMail(mailContent(type, locale, data), locale);
+      await transport.send({ to: RECIPIENT, ...mail });
+    }
+  return MAIL_TYPES.length * LOCALES.length;
+}
+
 /** One real message per language, so logo, direction and plain text can be looked at too. */
-async function sendTestMail(transport: MailTransport, environment: Environment): Promise<void> {
+async function sendTestMail(transport: MailTransport, environment: Environment): Promise<number> {
   const url = environment.WEB_APP_URL;
-  for (const locale of ['ar', 'en'] as const) {
+  for (const locale of LOCALES) {
     const person = locale === 'ar' ? 'رسالة اختبار' : 'test message';
     const data = { name: person, company: 'HRFlow', url };
     const mail = renderMail(mailContent('welcome', locale, data), locale);
     await transport.send({ to: RECIPIENT, ...mail });
   }
+  return LOCALES.length;
 }
 
 async function main(): Promise<void> {
@@ -62,9 +77,10 @@ async function main(): Promise<void> {
     if (problems.length > 0) throw new Error(problems.join('\n'));
     console.warn(`OK    queue: Redis at ${hostOf(environment.REDIS_URL)}`);
     console.warn(`OK    mail server: SMTP at ${hostOf(environment.SMTP_URL)}`);
-    await sendTestMail(transport, environment);
+    const send = process.argv.includes('--all') ? sendEveryMail : sendTestMail;
+    const count = await send(transport, environment);
     console.warn(
-      `OK    two test mails (Arabic, English) sent to ${RECIPIENT}. With Mailpit: http://localhost:8025`,
+      `OK    ${String(count)} test mails (Arabic, English) sent to ${RECIPIENT}. With Mailpit: http://localhost:8025`,
     );
     if (!(await isQueueServed(environment)))
       throw new Error(
