@@ -22,7 +22,7 @@ Do not run `db:seed` there: it creates sample accounts that share one password.
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TRUST_PROXY_HOPS`                      | Proxies between browser and API. 2 = your TLS proxy + the web container. Too high: rate limits can be dodged. Too low: everyone shares one limit.                |
 | `WEB_APP_URL`                           | Goes into every mail and is the only allowed origin. Must be https; the API refuses to start otherwise.                                                          |
-| `SMTP_URL`                              | Without working mail, invites and password resets never arrive.                                                                                                  |
+| `SMTP_URL`                              | Without working mail nobody can sign up: codes and invites go out by mail.                                                                                       |
 | `VITE_MAP_TILE_URL` / `MAP_TILE_ORIGIN` | OpenStreetMap's public tile servers are not meant for production. The first is built into the web files (rebuild after changing it), the second into the policy. |
 
 https is not optional: browsers give neither the sign-in cookies nor the location to a plain http page.
@@ -51,10 +51,10 @@ Try a restore on another machine before you need one.
 ## More than one API server
 
 Jobs are safe to run on several servers (each runs once per company and period), or set `JOBS_ENABLED=false` on all
-but one. Attachments are files in a Docker volume, so several servers need a shared disk for `UPLOAD_DIR`.
+but one. Attachments and profile pictures are files in a Docker volume, so several servers need a shared disk for `UPLOAD_DIR`.
 
 ## Known limits
 
 - The migration image is large (about 2.8 GB) because it contains the development tools. It runs once and exits.
-- Nothing deletes old refresh tokens, password links or audit entries yet. They are small, but plan a yearly clean-up.
+- Nothing deletes old refresh tokens, used codes, abandoned sign-ups or audit entries yet. They are small, but plan a yearly clean-up.
 - There is no monitoring or error reporting; `docker compose logs api` is where failures show.
