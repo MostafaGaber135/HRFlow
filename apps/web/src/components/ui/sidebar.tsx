@@ -7,6 +7,7 @@ import { createContext, useContext, type ComponentProps, type ReactNode } from '
 import { cn } from '@/lib/cn';
 import { Avatar } from './avatar';
 import { BrandMark } from './brand-mark';
+import { formatCount, IconWithCount } from './count-badge';
 import { Icon } from './icon';
 
 const SidebarContext = createContext({ collapsed: false });
@@ -169,22 +170,22 @@ export function NavItemContent({
 }: NavItemContentProps) {
   return (
     <>
-      <Icon icon={icon} directional={iconDirectional} />
+      {collapsed && count ? (
+        <IconWithCount icon={icon} count={count} />
+      ) : (
+        <Icon icon={icon} directional={iconDirectional} />
+      )}
       {collapsed ? null : <span>{label}</span>}
-      {count ? <NavCount value={count} collapsed={collapsed} /> : null}
+      {count && !collapsed ? <NavCount value={count} /> : null}
     </>
   );
 }
 
-function NavCount({ value, collapsed }: { value: number; collapsed: boolean }) {
+/** The count at the end of a full-width row; on the collapsed rail it sits on the icon instead. */
+function NavCount({ value }: { value: number }) {
   return (
-    <b
-      className={cn(
-        'ms-auto inline-grid h-5.5 min-w-5.5 place-items-center rounded-full bg-primary px-1.5 text-caption leading-none font-bold text-primary-fg',
-        collapsed && 'absolute m-0 h-4 min-w-4 translate-x-3.5 -translate-y-3 text-rail-count',
-      )}
-    >
-      {value}
+    <b className="ms-auto grid h-5.5 min-w-5.5 place-items-center rounded-full bg-primary px-1.5 text-caption leading-none font-bold text-primary-fg tabular">
+      {formatCount(value)}
     </b>
   );
 }

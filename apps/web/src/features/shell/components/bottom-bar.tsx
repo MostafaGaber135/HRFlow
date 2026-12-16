@@ -4,6 +4,7 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { Bell, Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenu } from '@/components/ui/dropdown-menu';
+import { IconWithCount } from '@/components/ui/count-badge';
 import { Icon } from '@/components/ui/icon';
 import { useUnreadCount } from '@/features/notifications/api/notifications-api';
 import { NotificationsPopover } from '@/features/notifications/components/notifications-panel';
@@ -11,12 +12,10 @@ import { cn } from '@/lib/cn';
 import { useApprovalsCount } from '../hooks/use-approvals-count';
 import { useSignedInUser } from '../hooks/use-signed-in-user';
 import { bottomBarFor, type NavItem } from '../navigation';
-import { UnreadBadge } from './notification-bell';
 
 const ITEM_CLASS =
   'relative grid flex-1 cursor-pointer justify-items-center gap-0.5 rounded-md border-0 bg-transparent px-0.5 py-1.5 text-micro font-semibold text-ink-muted no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 const ACTIVE_CLASS = 'bg-primary-soft text-primary-soft-fg';
-const BADGE_POSITION = 'top-0.5 end-[calc(50%-18px)]';
 
 function BarLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const { t } = useTranslation('shell');
@@ -28,11 +27,12 @@ function BarLink({ item, pathname }: { item: NavItem; pathname: string }) {
       aria-current={active ? 'page' : undefined}
       className={cn(ITEM_CLASS, active && ACTIVE_CLASS)}
     >
-      <Icon icon={item.icon} />
+      <IconWithCount
+        icon={item.icon}
+        count={item.path === '/approvals' ? approvals : 0}
+        tone="danger"
+      />
       <span>{t(item.labelKey)}</span>
-      {item.path === '/approvals' ? (
-        <UnreadBadge count={approvals} className={BADGE_POSITION} />
-      ) : null}
     </Link>
   );
 }
@@ -66,10 +66,9 @@ function AlertsButton() {
     <NotificationsPopover
       trigger={
         <button type="button" className={ITEM_CLASS}>
-          <Icon icon={Bell} />
+          <IconWithCount icon={Bell} count={unread} tone="danger" />
           <span>{t('alerts')}</span>
           {unread > 0 ? <span className="sr-only">: {unread}</span> : null}
-          <UnreadBadge count={unread} className={BADGE_POSITION} />
         </button>
       }
     />
