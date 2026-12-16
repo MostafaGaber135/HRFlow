@@ -24,6 +24,7 @@ import { DataTablePreview } from '../components/previews/data-table-preview';
 import { InputsPreview } from '../components/previews/inputs-preview';
 import { SidebarPreview } from '../components/previews/sidebar-preview';
 import { ToastPreview } from '../components/previews/toast-preview';
+import { OtpDemo } from '../components/otp-demo';
 import { PREVIEW_CATALOG } from '../preview-catalog';
 
 const SAMPLE_USED_DAYS = 7;
@@ -221,6 +222,7 @@ export function DesignSystemPage() {
       <ReferenceLinks />
       <div className="grid gap-5">
         <OverlayDemos />
+        <OtpDemo />
         <div dir="ltr" className="grid gap-5">
           <ButtonsPreview />
           <InputsPreview />
