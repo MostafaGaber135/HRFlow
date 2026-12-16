@@ -1,5 +1,6 @@
 // Primary navigation from bundle.css `sidebar` / `nav-item`: 248px at the inline start, 72px collapsed rail.
-// Items come from permissions, never role names; the active item gets aria-current="page".
+// Items come from permissions, never role names; the active item gets aria-current="page". Rows tighten on short
+// windows (laptops at 720px) so the longest menu and the sign-out row still fit without a second scrollbar.
 import type { LucideIcon } from 'lucide-react';
 import { Slot } from 'radix-ui';
 import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
@@ -18,7 +19,7 @@ export function Sidebar({ collapsed = false, className, ...props }: SidebarProps
       <aside
         data-collapsed={collapsed || undefined}
         className={cn(
-          'flex w-sidebar shrink-0 flex-col gap-1 border-e border-border bg-surface px-3 py-4 transition-[width] duration-150',
+          'flex w-sidebar shrink-0 flex-col gap-1 short:gap-0.5 border-e border-border bg-surface px-3 py-4 transition-[width] duration-150',
           collapsed && 'w-sidebar-rail items-center',
           className,
         )}
@@ -103,7 +104,7 @@ interface NavItemProps {
 
 function navItemClassName(active: boolean, collapsed: boolean, className?: string): string {
   return cn(
-    'relative flex h-10 w-full cursor-pointer items-center gap-3 rounded-md border-0 bg-transparent px-3 text-start text-ui font-medium text-ink-muted no-underline',
+    'relative flex h-10 short:h-9 w-full cursor-pointer items-center gap-3 rounded-md border-0 bg-transparent px-3 text-start text-ui font-medium text-ink-muted no-underline',
     'hover:bg-muted hover:text-ink',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
     active &&

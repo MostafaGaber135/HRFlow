@@ -9,6 +9,7 @@ import {
   type LeaveRequestDetail,
   type LeaveRequestList,
   type PendingApprovals,
+  type RoleSummary,
   type SessionUser,
 } from '@hrflow/shared';
 import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -409,5 +410,39 @@ describe('attachments', () => {
     expect(request.attachment?.name).toBe('evil.pdf');
     await testApp.http.get(`/api/leave/requests/${request.id}/attachment`).expect(401);
     await testApp.http.post('/api/leave/requests').attach('attachment', PDF, 'a.pdf').expect(401);
+  });
+});
+
+describe('approvals by permission', () => {
+  /** Gives the managers of their own company exactly `permissions`. */
+  async function reviewerWith(permissions: string[]) {
+    const company = await signUpCompany(testApp, { companyName: 'Leave permissions' });
+    const token = { Authorization: `Bearer ${company.session.accessToken}` };
+    const roles = (await testApp.http.get('/api/roles').set(token).expect(200))
+      .body as RoleSummary[];
+    const roleId = roles.find((role) => role.key === 'manager')?.id;
+    await testApp.http
+      .put('/api/roles/permissions')
+      .set(token)
+      .send({ roles: [{ roleId, permissions }] })
+      .expect(200);
+    await created(await person(company, 'employee'));
+    return person(company, 'manager');
+  }
+
+  it('opens the queue and the request to someone with lv.all alone', async () => {
+    const reviewer = await reviewerWith(['lv.all']);
+    const queue = (await get(reviewer, '/approvals').expect(200)).body as PendingApprovals;
+    expect(queue.total).toBe(1);
+    const id = queue.items[0]?.id ?? '';
+    await get(reviewer, `/requests/${id}`).expect(200);
+    await post(reviewer, `/approvals/${id}/approve`).expect(200);
+  });
+
+  it('limits lv.team alone to the reviewer’s own team, and refuses everyone else', async () => {
+    const reviewer = await reviewerWith(['lv.team']);
+    const queue = (await get(reviewer, '/approvals').expect(200)).body as PendingApprovals;
+    expect(queue.total).toBe(0);
+    await get(await reviewerWith(['lv.req']), '/approvals').expect(403);
   });
 });

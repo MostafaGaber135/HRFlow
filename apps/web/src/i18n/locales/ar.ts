@@ -125,6 +125,7 @@ export const ar = {
     toggleSidebar: 'طي القائمة',
     language: 'اللغة',
     alerts: 'الإشعارات',
+    more: 'المزيد',
     signOut: 'تسجيل الخروج',
     groupOverview: 'نظرة عامة',
     groupAdministration: 'الإدارة',

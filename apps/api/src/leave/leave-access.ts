@@ -3,7 +3,7 @@
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
-/** Requests the actor reviews (lv.team, which the routes also require; lv.all widens it). */
+/** Requests the actor reviews (lv.team: your own team; lv.all: everyone). */
 export function reviewableBy(actor: AuthenticatedUser): Prisma.LeaveRequestWhereInput {
   return {
     userId: { not: actor.id },
@@ -14,5 +14,6 @@ export function reviewableBy(actor: AuthenticatedUser): Prisma.LeaveRequestWhere
 
 export function visibleTo(actor: AuthenticatedUser): Prisma.LeaveRequestWhereInput {
   const own: Prisma.LeaveRequestWhereInput = { userId: actor.id };
-  return actor.permissions.has('lv.team') ? { OR: [own, reviewableBy(actor)] } : own;
+  const reviews = actor.permissions.has('lv.team') || actor.permissions.has('lv.all');
+  return reviews ? { OR: [own, reviewableBy(actor)] } : own;
 }

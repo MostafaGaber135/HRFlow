@@ -50,6 +50,12 @@ async function fixedBoxes(page: Page, phone: boolean) {
   return [await page.locator('header').boundingBox(), await edge.boundingBox()];
 }
 
+/** The shell clips what does not fit, so the last sidebar row must really be inside. */
+async function expectSignOutInside(page: Page, height: number): Promise<void> {
+  const box = await page.locator('aside > button').last().boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
+}
+
 for (const viewport of VIEWPORTS)
   for (const { path, role } of ROUTES)
     test(`${path} (${role}) scrolls only <main> at ${String(viewport.width)}x${String(viewport.height)}`, async ({
@@ -67,6 +73,7 @@ for (const viewport of VIEWPORTS)
       expect(report.scrollers.filter((scroller) => scroller !== 'main')).toEqual([]);
 
       const phone = viewport.width <= PHONE_MAX_WIDTH;
+      if (!phone) await expectSignOutInside(page, viewport.height);
       const before = await fixedBoxes(page, phone);
       const last = before[1];
       expect((last?.y ?? 0) + (last?.height ?? 0)).toBe(viewport.height);
