@@ -15,6 +15,7 @@ const TEST_TIMEOUT_MS = 90_000;
 
 export default defineConfig({
   testDir: './e2e/real',
+  globalTeardown: './e2e/real/delete-mail.ts',
   timeout: TEST_TIMEOUT_MS,
   forbidOnly: Boolean(process.env.CI),
   reporter: [['list']],
