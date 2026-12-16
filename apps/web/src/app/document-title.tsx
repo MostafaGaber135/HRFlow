@@ -9,7 +9,6 @@ const PUBLIC_TITLES = {
   '/login': 'auth:signIn',
   '/signup': 'auth:createCompany',
   '/forgot-password': 'auth:forgotTitle',
-  '/reset-password': 'auth:resetTitle',
   '/accept-invite': 'auth:inviteTitle',
   '/terms': 'legal:termsTitle',
   '/privacy': 'legal:privacyTitle',

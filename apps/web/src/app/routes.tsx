@@ -1,16 +1,21 @@
 // Auth and signed-in routes. /login and /signup send a signed-in user to their first screen; the "app"
 // layout restores the session from the refresh cookie first; each page then needs its menu item's permission.
+import { emailSchema } from '@hrflow/shared';
 import {
   createRoute,
   redirect,
   useParams,
+  useRouterState,
   useSearch,
   type AnyRoute,
   type RouteComponent,
 } from '@tanstack/react-router';
 import { SplashScreen } from '@/components/hr/splash-screen';
 import { ensureSession } from '@/features/auth/api/auth-api';
-import type { LinkHistoryState, LinkPath } from '@/features/auth/pages/set-password-page';
+import type {
+  PasswordHistoryState,
+  PasswordPath,
+} from '@/features/auth/pages/password-by-code-page';
 import { safeRedirectPath } from '@/features/auth/redirect';
 import type { RequestListPath } from '@/features/leave/pages/request-detail-page';
 import { useSessionStore } from '@/features/auth/session-store';
@@ -19,10 +24,9 @@ import { homePathFor, permissionsForPath, type AppPath } from '@/features/shell/
 
 import {
   AppShell,
-  ForgotPasswordPage,
   LegalPage,
+  PasswordByCodePage,
   RequestDetailPage,
-  SetPasswordPage,
   SignInPage,
   SignUpPage,
 } from './lazy-pages';
@@ -41,20 +45,31 @@ async function redirectSignedIn(): Promise<void> {
 
 /** Forgotten passwords and invites. Open to everyone, also while somebody is signed in on this browser. */
 export function createPasswordRoutes<Root extends AnyRoute>(rootRoute: Root) {
-  const forgotPassword = createRoute({
+  // Where links in e-mails from before the codes lead; their secrets no longer open anything.
+  const formerResetLink = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/forgot-password',
-    component: ForgotPasswordPage,
+    path: '/reset-password',
+    beforeLoad: () => {
+      throw redirect({ to: '/forgot-password', replace: true });
+    },
   });
   return [
-    forgotPassword,
-    createLinkRoute(rootRoute, '/reset-password'),
-    createLinkRoute(rootRoute, '/accept-invite'),
+    createPasswordRoute(rootRoute, '/forgot-password'),
+    createPasswordRoute(rootRoute, '/accept-invite'),
+    formerResetLink,
   ] as const;
 }
 
-/** Page opened from an e-mail. The secret after "#" moves out of the address bar into this tab's history entry. */
-function createLinkRoute<Root extends AnyRoute, const Path extends LinkPath>(
+function addressIn(hash: string): string {
+  try {
+    return emailSchema.catch('').parse(decodeURIComponent(hash));
+  } catch {
+    return '';
+  }
+}
+
+/** Opened from an e-mail, the address after "#" moves out of the address bar into this tab's history entry. */
+function createPasswordRoute<Root extends AnyRoute, const Path extends PasswordPath>(
   rootRoute: Root,
   path: Path,
 ) {
@@ -63,10 +78,16 @@ function createLinkRoute<Root extends AnyRoute, const Path extends LinkPath>(
     path,
     beforeLoad: ({ location }) => {
       if (!location.hash) return;
-      const state: LinkHistoryState = { linkToken: location.hash };
+      const state: PasswordHistoryState = { email: addressIn(location.hash) };
       throw redirect({ to: path, replace: true, state: state as object });
     },
-    component: () => <SetPasswordPage path={path} />,
+    component: function PasswordRoute() {
+      // A second mail opened in the same tab starts over with its own address.
+      const key = useRouterState({
+        select: ({ location }) => (location.state as PasswordHistoryState).email,
+      });
+      return <PasswordByCodePage key={key} path={path} />;
+    },
   });
 }
 

@@ -15,6 +15,7 @@ function signInWith(permissions: (typeof DEFAULT_ROLE_PERMISSIONS)['admin']) {
       role: { key: 'employee', name: { ar: 'موظف', en: 'Employee' } },
       permissions: [...permissions],
       company: { id: '00000000-0000-4000-8000-000000000002', name: { ar: 'ش', en: 'C' } },
+      locale: null,
     },
   });
 }

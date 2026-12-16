@@ -14,6 +14,7 @@ import {
   summaryOf,
   todayAttendance,
 } from './attendance-fixtures';
+import { codeFlowResponse } from './account-fixtures';
 import { SAMPLE_EMPLOYEE_LIST, SAMPLE_FORM_OPTIONS } from './employee-fixtures';
 import {
   AHMED_FORM_OPTIONS,
@@ -81,6 +82,8 @@ function sessionFor(role: RoleKey): Session {
       role: { key: role, name: DEFAULT_ROLE_NAMES[role] },
       permissions: [...DEFAULT_ROLE_PERMISSIONS[role]],
       company: COMPANY,
+      // Nothing saved yet, so every picture keeps the language it asks for.
+      locale: null,
     },
   };
 }
@@ -175,6 +178,9 @@ export async function mockApi(
           ? json(route, 200, sessionFor(role))
           : json(route, 401, { error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
       }
+      const codeFlow = codeFlowResponse(route, path, sessionFor(role ?? 'admin'));
+      if (codeFlow) return codeFlow;
+      if (path === '/api/me/preferences') return route.fulfill({ status: 204 });
       if (!role) return json(route, 404, { error: 'Not found.', code: 'NOT_FOUND' });
       const reply =
         notificationResponse(route, path, role, scenario) ??

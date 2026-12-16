@@ -10,13 +10,9 @@ export const SignUpPage = lazyRouteComponent(
   () => import('@/features/auth/pages/sign-up-page'),
   'SignUpPage',
 );
-export const ForgotPasswordPage = lazyRouteComponent(
-  () => import('@/features/auth/pages/forgot-password-page'),
-  'ForgotPasswordPage',
-);
-export const SetPasswordPage = lazyRouteComponent(
-  () => import('@/features/auth/pages/set-password-page'),
-  'SetPasswordPage',
+export const PasswordByCodePage = lazyRouteComponent(
+  () => import('@/features/auth/pages/password-by-code-page'),
+  'PasswordByCodePage',
 );
 export const LegalPage = lazyRouteComponent(
   () => import('@/features/legal/pages/legal-page'),
