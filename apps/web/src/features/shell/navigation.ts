@@ -9,7 +9,7 @@ import {
   LayoutDashboard,
   Plus,
   ShieldCheck,
-  SlidersHorizontal,
+  SlidersVertical,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -95,7 +95,7 @@ const ITEMS = {
   settings: {
     path: '/admin/settings',
     labelKey: 'settings',
-    icon: SlidersHorizontal,
+    icon: SlidersVertical,
     permissions: ['co.set', 'lv.pol'],
   },
 } as const satisfies Record<string, NavItem>;

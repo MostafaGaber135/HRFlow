@@ -19,9 +19,8 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { formatIsoDate } from '@/lib/calendar-format';
 import { dateTicks, rateTicks } from '../trend-scale';
 
-/** The design draws the chart in a 720 by 280 box with these gutters. */
-const ASPECT_RATIO = 720 / 280;
-const MIN_HEIGHT = 200;
+/** The design draws the chart in a 720 by 280 box with these gutters; on phones it stays at least 200px high. */
+const PLOT_BOX = 'aspect-[18/7] min-h-50 w-full';
 const MARGIN = { top: 20, left: 0, right: 0, bottom: 0 };
 const EDGE = 20;
 const RATE_AXIS_WIDTH = 44;
@@ -47,10 +46,10 @@ function TrendTooltip({ active, payload, label }: TooltipContentProps) {
   );
 }
 
-function RateLabel({ y, payload, rtl, edge }: YAxisTickContentProps & TickPlace) {
+function RateLabel({ x, y, payload, rtl }: YAxisTickContentProps & { rtl: boolean }) {
   return (
     <text
-      x={rtl ? `calc(100% - ${String(edge - RATE_LABEL_GAP)}px)` : edge - RATE_LABEL_GAP}
+      x={Number(x) + (rtl ? RATE_LABEL_GAP : -RATE_LABEL_GAP)}
       y={Number(y) + LABEL_BASELINE_SHIFT}
       direction="ltr"
       textAnchor={rtl ? 'start' : 'end'}
@@ -61,21 +60,10 @@ function RateLabel({ y, payload, rtl, edge }: YAxisTickContentProps & TickPlace)
   );
 }
 
-interface TickPlace {
-  rtl: boolean;
-  edge: number;
-}
-
-function DateLabel({ x, payload }: XAxisTickContentProps) {
+function DateLabel({ x, y, payload }: XAxisTickContentProps) {
   const { locale } = useLocale();
   return (
-    <text
-      x={x}
-      dy={DATE_LABEL_BASELINE}
-      y="calc(100% - 34px)"
-      textAnchor="middle"
-      className={LABEL_CLASS}
-    >
+    <text x={x} y={Number(y) + DATE_LABEL_BASELINE} textAnchor="middle" className={LABEL_CLASS}>
       {formatIsoDate(String(payload.value), locale, true)}
     </text>
   );
@@ -104,13 +92,20 @@ function LastDayDot({ cx, cy, value }: { cx: number; cy: number; value: number }
   );
 }
 
-const HIDDEN_LINES = { interval: 0, axisLine: false, tickLine: false } as const;
+/** Every tick is drawn, without marks, and labels are placed from the edge of the plot itself. */
+const BARE_AXIS = {
+  interval: 0,
+  axisLine: false,
+  tickLine: false,
+  tickSize: 0,
+  tickMargin: 0,
+} as const;
 
 // Plain functions, not components: Recharts looks for its own axis elements among the chart's children.
 function dateAxis(trend: Trend, rtl: boolean) {
   return (
     <XAxis
-      {...HIDDEN_LINES}
+      {...BARE_AXIS}
       dataKey="date"
       reversed={rtl}
       height={DATE_AXIS_HEIGHT}
@@ -123,14 +118,12 @@ function dateAxis(trend: Trend, rtl: boolean) {
 function rateAxis(ticks: number[], rtl: boolean) {
   return (
     <YAxis
-      {...HIDDEN_LINES}
+      {...BARE_AXIS}
       orientation={rtl ? 'right' : 'left'}
       width={RATE_AXIS_WIDTH}
       domain={[ticks[0] ?? 0, 100]}
       ticks={ticks}
-      tick={(props: YAxisTickContentProps) => (
-        <RateLabel {...props} rtl={rtl} edge={RATE_AXIS_WIDTH} />
-      )}
+      tick={(props: YAxisTickContentProps) => <RateLabel {...props} rtl={rtl} />}
     />
   );
 }
@@ -148,8 +141,8 @@ export function TrendChart({ trend }: { trend: Trend }) {
       <g key={key} />
     );
   return (
-    <div role="group" aria-label={t('trendChart')}>
-      <ResponsiveContainer width="100%" aspect={ASPECT_RATIO} minHeight={MIN_HEIGHT}>
+    <div role="group" aria-label={t('trendChart')} className={PLOT_BOX}>
+      <ResponsiveContainer width="100%" height="100%">
         <LineChart data={trend} margin={{ ...MARGIN, [rtl ? 'left' : 'right']: EDGE }}>
           <CartesianGrid vertical={false} className="stroke-border" stroke="inherit" />
           {dateAxis(trend, rtl)}
