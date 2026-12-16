@@ -12,10 +12,10 @@ import {
 } from '@/features/leave/pages/request-detail-page';
 import { AppShell } from '@/features/shell/components/app-shell';
 import { useSessionStore } from '@/features/auth/session-store';
-import { can } from '@/features/authorization/can';
+import { canAny } from '@/features/authorization/can';
 import {
   homePathFor,
-  permissionForPath,
+  permissionsForPath,
   type AppPath,
   type ShellLabelKey,
 } from '@/features/shell/navigation';
@@ -75,10 +75,10 @@ export function createAppLayoutRoute<Root extends AnyRoute>(rootRoute: Root) {
  * like its menus, a user only ever sees the destinations they may use. The API refuses the data regardless.
  */
 export function requirePermissionFor(path: AppPath): () => void {
-  const permission = permissionForPath(path);
+  const required = permissionsForPath(path);
   return () => {
     const permissions = useSessionStore.getState().session?.user.permissions;
-    if (can(permissions, permission)) return;
+    if (canAny(permissions, required)) return;
     const home = permissions ? homePathFor(permissions) : undefined;
     throw redirect({ to: home && home !== path ? home : '/login' });
   };

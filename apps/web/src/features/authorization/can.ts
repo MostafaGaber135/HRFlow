@@ -11,6 +11,14 @@ export function can(
   return permissions !== undefined && keys.every((key) => permissions.includes(key));
 }
 
+/** True when at least one key is granted. */
+export function canAny(
+  permissions: readonly PermissionKey[] | undefined,
+  keys: readonly PermissionKey[],
+): boolean {
+  return permissions !== undefined && keys.some((key) => permissions.includes(key));
+}
+
 /** Re-renders when the signed-in user's permissions change (for example after a refresh). */
 export function useCan(...keys: [PermissionKey, ...PermissionKey[]]): boolean {
   const permissions = useSessionStore((state) => state.session?.user.permissions);

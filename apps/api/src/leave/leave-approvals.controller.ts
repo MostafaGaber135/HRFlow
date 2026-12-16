@@ -1,4 +1,4 @@
-// /api/leave/approvals (lv.team): the pending queue, the sidebar count and the two decisions. lv.all widens the
+// /api/leave/approvals (lv.team or lv.all): the pending queue, the sidebar count and the two decisions. lv.all widens the
 // queue from your own team to the whole company; rejecting needs a comment.
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import {
@@ -11,7 +11,7 @@ import {
   type PendingCount,
 } from '@hrflow/shared';
 import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.js';
-import { RequirePermissions } from '../authorization/authorization-policy.js';
+import { RequireAnyPermission } from '../authorization/authorization-policy.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { LeaveApprovalsService } from './leave-approvals.service.js';
 import { LeaveRequestsService } from './leave-requests.service.js';
@@ -19,7 +19,7 @@ import { LeaveRequestsService } from './leave-requests.service.js';
 const idPipe = new ZodValidationPipe(leaveRequestIdSchema);
 
 @Controller('leave/approvals')
-@RequirePermissions('lv.team')
+@RequireAnyPermission('lv.team', 'lv.all')
 export class LeaveApprovalsController {
   constructor(
     private readonly approvals: LeaveApprovalsService,

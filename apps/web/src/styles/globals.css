@@ -4,6 +4,8 @@
 @import './fonts.css';
 @import './tokens.css';
 
+/* Laptop windows too short for the full-height menu rows. */
+@custom-variant short (@media (max-height: 780px));
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /* Same names as docs/design/implementation.md; `inline` makes utilities read the token variable directly. */

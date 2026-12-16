@@ -120,6 +120,7 @@ export const en = {
     toggleSidebar: 'Toggle sidebar',
     language: 'Language',
     alerts: 'Alerts',
+    more: 'More',
     signOut: 'Sign out',
     groupOverview: 'Overview',
     groupAdministration: 'Administration',

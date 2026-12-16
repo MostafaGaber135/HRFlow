@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IS_PUBLIC } from '../src/auth/public.decorator.js';
 import {
   ANY_AUTHENTICATED,
+  ANY_OF_PERMISSIONS,
   REQUIRED_PERMISSIONS,
 } from '../src/authorization/authorization-policy.js';
 import {
@@ -68,9 +69,12 @@ describe('route policies', () => {
           const handler: unknown = (prototype as Record<string, unknown>)[name];
           if (typeof handler !== 'function' || !Reflect.hasMetadata('path', handler)) return [];
           const targets = [handler, wrapper.metatype as Type];
-          const declared = [IS_PUBLIC, REQUIRED_PERMISSIONS, ANY_AUTHENTICATED].some(
-            (key) => reflector.getAllAndOverride<unknown>(key, targets) !== undefined,
-          );
+          const declared = [
+            IS_PUBLIC,
+            REQUIRED_PERMISSIONS,
+            ANY_OF_PERMISSIONS,
+            ANY_AUTHENTICATED,
+          ].some((key) => reflector.getAllAndOverride<unknown>(key, targets) !== undefined);
           return declared ? [] : [`${wrapper.name}.${name}`];
         });
       });
