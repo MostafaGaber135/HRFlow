@@ -1,13 +1,24 @@
 // Sign-in with one generic failure for wrong email, wrong password or inactive account (no enumeration),
 // per-IP rate limits and a per-email lock after repeated failures, applied to unknown emails too.
 import { Injectable } from '@nestjs/common';
-import type { SignInInput } from '@hrflow/shared';
+import type { Locale, OtpChallenge, SignInInput } from '@hrflow/shared';
 import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
+import type { User } from '../generated/prisma/client.js';
+import { MailQueue } from '../mail/mail.queue.js';
+import { OtpService } from '../otp/otp.service.js';
 import { RateLimiter } from '../security/rate-limiter.js';
 import { AUTH_RATE_RULES, throttleKeys } from './auth-throttle.js';
 import { PasswordHasher } from './password-hasher.js';
+import { RegistrationService } from './registration.service.js';
 import { SessionService, type StartedSession } from './session.service.js';
+
+export interface SignInOrigin {
+  clientIp: string;
+  device: string | null;
+  /** Saved as the person's own when they have none yet. */
+  locale: Locale;
+}
 
 @Injectable()
 export class SignInService {
@@ -16,20 +27,44 @@ export class SignInService {
     private readonly hasher: PasswordHasher,
     private readonly limiter: RateLimiter,
     private readonly sessions: SessionService,
+    private readonly registrations: RegistrationService,
+    private readonly otp: OtpService,
+    private readonly mails: MailQueue,
   ) {}
 
-  async signIn(input: SignInInput, clientIp: string): Promise<StartedSession> {
-    await this.guardAgainstFlooding(input.email, clientIp);
-    const user = await this.prisma.user.findUnique({
-      where: { email: input.email },
-      select: { id: true, companyId: true, passwordHash: true, status: true },
+  /** A session, or a challenge when the password is right but the address was never confirmed. */
+  async signIn(
+    input: SignInInput,
+    { clientIp, device, locale }: SignInOrigin,
+  ): Promise<StartedSession | OtpChallenge> {
+    const { email, password, remember } = input;
+    await this.guardAgainstFlooding(email, clientIp);
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    const registration = await this.prisma.pendingRegistration.findFirst({
+      where: { email, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
     });
-    const passwordMatches = await this.hasher.verifyOrBurn(user?.passwordHash, input.password);
-    if (!user || !passwordMatches || user.status !== 'active') {
-      return this.failAttempt(input.email, clientIp);
-    }
-    await this.limiter.reset(throttleKeys.signInEmail(input.email));
-    return this.sessions.start({ userId: user.id, companyId: user.companyId }, input.remember);
+    const account = user ?? registration;
+    const passwordMatches = await this.hasher.verifyOrBurn(account?.passwordHash, password);
+    if (!account || !passwordMatches || (user && user.status !== 'active'))
+      return this.failAttempt(email, clientIp);
+    await this.limiter.reset(throttleKeys.signInEmail(email));
+    if (!('companyId' in account)) return this.registrations.sendCode(account, clientIp);
+    if (!account.emailVerifiedAt) return this.startVerification(account, locale, clientIp);
+    const { id: userId, companyId } = account;
+    if (!account.locale) await this.prisma.user.update({ where: { id: userId }, data: { locale } });
+    return this.sessions.start({ userId, companyId }, { persistent: remember, device });
+  }
+
+  private async startVerification(
+    { id: userId, email }: User,
+    locale: Locale,
+    clientIp: string,
+  ): Promise<OtpChallenge> {
+    const request = { purpose: 'verify_email' as const, email, locale, userId };
+    const challenge = await this.otp.open(request, clientIp);
+    await this.mails.add({ kind: 'otp', challengeId: challenge.challengeId });
+    return challenge;
   }
 
   private async guardAgainstFlooding(email: string, clientIp: string): Promise<void> {

@@ -1,6 +1,12 @@
 // Integration tests for /api/auth against real Postgres and Redis: sign-up, sign-in, lockout, refresh
 // rotation with reuse detection, sign-out, CSRF and the error shape. Each case maps to a security checklist item.
-import { AUTH_COOKIE_NAMES, CSRF_HEADER_NAME, PERMISSION_KEYS, type Session } from '@hrflow/shared';
+import {
+  AUTH_COOKIE_NAMES,
+  CSRF_HEADER_NAME,
+  PERMISSION_KEYS,
+  type Session,
+  type SignUpInput,
+} from '@hrflow/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { REPEAT_GRACE_SECONDS } from '../src/auth/refresh-token.service.js';
 import {
@@ -52,12 +58,8 @@ describe('company sign-up', () => {
   });
 
   it('sets the refresh cookie httpOnly, Secure, SameSite=Strict and limited to /api/auth', async () => {
-    const response = await testApp.http
-      .post('/api/auth/sign-up')
-      .set('X-Forwarded-For', uniqueClientIp())
-      .send(signUpInput())
-      .expect(201);
-    testApp.trackCompany((response.body as Session).user.company.id);
+    const { email } = await signUpCompany(testApp);
+    const response = await signIn(email, TEST_PASSWORD).expect(200);
     const refresh = cookiesOf(response).get(AUTH_COOKIE_NAMES.refreshToken);
     expect(refresh?.attributes).toMatch(/HttpOnly/i);
     expect(refresh?.attributes).toMatch(/Secure/i);
@@ -77,35 +79,19 @@ describe('company sign-up', () => {
 
   it('ignores a companyId sent by the client', async () => {
     const victim = await signUpCompany(testApp);
-    const response = await testApp.http
-      .post('/api/auth/sign-up')
-      .set('X-Forwarded-For', uniqueClientIp())
-      .send({ ...signUpInput(), companyId: victim.session.user.company.id })
-      .expect(201);
-    const attacker = response.body as Session;
-    testApp.trackCompany(attacker.user.company.id);
-    expect(attacker.user.company.id).not.toBe(victim.session.user.company.id);
-  });
-
-  it('refuses a second account with the same email', async () => {
-    const { email } = await signUpCompany(testApp);
-    const response = await testApp.http
-      .post('/api/auth/sign-up')
-      .set('X-Forwarded-For', uniqueClientIp())
-      .send(signUpInput({ email }))
-      .expect(409);
-    expect(response.body).toEqual({ error: expect.any(String) as string, code: 'EMAIL_TAKEN' });
+    const companyId = victim.session.user.company.id;
+    const attacker = await signUpCompany(testApp, { companyId } as Partial<SignUpInput>);
+    expect(attacker.session.user.company.id).not.toBe(companyId);
   });
 
   it('rate-limits sign-ups per IP address', async () => {
     const clientIp = uniqueClientIp();
     for (let attempt = 0; attempt < SIGN_UPS_PER_IP; attempt += 1) {
-      const response = await testApp.http
+      await testApp.http
         .post('/api/auth/sign-up')
         .set('X-Forwarded-For', clientIp)
         .send(signUpInput())
-        .expect(201);
-      testApp.trackCompany((response.body as Session).user.company.id);
+        .expect(202);
     }
     const blocked = await testApp.http
       .post('/api/auth/sign-up')
