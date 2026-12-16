@@ -39,6 +39,12 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
     maxPercent: 2.3,
     reason: `${ARABIC_PNG_FONT_BUILD} 2.12%; the app is within 1% of the prototype in Arabic (ar-dark).`,
   },
+  '03-EmployeeHome.ar-light': {
+    maxPercent: 1.1,
+    reason:
+      'The count on the bell is smaller and sits on the icon corner with a ring, as asked for in phase 9, which adds ' +
+      'to the different Arabic font build of this PNG.',
+  },
   '03-EmployeeHome.en-dark': {
     maxPercent: 2.5,
     reason:
