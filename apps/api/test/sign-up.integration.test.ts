@@ -201,6 +201,22 @@ describe('signing in before the address is confirmed', () => {
   const signIn = (email: string, password: string) =>
     post('sign-in', { email, password, remember: false, locale: 'ar' });
 
+  it('does not tell whether an address has an account after signing up with it', async () => {
+    const { email } = await signUpCompany(testApp);
+    const password = 'the-password-of-a-stranger';
+    const answers = [];
+    for (const address of [email, uniqueEmail('stranger')]) {
+      await testApp.skipResendWait(address);
+      await start({ email: address, password });
+      await testApp.skipResendWait(address);
+      const answer = await post('sign-in', { email: address, password, remember: false });
+      answers.push([answer.status, Object.keys(answer.body as object)]);
+    }
+    expect(answers[0]).toEqual(answers[1]);
+    expect(answers[0]?.[0]).toBe(200);
+    expect(codesSentTo(testApp, email)).toHaveLength(1);
+  });
+
   it('continues the sign-up, but only with the right password', async () => {
     const { input } = await start();
     await codeFor(testApp, input.email);
