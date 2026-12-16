@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { useTheme } from '@/app/providers/theme-provider';
+import { SplashScreen } from '@/components/hr/splash-screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -227,6 +228,7 @@ export function DesignSystemPage() {
           <DataTablePreview />
           <ToastPreview />
           <SidebarPreview />
+          <SplashScreen area />
         </div>
       </div>
     </main>

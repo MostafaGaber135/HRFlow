@@ -8,6 +8,7 @@ import {
   type AnyRoute,
   type RouteComponent,
 } from '@tanstack/react-router';
+import { SplashScreen } from '@/components/hr/splash-screen';
 import { ensureSession } from '@/features/auth/api/auth-api';
 import type { LinkHistoryState, LinkPath } from '@/features/auth/pages/set-password-page';
 import { safeRedirectPath } from '@/features/auth/redirect';
@@ -26,6 +27,11 @@ import {
 } from './lazy-pages';
 
 const FALLBACK_PATH = '/home';
+
+/** Inside the shell only the page part waits; the menu stays usable. */
+function PagePending() {
+  return <SplashScreen area />;
+}
 
 async function redirectSignedIn(): Promise<void> {
   const session = await ensureSession();
@@ -128,6 +134,7 @@ export function createPageRoute<Layout extends AnyRoute, const Path extends AppP
     getParentRoute: () => layout,
     path,
     beforeLoad: requirePermissionFor(path),
+    pendingComponent: PagePending,
     component,
   });
 }
@@ -141,6 +148,7 @@ export function createRequestRoute<Layout extends AnyRoute, const List extends R
     getParentRoute: () => layout,
     path: `${list}/$requestId`,
     beforeLoad: requirePermissionFor(list),
+    pendingComponent: PagePending,
     component: function RequestDetailRoute() {
       const { requestId } = useParams({ strict: false });
       return <RequestDetailPage requestId={requestId ?? ''} list={list} />;

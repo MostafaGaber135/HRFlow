@@ -1,0 +1,129 @@
+/* The branded loading screen. Plain CSS on the design tokens, because splash-plugin.ts also puts it inside index.html,
+   where it paints before the app's own style sheet has arrived. */
+.splash {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  box-sizing: border-box;
+  padding: var(--space-6);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+}
+.splash-area {
+  min-height: 60dvh;
+}
+/* Waits a moment: when the app is ready at once, only the background was ever there. */
+.splash-body {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  animation: splash-in 0.24s 0.14s ease-out both;
+}
+.splash-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-xl);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.splash-mark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--primary);
+  animation: splash-ring 1.8s ease-out infinite;
+}
+.splash-mark svg {
+  width: 34px;
+  height: 34px;
+}
+.splash-name {
+  font-size: 24px;
+  line-height: 34px;
+  font-weight: 700;
+}
+.splash-track {
+  width: 120px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--primary-soft);
+  overflow: hidden;
+}
+.splash-track i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  animation: splash-slide 1.2s ease-in-out infinite alternate;
+}
+[dir='rtl'] .splash-track i {
+  animation-name: splash-slide-rtl;
+}
+.splash-words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+html[lang='ar'] .splash-words [lang='en'],
+html:not([lang='ar']) .splash-words [lang='ar'] {
+  display: none;
+}
+.splash-leaving {
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+  pointer-events: none;
+}
+@keyframes splash-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes splash-ring {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+@keyframes splash-slide {
+  to {
+    transform: translateX(150%);
+  }
+}
+@keyframes splash-slide-rtl {
+  to {
+    transform: translateX(-150%);
+  }
+}
+/* Calm version: the mark, the name and a full bar, all still. */
+@media (prefers-reduced-motion: reduce) {
+  .splash-mark::before {
+    display: none;
+  }
+  .splash-body,
+  .splash-track i {
+    animation: none;
+  }
+  .splash-track i {
+    width: 100%;
+  }
+  .splash-leaving {
+    transition: none;
+  }
+}
