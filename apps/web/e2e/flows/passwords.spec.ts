@@ -1,83 +1,128 @@
-// Forgotten passwords and invites against a mocked API: the same answer for every address, the link's secret
-// leaves the address bar, a used link explains itself, and an admin can send a link from the employee's menu.
+// Codes by e-mail against a mocked API: sign-up, unconfirmed sign-in, forgotten password and invite; a wrong code
+// explains itself, a new one waits a minute, and links from e-mails carry no secret.
 import { expect, test, type Page } from '@playwright/test';
+import { CHALLENGE, SAMPLE_CODE, WRONG_CODE } from '../visual/account-fixtures';
+import { openAccountStep, typeCode } from '../visual/account-steps';
 import { mockApi } from '../visual/screen-fixtures';
 
-const PHONE = { width: 360, height: 640 };
 const NEW_PASSWORD = 'a-brand-new-password';
 
-async function mockPasswordApi(page: Page, path: 'forgot' | 'reset', status = 204) {
+/** Bodies sent to one endpoint; the shared mock still answers. */
+function bodiesOf(page: Page, path: string): unknown[] {
   const bodies: unknown[] = [];
-  await page.route(`**/api/auth/password/${path}`, (route) => {
-    bodies.push(route.request().postDataJSON());
-    const error = { error: 'gone', code: 'LINK_INVALID' };
-    return route.fulfill(
-      status === 204
-        ? { status }
-        : { status, contentType: 'application/json', body: JSON.stringify(error) },
-    );
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === `/api/auth/${path}`)
+      bodies.push(request.postDataJSON());
   });
   return bodies;
 }
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('hrflow.locale', 'en');
+    if (!localStorage.getItem('hrflow.locale')) localStorage.setItem('hrflow.locale', 'en');
   });
 });
 
-test('asking for a link gives one neutral answer', async ({ page }) => {
+test('a forgotten password: address, code, new password, sign-in', async ({ page }) => {
   await mockApi(page);
-  const sent = await mockPasswordApi(page, 'forgot');
+  const asked = bodiesOf(page, 'password/forgot');
+  const saved = bodiesOf(page, 'password/reset');
   await page.goto('/login');
   await page.getByRole('link', { name: 'Forgot password?' }).click();
-  await page.getByRole('button', { name: 'Send the link' }).click();
+  await expect(page.getByText("we'll send you a code")).toBeVisible();
+  await page.getByRole('button', { name: 'Send the code' }).click();
   await expect(page.getByText('Enter a valid email address.')).toBeVisible();
   await page.getByLabel('Email').fill('someone@nile-tech.example');
-  await page.getByRole('button', { name: 'Send the link' }).click();
-  await expect(page.getByRole('status')).toContainText(
-    'If someone@nile-tech.example has an account',
-  );
-  expect(sent).toEqual([{ email: 'someone@nile-tech.example' }]);
-  await page.getByRole('link', { name: 'Back to sign in' }).click();
-  await expect(page).toHaveURL(/\/login$/);
-});
-
-test('a reset link hides its secret, checks the password and leads to sign-in', async ({
-  page,
-}) => {
-  await mockApi(page);
-  const sent = await mockPasswordApi(page, 'reset');
-  await page.goto('/reset-password#secret-from-mail');
-  await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
-  expect(page.url()).not.toContain('secret');
+  await page.getByRole('button', { name: 'Send the code' }).click();
+  await expect(page.getByText(/someone@nile-tech\.example.* has an account/)).toBeVisible();
+  expect(asked).toEqual([{ email: 'someone@nile-tech.example', locale: 'en' }]);
+  await typeCode(page, SAMPLE_CODE);
   await page.getByLabel('New password').fill('short');
   await page.getByRole('button', { name: 'Save password' }).click();
-  expect(sent).toEqual([]);
-  await page.reload();
+  expect(saved).toEqual([]);
   await page.getByLabel('New password').fill(NEW_PASSWORD);
   await page.getByRole('button', { name: 'Save password' }).click();
-  await expect(page.getByText('Sign in with your new password.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Password saved' })).toBeVisible();
+  expect(saved).toEqual([expect.objectContaining({ password: NEW_PASSWORD, locale: 'en' })]);
+  await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/login$/);
-  expect(sent).toEqual([{ token: 'secret-from-mail', password: NEW_PASSWORD }]);
+  await expect(page.getByLabel('Email')).toHaveValue('someone@nile-tech.example');
 });
 
-test('a used invite says so, and a newer link in the same tab works', async ({ page }) => {
+test('a wrong code says so, empties the boxes and brings the cursor back', async ({ page }) => {
   await mockApi(page);
-  await mockPasswordApi(page, 'reset', 410);
-  await page.goto('/accept-invite#used');
-  await expect(page.getByRole('heading', { name: 'Welcome to HRFlow' })).toBeVisible();
-  await page.getByLabel('New password').fill(NEW_PASSWORD);
-  await page.getByRole('button', { name: 'Save password' }).click();
-  await expect(page.getByRole('alert')).toContainText('This link no longer works');
-  await page.goto('/accept-invite#newer');
+  await openAccountStep(page, 'forgot-code');
+  await typeCode(page, WRONG_CODE);
+  await expect(page.getByRole('alert')).toContainText('not correct');
+  await expect(page.getByLabel('Digit 1 of 6')).toBeFocused();
+  await expect(page.getByLabel('Digit 1 of 6')).toHaveValue('');
+  await page.getByLabel('Digit 1 of 6').press('ControlOrMeta+v');
+  await typeCode(page, SAMPLE_CODE);
   await expect(page.getByLabel('New password')).toBeVisible();
-  await page.goto('/login');
-  await page.goto('/accept-invite');
-  await expect(page.getByRole('link', { name: 'Send a new link' })).toBeVisible();
 });
 
-test('an admin sends a reset link from the employee menu', async ({ page }) => {
+test('another code can be asked for after a minute', async ({ page }) => {
+  await page.clock.install();
+  await mockApi(page);
+  const asked = bodiesOf(page, 'resend-code');
+  await openAccountStep(page, 'forgot-code');
+  await expect(page.getByRole('button', { name: /New code in/ })).toBeDisabled();
+  await page.clock.runFor(61_000);
+  await page.getByRole('button', { name: 'Send a new code' }).click();
+  await expect(page.getByText('A new code was sent')).toBeVisible();
+  await expect(page.getByRole('button', { name: /New code in/ })).toBeDisabled();
+  expect(asked).toEqual([{ challengeId: CHALLENGE.challengeId }]);
+});
+
+test('sign-up continues after the code, and going back keeps what was typed', async ({ page }) => {
+  await mockApi(page);
+  const asked = bodiesOf(page, 'sign-up');
+  await openAccountStep(page, 'sign-up-code');
+  await page.getByRole('button', { name: 'Change email' }).click();
+  await expect(page.getByLabel('Company name')).toHaveValue('Nile');
+  await page.getByLabel('Work email').fill('fixed@nile-tech.example');
+  await page.getByRole('button', { name: 'Create company account' }).click();
+  await expect(page.getByText(/fixed@nile-tech\.example/)).toBeVisible();
+  expect(asked).toHaveLength(2);
+  await typeCode(page, SAMPLE_CODE);
+  await expect(page).not.toHaveURL(/signup/);
+  await expect(page.getByText('Company account created')).toBeVisible();
+});
+
+test('signing in before confirming the address asks for the code', async ({ page }) => {
+  await mockApi(page);
+  await page.route('**/api/auth/sign-in', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ verification: CHALLENGE }),
+    }),
+  );
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('someone@nile-tech.example');
+  await page.getByRole('textbox', { name: 'Password' }).fill('the-right-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to sign in' }).click();
+  await expect(page.getByLabel('Email')).toHaveValue('someone@nile-tech.example');
+});
+
+test('an invite fills in the address and hides it from the address bar', async ({ page }) => {
+  await mockApi(page);
+  await openAccountStep(page, 'invite-email');
+  await expect(page.getByRole('heading', { name: 'Welcome to HRFlow' })).toBeVisible();
+  expect(page.url()).toMatch(/\/accept-invite$/);
+  await page.goto('/accept-invite#%E0%A4%A');
+  await expect(page.getByLabel('Email')).toHaveValue('');
+});
+
+test('old reset links lead to the new page', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/reset-password#old-secret');
+  await expect(page).toHaveURL(/\/forgot-password$/);
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+});
+
+test('an admin sends a reset mail from the employee menu', async ({ page }) => {
   await mockApi(page, 'admin');
   const sent: string[] = [];
   await page.route('**/api/employees/*/password-link', (route) => {
@@ -87,25 +132,29 @@ test('an admin sends a reset link from the employee menu', async ({ page }) => {
   await page.goto('/admin/employees');
   await page.getByRole('button', { name: 'Actions' }).nth(1).click();
   await page.getByRole('menuitem', { name: 'Reset password' }).click();
-  await expect(page.getByText('Reset link sent')).toBeVisible();
+  await expect(page.getByText('Reset email sent')).toBeVisible();
   expect(sent).toHaveLength(1);
 });
 
-for (const locale of ['ar', 'en'] as const)
-  test(`the password pages fit a small phone (${locale})`, async ({ page }) => {
-    await page.setViewportSize(PHONE);
-    await page.addInitScript((value) => {
-      localStorage.setItem('hrflow.locale', value);
-    }, locale);
-    await mockApi(page);
-    await mockPasswordApi(page, 'forgot');
-    for (const path of ['/forgot-password', '/reset-password#token', '/accept-invite']) {
-      await page.goto(path);
-      const button = page.locator('main').getByRole(path.endsWith('invite') ? 'link' : 'button');
-      await expect(button.last()).toBeInViewport({ ratio: 1 });
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollHeight - window.innerHeight,
-      );
-      expect(overflow).toBeLessThanOrEqual(0);
-    }
+test('the saved language wins after sign-in, and a new choice is saved at once', async ({
+  page,
+}) => {
+  await mockApi(page, 'admin');
+  const saved: unknown[] = [];
+  await page.route('**/api/me/preferences', (route) => {
+    saved.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
   });
+  await page.route('**/api/auth/refresh', async (route) => {
+    await route.fallback();
+  });
+  await page.goto('/dashboard');
+  await expect.poll(() => saved).toEqual([{ locale: 'en' }]);
+  await page
+    .getByRole('radio', { name: 'العربية' })
+    .or(page.getByRole('button', { name: 'العربية' }))
+    .first()
+    .click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect.poll(() => saved.at(-1)).toEqual({ locale: 'ar' });
+});

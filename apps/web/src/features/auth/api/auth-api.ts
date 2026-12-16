@@ -1,12 +1,20 @@
 // Calls to /api/auth and the token source the API client uses. Refreshes are single-flight: concurrent
 // 401s share one refresh request, and tabs take turns, because reusing a rotated token would end the session.
 import {
+  otpChallengeSchema,
+  passwordPassSchema,
   sessionSchema,
   sessionUserSchema,
-  type Session,
+  signInResultSchema,
   type ForgotPasswordInput,
+  type OtpChallenge,
+  type OtpCheckInput,
+  type OtpResendInput,
+  type PasswordPass,
   type PasswordResetInput,
+  type Session,
   type SignInInput,
+  type SignInResult,
   type SignUpInput,
 } from '@hrflow/shared';
 import { ApiRequestError, apiRequest, connectTokenSource } from '@/lib/api-client';
@@ -15,34 +23,39 @@ import { inTurn, reloadPage, showsSomeoneElse } from '../session-tabs';
 
 const SESSION_OVER_STATUSES: readonly number[] = [401, 403];
 
-export function signIn(input: SignInInput): Promise<Session> {
-  return apiRequest('/auth/sign-in', {
-    method: 'POST',
-    body: input,
-    schema: sessionSchema,
-    authenticated: false,
-  });
+const send = { method: 'POST', authenticated: false } as const;
+
+export function signIn(input: SignInInput): Promise<SignInResult> {
+  return apiRequest('/auth/sign-in', { ...send, body: input, schema: signInResultSchema });
 }
 
-export function signUp(input: SignUpInput): Promise<Session> {
-  return apiRequest('/auth/sign-up', {
-    method: 'POST',
-    body: input,
-    schema: sessionSchema,
-    authenticated: false,
-  });
+/** Sends a code; the account exists once `verifyEmail` confirms it. */
+export function signUp(input: SignUpInput): Promise<OtpChallenge> {
+  return apiRequest('/auth/sign-up', { ...send, body: input, schema: otpChallengeSchema });
+}
+
+export function verifyEmail(input: OtpCheckInput): Promise<Session> {
+  return apiRequest('/auth/verify-email', { ...send, body: input, schema: sessionSchema });
+}
+
+export function resendCode(input: OtpResendInput): Promise<OtpChallenge> {
+  return apiRequest('/auth/resend-code', { ...send, body: input, schema: otpChallengeSchema });
 }
 
 export function signOut(): Promise<undefined> {
   return apiRequest('/auth/sign-out', { method: 'POST', authenticated: false });
 }
 
-export function requestPasswordLink(input: ForgotPasswordInput): Promise<undefined> {
-  return apiRequest('/auth/password/forgot', { method: 'POST', body: input, authenticated: false });
+export function requestPasswordCode(input: ForgotPasswordInput): Promise<OtpChallenge> {
+  return apiRequest('/auth/password/forgot', { ...send, body: input, schema: otpChallengeSchema });
+}
+
+export function confirmPasswordCode(input: OtpCheckInput): Promise<PasswordPass> {
+  return apiRequest('/auth/password/verify', { ...send, body: input, schema: passwordPassSchema });
 }
 
 export function setPassword(input: PasswordResetInput): Promise<undefined> {
-  return apiRequest('/auth/password/reset', { method: 'POST', body: input, authenticated: false });
+  return apiRequest('/auth/password/reset', { ...send, body: input });
 }
 
 export function fetchCurrentUser() {

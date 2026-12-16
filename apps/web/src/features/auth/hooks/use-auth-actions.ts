@@ -1,14 +1,14 @@
-// Sign-in, sign-up and sign-out as TanStack Query mutations. Success stores the session in memory and
+// Entering and leaving the app, shared by sign-in, sign-up and the code step. Entering stores the session in memory and
 // moves to the user's first screen (or a safe ?redirect= target); sign-out also drops all cached data.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import type { Session } from '@hrflow/shared';
+import type { OtpCheckInput, Session } from '@hrflow/shared';
 import { useTranslation } from 'react-i18next';
 import { homePathFor } from '@/features/shell/navigation';
 import { notify } from '@/components/ui/toast';
 import { ApiRequestError } from '@/lib/api-client';
 import { errorKey } from '@/lib/known-error';
-import { signIn, signOut, signUp } from '../api/auth-api';
+import { signOut, verifyEmail } from '../api/auth-api';
 import { safeRedirectPath } from '../redirect';
 import { useSessionStore } from '../session-store';
 import { announceSession } from '../session-tabs';
@@ -16,7 +16,7 @@ import { announceSession } from '../session-tabs';
 const FALLBACK_PATH = '/home';
 const FIRST_SERVER_ERROR_STATUS = 500;
 
-function useEnterApp(redirect?: string) {
+export function useEnterApp(redirect?: string) {
   const navigate = useNavigate();
   const setSession = useSessionStore((state) => state.setSession);
   return (session: Session) => {
@@ -28,12 +28,12 @@ function useEnterApp(redirect?: string) {
   };
 }
 
-export function useSignIn(redirect?: string) {
-  return useMutation({ mutationFn: signIn, onSuccess: useEnterApp(redirect) });
-}
-
-export function useSignUp() {
-  return useMutation({ mutationFn: signUp, onSuccess: useEnterApp() });
+/** Confirms an address with the code from the e-mail and enters the app. */
+export function useConfirmEmail(redirect?: string) {
+  const enterApp = useEnterApp(redirect);
+  return async (input: OtpCheckInput) => {
+    enterApp(await verifyEmail(input));
+  };
 }
 
 /** The request may not have arrived: the cookie would sign the person in again on the next visit. */

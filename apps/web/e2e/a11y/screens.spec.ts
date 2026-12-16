@@ -12,8 +12,7 @@ const THIRD_PARTY = '.leaflet-container';
 
 const PASSWORD_PAGES: readonly ScreenCase[] = [
   { screen: 'ForgotPassword', path: '/forgot-password' },
-  { screen: 'ResetPassword', path: `/reset-password#${'a'.repeat(43)}` },
-  { screen: 'AcceptInvite', path: `/accept-invite#${'a'.repeat(43)}` },
+  { screen: 'AcceptInvite', path: '/accept-invite#someone%40example.test' },
   { screen: 'NotFound', path: '/no-such-page' },
 ];
 

@@ -9,7 +9,7 @@ import { AuthHero } from './auth-hero';
 
 function AuthTopBar() {
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-2.5 max-[340px]:gap-1">
       <div className="flex items-center gap-2.5">
         <BrandMark />
         <b className="text-brand leading-[1.2]">HRFlow</b>
@@ -22,8 +22,9 @@ function AuthTopBar() {
 }
 
 interface AuthLayoutProps {
-  title: string;
-  subtitle: string;
+  /** Left out when the content brings its own heading, e.g. a success state. */
+  title?: string;
+  subtitle?: string;
   /** For pages whose subtitle says what to do, not only what the product does. */
   keepSubtitle?: boolean;
   children: ReactNode;
@@ -43,14 +44,16 @@ export function AuthLayout({
         <AuthTopBar />
         <div className="m-auto w-110 max-w-full rounded-xl border border-border bg-surface p-(--auth-card-pad) shadow-md">
           {/* The gap belongs to the block, so it stays when a short screen hides the subtitle. */}
-          <header className="mb-(--auth-subtitle-gap) grid gap-1.5">
-            <h1 className="m-0 text-(length:--auth-title-size) leading-(--auth-title-leading) font-bold">
-              {title}
-            </h1>
-            <p data-compact-hide={keepSubtitle ? undefined : true} className="m-0 text-ink-muted">
-              {subtitle}
-            </p>
-          </header>
+          {title ? (
+            <header className="mb-(--auth-subtitle-gap) grid gap-1.5">
+              <h1 className="m-0 text-(length:--auth-title-size) leading-(--auth-title-leading) font-bold">
+                {title}
+              </h1>
+              <p data-compact-hide={keepSubtitle ? undefined : true} className="m-0 text-ink-muted">
+                {subtitle}
+              </p>
+            </header>
+          ) : null}
           {children}
         </div>
         {footer}

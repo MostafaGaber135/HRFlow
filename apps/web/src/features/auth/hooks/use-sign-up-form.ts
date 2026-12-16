@@ -1,13 +1,15 @@
 // Form state and submit for company sign-up, validated by the shared signUpSchema (locale is added on submit).
-// On success the user lands on their dashboard and sees the design's "Company account created" toast.
+// The account exists once the code from the e-mail is confirmed; then the person lands on their dashboard with the design's "Company account created" toast.
 import { zodResolver } from '@hookform/resolvers/zod';
-import { signUpSchema } from '@hrflow/shared';
+import { signUpSchema, type OtpCheckInput } from '@hrflow/shared';
+import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
 import { useLocale } from '@/app/providers/locale-provider';
 import { notify } from '@/components/ui/toast';
-import { useSignUp } from './use-auth-actions';
+import { signUp } from '../api/auth-api';
+import { useConfirmEmail } from './use-auth-actions';
 import { useServerErrors } from './use-server-errors';
 
 const signUpFormSchema = signUpSchema.omit({ locale: true });
@@ -28,7 +30,8 @@ export function useSignUpForm() {
       acceptTerms: true,
     },
   });
-  const signUp = useSignUp();
+  const request = useMutation({ mutationFn: signUp });
+  const confirmEmail = useConfirmEmail();
   const messages = {
     companyName: t('companyNameRequired'),
     fullName: t('fullNameRequired'),
@@ -38,13 +41,17 @@ export function useSignUpForm() {
   };
   const showServerError = useServerErrors(form.setError, messages);
   const submit = form.handleSubmit((values) => {
-    signUp.mutate(
-      { ...values, locale },
-      {
-        onSuccess: () => notify.success(t('auth:companyCreated'), values.companyName),
-        onError: showServerError,
-      },
-    );
+    request.mutate({ ...values, locale }, { onError: showServerError });
   });
-  return { form, submit, pending: signUp.isPending, messages };
+  const confirm = async (input: OtpCheckInput) => {
+    await confirmEmail(input);
+    notify.success(t('auth:companyCreated'), form.getValues('companyName'));
+  };
+  return {
+    ...{ form, submit, messages, confirm },
+    pending: request.isPending,
+    /** Set once the code is on its way; going back keeps what was typed. */
+    verification: request.data,
+    startOver: request.reset,
+  };
 }
