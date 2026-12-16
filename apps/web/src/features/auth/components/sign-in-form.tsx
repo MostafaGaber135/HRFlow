@@ -1,16 +1,16 @@
 // Sign-in card body from the prototype: email (LTR) with mail icon, password with lock icon, remember me,
-// show/hide password, and the large primary button. State comes from useSignInForm.
+// and the large primary button. The eye inside the password field shows or hides it. State comes from useSignInForm.
 import { Lock, Mail } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { InputWithIcon } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { fieldMessage } from '../field-message';
-import { RevealPasswordButton } from './reveal-password-button';
 import type { useSignInForm } from '../hooks/use-sign-in-form';
 
 type SignInFormState = ReturnType<typeof useSignInForm>;
@@ -18,37 +18,26 @@ type SignInFormState = ReturnType<typeof useSignInForm>;
 const LINK_CLASS =
   'text-label text-primary no-underline hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
-function RememberAndReveal({
-  state,
-  revealed,
-  onReveal,
-}: {
-  state: SignInFormState;
-  revealed: boolean;
-  onReveal: () => void;
-}) {
+function RememberMe({ state }: { state: SignInFormState }) {
   const { t } = useTranslation('auth');
   const checkboxId = useId();
   return (
-    <div className="flex items-center justify-between">
-      <label htmlFor={checkboxId} className="flex items-center gap-2">
-        <Controller
-          control={state.form.control}
-          name="remember"
-          render={({ field }) => (
-            <Checkbox
-              id={checkboxId}
-              checked={field.value}
-              onCheckedChange={(checked) => {
-                field.onChange(checked === true);
-              }}
-            />
-          )}
-        />
-        <span className="text-body-sm">{t('rememberMe')}</span>
-      </label>
-      <RevealPasswordButton revealed={revealed} onToggle={onReveal} />
-    </div>
+    <label htmlFor={checkboxId} className="flex w-fit items-center gap-2.5">
+      <Controller
+        control={state.form.control}
+        name="remember"
+        render={({ field }) => (
+          <Checkbox
+            id={checkboxId}
+            checked={field.value}
+            onCheckedChange={(checked) => {
+              field.onChange(checked === true);
+            }}
+          />
+        )}
+      />
+      <span className="text-body-sm">{t('rememberMe')}</span>
+    </label>
   );
 }
 
@@ -76,7 +65,7 @@ function EmailField({ state }: { state: SignInFormState }) {
   );
 }
 
-function CredentialFields({ state, revealed }: { state: SignInFormState; revealed: boolean }) {
+function CredentialFields({ state }: { state: SignInFormState }) {
   const { t } = useTranslation('auth');
   const { errors } = state.form.formState;
   return (
@@ -93,12 +82,10 @@ function CredentialFields({ state, revealed }: { state: SignInFormState; reveale
         error={fieldMessage(errors.password, state.messages.password)}
       >
         {(control) => (
-          <InputWithIcon
+          <PasswordInput
             {...control}
             {...state.form.register('password')}
             icon={Lock}
-            type={revealed ? 'text' : 'password'}
-            dir="ltr"
             autoComplete="current-password"
           />
         )}
@@ -109,7 +96,6 @@ function CredentialFields({ state, revealed }: { state: SignInFormState; reveale
 
 export function SignInForm({ state }: { state: SignInFormState }) {
   const { t } = useTranslation('auth');
-  const [revealed, setRevealed] = useState(false);
   return (
     <form
       className="grid gap-(--auth-form-gap)"
@@ -118,14 +104,8 @@ export function SignInForm({ state }: { state: SignInFormState }) {
         void state.submit(event);
       }}
     >
-      <CredentialFields state={state} revealed={revealed} />
-      <RememberAndReveal
-        state={state}
-        revealed={revealed}
-        onReveal={() => {
-          setRevealed((value) => !value);
-        }}
-      />
+      <CredentialFields state={state} />
+      <RememberMe state={state} />
       <Button type="submit" size="lg" className="h-(--auth-button-h)" disabled={state.pending}>
         {t('signIn')}
       </Button>

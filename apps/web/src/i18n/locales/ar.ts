@@ -4,6 +4,7 @@ import type { Messages } from './en';
 
 export const ar = {
   common: {
+    showPassword: 'إظهار كلمة المرور',
     appName: 'HRFlow',
     companyName: 'شركة النيل للحلول التقنية',
     close: 'إغلاق',
@@ -90,8 +91,6 @@ export const ar = {
     password: 'كلمة المرور',
     passwordHelp: '8 أحرف على الأقل',
     rememberMe: 'تذكرني',
-    showPassword: 'إظهار كلمة المرور',
-    hidePassword: 'إخفاء كلمة المرور',
     signIn: 'تسجيل الدخول',
     companyName: 'اسم الشركة',
     companyNamePlaceholder: 'مثال: شركة النيل للحلول التقنية',

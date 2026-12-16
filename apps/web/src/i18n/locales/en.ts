@@ -2,6 +2,7 @@
 // Add a key here first: its shape is the type every other locale must satisfy.
 export const en = {
   common: {
+    showPassword: 'Show password',
     appName: 'HRFlow',
     companyName: 'Nile Tech Solutions',
     close: 'Close',
@@ -84,8 +85,6 @@ export const en = {
     password: 'Password',
     passwordHelp: 'At least 8 characters',
     rememberMe: 'Remember me',
-    showPassword: 'Show password',
-    hidePassword: 'Hide password',
     signIn: 'Sign in',
     companyName: 'Company name',
     companyNamePlaceholder: 'e.g. Nile Tech Solutions',

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Select } from '@/components/ui/select';
 import { formatNumberRange } from '@/lib/bidi';
 import { fieldMessage } from '../field-message';
@@ -27,11 +28,9 @@ function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
         error={fieldMessage(errors.password, state.messages.password)}
       >
         {(control) => (
-          <Input
+          <PasswordInput
             {...control}
             {...state.form.register('password')}
-            type="password"
-            dir="ltr"
             autoComplete="new-password"
             placeholder="••••••••"
           />
