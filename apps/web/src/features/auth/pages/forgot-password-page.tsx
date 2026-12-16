@@ -59,7 +59,7 @@ export function ForgotPasswordPage() {
   const { t } = useTranslation('auth');
   const state = useForgotPasswordForm();
   return (
-    <AuthLayout title={t('forgotTitle')} subtitle={t('forgotSubtitle')}>
+    <AuthLayout title={t('forgotTitle')} subtitle={t('forgotSubtitle')} keepSubtitle>
       {state.sentTo ? (
         <EmptyState
           icon={MailCheck}

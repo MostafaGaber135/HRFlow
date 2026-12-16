@@ -91,7 +91,7 @@ export const en = {
     fullName: 'Your full name',
     fullNamePlaceholder: 'e.g. Hoda Fathy',
     teamSize: 'Team size',
-    acceptTerms: 'I agree to the terms of use and privacy policy',
+    acceptTerms: 'I agree to the <terms>terms of use</terms> and <privacy>privacy policy</privacy>',
     createCompany: 'Create company account',
     companyCreated: 'Company account created',
     quickDemo: 'Quick demo sign-in:',
@@ -105,6 +105,51 @@ export const en = {
     heroReports: 'Reports ready to export',
     heroCheckedIn: 'Checked in · {{time}} AM',
     heroInsideZone: 'Inside office zone',
+  },
+  legal: {
+    termsTitle: 'Terms of use',
+    privacyTitle: 'Privacy policy',
+    back: 'Back to HRFlow',
+    terms: [
+      {
+        title: 'What HRFlow is for',
+        body: 'HRFlow lets a company record attendance, handle leave requests and export reports about its own team.',
+      },
+      {
+        title: 'Your account',
+        body: 'Keep your password to yourself. The company admin creates and deactivates accounts and decides what each role can see and do.',
+      },
+      {
+        title: 'Fair use',
+        body: 'Check in only for yourself and from the place you are really in. Do not try to reach another company’s data or to disturb the service.',
+      },
+      {
+        title: 'Your company’s data',
+        body: 'What a company enters belongs to that company. Its admin is responsible for having the right to enter it.',
+      },
+    ],
+    privacy: [
+      {
+        title: 'What we store',
+        body: 'Your name, work email, phone and job details, your attendance times, your leave requests with their attachments, and the settings of your account.',
+      },
+      {
+        title: 'Your location',
+        body: 'Your location is read only at the moment you check in or out, to compare it with the office zone. HRFlow does not follow you between the two.',
+      },
+      {
+        title: 'Who sees it',
+        body: 'You, your manager and the people your company gave permission to. Other companies on HRFlow never see it.',
+      },
+      {
+        title: 'Cookies and tracking',
+        body: 'One cookie keeps you signed in, and your language and theme are kept in this browser. There are no advertising or tracking cookies, and our emails carry no tracking pixels.',
+      },
+      {
+        title: 'Corrections and questions',
+        body: 'Ask your company admin to correct or remove your details.',
+      },
+    ],
   },
   validation: {
     emailInvalid: 'Enter a valid email address.',

@@ -22,7 +22,9 @@ export function DemoSignIn({ onPick }: { onPick: (email: string) => void }) {
       data-testid="demo-sign-in"
       className="flex flex-wrap items-center justify-center gap-(--auth-demo-gap)"
     >
-      <span className="text-caption font-normal text-ink-muted">{t('quickDemo')}</span>
+      <span data-compact-hide className="text-caption font-normal text-ink-muted">
+        {t('quickDemo')}
+      </span>
       {DEMO_ACCOUNTS.map((account) => (
         <Button
           key={account.key}

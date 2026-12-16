@@ -18,6 +18,10 @@ export const SetPasswordPage = lazyRouteComponent(
   () => import('@/features/auth/pages/set-password-page'),
   'SetPasswordPage',
 );
+export const LegalPage = lazyRouteComponent(
+  () => import('@/features/legal/pages/legal-page'),
+  'LegalPage',
+);
 export const AppShell = lazyRouteComponent(
   () => import('@/features/shell/components/app-shell'),
   'AppShell',

@@ -24,22 +24,33 @@ function AuthTopBar() {
 interface AuthLayoutProps {
   title: string;
   subtitle: string;
+  /** For pages whose subtitle says what to do, not only what the product does. */
+  keepSubtitle?: boolean;
   children: ReactNode;
   footer?: ReactNode;
 }
 
-export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {
+export function AuthLayout({
+  title,
+  subtitle,
+  keepSubtitle = false,
+  children,
+  footer,
+}: AuthLayoutProps) {
   return (
     <div className="auth-page grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-surface max-wide:grid-cols-1">
       <main className="flex min-h-0 flex-col gap-(--auth-stack-gap) bg-bg px-(--auth-pad-x) py-(--auth-pad-y)">
         <AuthTopBar />
         <div className="m-auto w-110 max-w-full rounded-xl border border-border bg-surface p-(--auth-card-pad) shadow-md">
-          <h1 className="m-0 text-(length:--auth-title-size) leading-(--auth-title-leading) font-bold">
-            {title}
-          </h1>
-          <p data-compact-hide className="m-0 mt-1 mb-(--auth-subtitle-gap) text-ink-muted">
-            {subtitle}
-          </p>
+          {/* The gap belongs to the block, so it stays when a short screen hides the subtitle. */}
+          <header className="mb-(--auth-subtitle-gap) grid gap-1.5">
+            <h1 className="m-0 text-(length:--auth-title-size) leading-(--auth-title-leading) font-bold">
+              {title}
+            </h1>
+            <p data-compact-hide={keepSubtitle ? undefined : true} className="m-0 text-ink-muted">
+              {subtitle}
+            </p>
+          </header>
           {children}
         </div>
         {footer}

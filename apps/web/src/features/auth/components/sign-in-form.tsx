@@ -106,7 +106,12 @@ export function SignInForm({ state }: { state: SignInFormState }) {
     >
       <CredentialFields state={state} />
       <RememberMe state={state} />
-      <Button type="submit" size="lg" className="h-(--auth-button-h)" disabled={state.pending}>
+      <Button
+        type="submit"
+        size="lg"
+        className="mt-(--auth-submit-gap) h-(--auth-button-h)"
+        disabled={state.pending}
+      >
         {t('signIn')}
       </Button>
     </form>

@@ -12,6 +12,7 @@ const VIEWPORTS = [
   { width: 768, height: 1024 },
   { width: 390, height: 844 },
   { width: 360, height: 640 },
+  { width: 320, height: 640 },
 ] as const;
 const LOCALES = ['ar', 'en'] as const;
 const THEMES = ['light', 'dark'] as const;
@@ -101,6 +102,43 @@ async function showAllErrors(page: Page, path: string): Promise<void> {
   await page.locator('button[type=submit]').click();
   await expect(page.locator('[data-slot=field-error]').first()).toBeVisible();
 }
+
+/** The heading never touches what comes next, and the checkbox and its words keep their distance. */
+test('the card keeps its rhythm on every screen', async ({ page }) => {
+  test.slow();
+  await mockApi(page);
+  for (const viewport of VIEWPORTS)
+    for (const path of ['/login', '/signup', '/forgot-password']) {
+      await page.setViewportSize(viewport);
+      await page.goto(path);
+      await page.locator('form').waitFor();
+      const gap = await page.evaluate(() => {
+        const header = document.querySelector('.auth-page header');
+        const next = header?.nextElementSibling;
+        if (!header || !next) return 0;
+        return next.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+      });
+      expect(
+        gap,
+        `${path} ${String(viewport.width)}x${String(viewport.height)}`,
+      ).toBeGreaterThanOrEqual(10);
+    }
+});
+
+test('terms and privacy open beside the form', async ({ page, context }) => {
+  await mockApi(page);
+  await page.goto('/signup');
+  for (const path of ['/terms', '/privacy']) {
+    const opened = context.waitForEvent('page');
+    await page.locator(`form a[href="${path}"]`).click();
+    const legal = await opened;
+    await mockApi(legal);
+    await expect(legal).toHaveURL(new RegExp(`${path}$`));
+    await expect(legal.getByRole('heading', { level: 1 })).toBeVisible();
+    await legal.close();
+  }
+  await expect(page.getByRole('checkbox')).toBeChecked();
+});
 
 for (const viewport of VIEWPORTS) {
   for (const locale of LOCALES) {

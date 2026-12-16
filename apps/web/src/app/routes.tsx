@@ -20,6 +20,7 @@ import { homePathFor, permissionsForPath, type AppPath } from '@/features/shell/
 import {
   AppShell,
   ForgotPasswordPage,
+  LegalPage,
   RequestDetailPage,
   SetPasswordPage,
   SignInPage,
@@ -67,6 +68,21 @@ function createLinkRoute<Root extends AnyRoute, const Path extends LinkPath>(
     },
     component: () => <SetPasswordPage path={path} />,
   });
+}
+
+/** Terms and privacy: public pages, linked from the sign-up form. */
+export function createLegalRoutes<Root extends AnyRoute>(rootRoute: Root) {
+  const terms = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/terms',
+    component: () => <LegalPage page="terms" />,
+  });
+  const privacy = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/privacy',
+    component: () => <LegalPage page="privacy" />,
+  });
+  return [terms, privacy] as const;
 }
 
 export function createAuthRoutes<Root extends AnyRoute>(rootRoute: Root) {

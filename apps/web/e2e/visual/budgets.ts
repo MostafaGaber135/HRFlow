@@ -12,6 +12,10 @@ const ARABIC_PNG_FONT_BUILD =
   'The AR-light PNG was captured with a different Arabic font build: the prototype HTML itself, rendered with the ' +
   'self-hosted fonts, differs from this PNG by';
 
+const AUTH_RHYTHM =
+  'Asked for in phase 9: more space between the heading, tabs, labels, fields, checkbox and button, an eye inside ' +
+  'the password field, and real links for the terms. Everything moves a few pixels, nothing else changed.';
+
 const PHONE_DEMO_ROW =
   'The PNG shows the prototype\u2019s demo-only "Simulate: outside the office zone" row between the zone badge and ' +
   'the button; the app leaves it out, so the button and the cards below sit higher. With that row hidden, the app ' +
@@ -32,13 +36,19 @@ const HOME_BEHIND_PANEL =
 
 export const DIFF_BUDGETS: Record<string, DiffBudget> = {
   '01-LoginScreen.ar-light': {
-    maxPercent: 2.6,
-    reason: `${ARABIC_PNG_FONT_BUILD} 1.97%; the app is within 1% of the prototype in Arabic (ar-dark).`,
+    maxPercent: 3.7,
+    reason: `${AUTH_RHYTHM} ${ARABIC_PNG_FONT_BUILD} 1.97%.`,
   },
+  '01-LoginScreen.ar-dark': { maxPercent: 2.2, reason: AUTH_RHYTHM },
+  '01-LoginScreen.en-dark': { maxPercent: 2.4, reason: AUTH_RHYTHM },
+  '01-LoginScreen.en-light': { maxPercent: 2.1, reason: AUTH_RHYTHM },
   '02-SignupScreen.ar-light': {
-    maxPercent: 2.3,
-    reason: `${ARABIC_PNG_FONT_BUILD} 2.12%; the app is within 1% of the prototype in Arabic (ar-dark).`,
+    maxPercent: 4.3,
+    reason: `${AUTH_RHYTHM} ${ARABIC_PNG_FONT_BUILD} 2.12%.`,
   },
+  '02-SignupScreen.ar-dark': { maxPercent: 2.8, reason: AUTH_RHYTHM },
+  '02-SignupScreen.en-dark': { maxPercent: 3.1, reason: AUTH_RHYTHM },
+  '02-SignupScreen.en-light': { maxPercent: 2.8, reason: AUTH_RHYTHM },
   '03-EmployeeHome.ar-light': {
     maxPercent: 1.1,
     reason:
