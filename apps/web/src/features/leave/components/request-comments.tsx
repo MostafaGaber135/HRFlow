@@ -28,8 +28,8 @@ function CommentItem({ comment }: { comment: LeaveRequestDetail['comments'][numb
             {formatShortDateTime(new Date(comment.at), locale)}
           </span>
         </div>
-        <p dir="auto" className="m-0 mt-0.5 text-start wrap-anywhere whitespace-pre-line">
-          {comment.body}
+        <p className="m-0 mt-0.5 wrap-anywhere whitespace-pre-line">
+          <bdi>{comment.body}</bdi>
         </p>
       </div>
     </li>

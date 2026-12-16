@@ -69,8 +69,12 @@ function PersonLink({ request }: { request: PendingRequest }) {
 function ReasonCell({ request }: { request: PendingRequest }) {
   return (
     <TableCell>
-      <div dir="auto" title={request.reason} className="max-w-50 truncate text-start">
-        {request.reason}
+      {/* The box sits at the start of the cell; inside it the text keeps its own direction, so a long Arabic
+          reason is cut at its end, not its beginning. */}
+      <div className="grid max-w-50 justify-items-start">
+        <span dir="auto" title={request.reason} className="max-w-full truncate">
+          {request.reason}
+        </span>
       </div>
       {request.attachmentName ? (
         <span className="inline-flex items-center gap-1 text-caption font-normal text-primary">
