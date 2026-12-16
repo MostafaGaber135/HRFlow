@@ -9,6 +9,7 @@
     "dev": "nest start --watch",
     "start": "node dist/main.js",
     "jobs:run": "tsc -p tsconfig.tools.json && node dist-tools/tools/run-job.js",
+    "e2e:server": "tsc -p tsconfig.tools.json && node dist-tools/tools/e2e-server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "db:generate": "prisma generate",

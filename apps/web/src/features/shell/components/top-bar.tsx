@@ -26,7 +26,9 @@ export function TopBar({ title, onToggleSidebar }: TopBarProps) {
         <Icon icon={Menu} />
       </IconButton>
       <BrandMark className="max-[374px]:hidden phone:hidden" />
-      <div className="truncate text-title-md max-phone:ms-1">{title}</div>
+      <div data-slot="page-title" className="truncate text-title-md max-phone:ms-1">
+        {title}
+      </div>
       <div className="min-w-0 flex-1" />
       <LanguageSwitch className="max-phone:hidden" />
       <ThemeToggle />
