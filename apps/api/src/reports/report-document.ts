@@ -1,0 +1,136 @@
+// The report as labelled lines and tables in one language, shared by the PDF and Excel writers so both files
+// always say the same thing.
+import type { AttendanceReport, IsoDate } from '@hrflow/shared';
+
+export type ReportLocale = 'ar' | 'en';
+
+export interface ReportFigure {
+  label: string;
+  value: number | null;
+  /** '%' or nothing. */
+  suffix: string;
+}
+
+export interface ReportTable {
+  title: string;
+  columns: [string, string];
+  rows: ReportFigure[];
+}
+
+export interface ReportDocument {
+  locale: ReportLocale;
+  title: string;
+  details: { label: string; value: string }[];
+  figures: ReportFigure[];
+  tables: ReportTable[];
+}
+
+const LABELS = {
+  ar: {
+    title: 'تقرير الحضور',
+    company: 'الشركة',
+    period: 'الفترة',
+    department: 'القسم',
+    allDepartments: 'كل الأقسام',
+    noDepartment: 'بدون قسم',
+    attendanceRate: 'متوسط نسبة الحضور',
+    lateArrivals: 'مرات التأخير',
+    absenceRate: 'نسبة الغياب',
+    hours: 'متوسط ساعات العمل',
+    trend: 'اتجاه نسبة الحضور',
+    date: 'التاريخ',
+    rate: 'نسبة الحضور',
+    lateByDepartment: 'التأخير حسب القسم',
+    lateCount: 'عدد مرات التأخير',
+  },
+  en: {
+    title: 'Attendance report',
+    company: 'Company',
+    period: 'Period',
+    department: 'Department',
+    allDepartments: 'All departments',
+    noDepartment: 'No department',
+    attendanceRate: 'Avg. attendance rate',
+    lateArrivals: 'Late arrivals',
+    absenceRate: 'Absence rate',
+    hours: 'Avg. daily hours',
+    trend: 'Attendance trend',
+    date: 'Date',
+    rate: 'Attendance rate',
+    lateByDepartment: 'Late arrivals by department',
+    lateCount: 'Late arrivals',
+  },
+} as const;
+
+const PERCENT = '%';
+
+/** "14 ديسمبر 2026" or "14 Dec 2026", with Latin digits in both languages. */
+export function formatReportDate(date: IsoDate, locale: ReportLocale): string {
+  const formatter = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: locale === 'ar' ? 'long' : 'short',
+    year: 'numeric',
+  });
+  const parts = formatter.formatToParts(new Date(`${date}T00:00:00Z`));
+  const find = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${find('day')} ${find('month')} ${find('year')}`;
+}
+
+function detailsOf(report: AttendanceReport, companyName: string, locale: ReportLocale) {
+  const labels = LABELS[locale];
+  const dates = [report.from, report.to].map((date) => formatReportDate(date, locale));
+  return [
+    { label: labels.company, value: companyName },
+    { label: labels.period, value: dates.join(' – ') },
+    { label: labels.department, value: report.department?.name[locale] ?? labels.allDepartments },
+  ];
+}
+
+function figuresOf(report: AttendanceReport, locale: ReportLocale): ReportFigure[] {
+  const labels = LABELS[locale];
+  return [
+    { label: labels.attendanceRate, value: report.attendanceRate, suffix: PERCENT },
+    { label: labels.lateArrivals, value: report.lateArrivals, suffix: '' },
+    { label: labels.absenceRate, value: report.absenceRate, suffix: PERCENT },
+    { label: labels.hours, value: report.averageDailyHours, suffix: '' },
+  ];
+}
+
+function tablesOf(report: AttendanceReport, locale: ReportLocale): ReportTable[] {
+  const labels = LABELS[locale];
+  return [
+    {
+      title: labels.lateByDepartment,
+      columns: [labels.department, labels.lateCount],
+      rows: report.lateByDepartment.map(({ department, count }) => ({
+        label: department?.name[locale] ?? labels.noDepartment,
+        value: count,
+        suffix: '',
+      })),
+    },
+    {
+      title: labels.trend,
+      columns: [labels.date, labels.rate],
+      rows: [...report.trend].reverse().map(({ date, rate }) => ({
+        label: formatReportDate(date, locale),
+        value: rate,
+        suffix: PERCENT,
+      })),
+    },
+  ];
+}
+
+export function toReportDocument(
+  report: AttendanceReport,
+  companyName: string,
+  locale: ReportLocale,
+): ReportDocument {
+  return {
+    locale,
+    title: LABELS[locale].title,
+    details: detailsOf(report, companyName, locale),
+    figures: figuresOf(report, locale),
+    tables: tablesOf(report, locale),
+  };
+}

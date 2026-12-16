@@ -1,4 +1,4 @@
-// Shared Redis connection (rate limits now, BullMQ queues in Phase 7), closed on shutdown.
+// Shared Redis connection for rate limits (BullMQ opens its own), closed on shutdown.
 // Inject with @Inject(REDIS) private readonly redis: Redis.
 import { Inject, Injectable, type OnApplicationShutdown, type Provider } from '@nestjs/common';
 import { Redis } from 'ioredis';

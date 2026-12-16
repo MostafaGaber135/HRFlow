@@ -6,7 +6,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   AUTH_COOKIE_NAMES,
   CSRF_HEADER_NAME,
+  type PermissionKey,
+  type RoleSummary,
   type Session,
+  type SessionUser,
   type SignUpInput,
 } from '@hrflow/shared';
 import request from 'supertest';
@@ -163,4 +166,41 @@ export async function signInAs(
     .send({ email, password: TEST_PASSWORD, remember: false })
     .expect(200);
   return (response.body as Session).accessToken;
+}
+
+export interface SignedInPerson {
+  token: string;
+  id: string;
+}
+
+export function adminOf(company: SignedInCompany): SignedInPerson {
+  return { token: company.session.accessToken, id: company.session.user.id };
+}
+
+/** signInAs plus the new person's id. */
+export async function addPerson(
+  testApp: TestApp,
+  company: SignedInCompany,
+  roleKey: 'employee' | 'manager' | 'admin',
+): Promise<SignedInPerson> {
+  const token = await signInAs(testApp, company, roleKey);
+  const me = await testApp.http.get('/api/auth/me').set('Authorization', `Bearer ${token}`);
+  return { token, id: (me.body as SessionUser).id };
+}
+
+/** Replaces the permissions of one system role, as the roles screen does. */
+export async function setRolePermissions(
+  testApp: TestApp,
+  company: SignedInCompany,
+  roleKey: 'employee' | 'manager',
+  permissions: PermissionKey[],
+): Promise<void> {
+  const token = { Authorization: `Bearer ${company.session.accessToken}` };
+  const roles = (await testApp.http.get('/api/roles').set(token).expect(200)).body as RoleSummary[];
+  const roleId = roles.find((role) => role.key === roleKey)?.id;
+  await testApp.http
+    .put('/api/roles/permissions')
+    .set(token)
+    .send({ roles: [{ roleId, permissions }] })
+    .expect(200);
 }

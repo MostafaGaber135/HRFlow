@@ -34,6 +34,8 @@ export const environmentSchema = z.object({
     .default(DEFAULT_REFRESH_TOKEN_TTL_DAYS),
   CORS_ALLOWED_ORIGINS: commaSeparatedUrls,
   UPLOAD_DIR: z.string().min(1),
+  /** Runs the background jobs in this process. Turn off on servers that should only answer requests. */
+  JOBS_ENABLED: z.stringbool().default(true),
   /** Reverse proxies in front of the API; client IPs for rate limits are read through this many hops. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(DEFAULT_TRUST_PROXY_HOPS),
 });

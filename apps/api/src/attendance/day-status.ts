@@ -36,3 +36,9 @@ export function isInAnyRange(
 
 export const toIsoDate = (date: Date): IsoDate => date.toISOString().slice(0, 10);
 export const asDbDate = (isoDate: IsoDate): Date => new Date(`${isoDate}T00:00:00Z`);
+
+export function addDays(date: IsoDate, days: number): IsoDate {
+  const moved = asDbDate(date);
+  moved.setUTCDate(moved.getUTCDate() + days);
+  return toIsoDate(moved);
+}

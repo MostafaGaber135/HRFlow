@@ -1,0 +1,106 @@
+// Works out the attendance report from plain facts: every finished working day times every person scheduled on it
+// is one employee-day, which was attended (on time or late), absent or leave. Pure, so each rule is unit-tested.
+import { workedMinutes, type IsoDate } from '@hrflow/shared';
+import type { DateRange } from '../attendance/approved-leaves.js';
+import { isInAnyRange } from '../attendance/day-status.js';
+import type { AttendanceStatus } from '../generated/prisma/client.js';
+
+export interface ReportPerson {
+  id: string;
+  departmentId: string | null;
+  joinedOn: IsoDate;
+}
+
+export interface ReportRecord {
+  userId: string;
+  date: IsoDate;
+  status: AttendanceStatus;
+  checkInAt: Date | null;
+  checkOutAt: Date | null;
+}
+
+export interface ReportFacts {
+  /** Finished working days, oldest first. */
+  workingDays: readonly IsoDate[];
+  people: readonly ReportPerson[];
+  records: readonly ReportRecord[];
+  leaves: ReadonlyMap<string, readonly DateRange[]>;
+}
+
+export interface ReportFigures {
+  attendanceRate: number | null;
+  absenceRate: number | null;
+  lateArrivals: number;
+  averageDailyHours: number | null;
+  trend: { date: IsoDate; rate: number }[];
+  /** Keyed by department id; null groups people without a department. */
+  lateByDepartment: Map<string | null, number>;
+}
+
+const PERCENT = 100;
+const ONE_DECIMAL = 10;
+const MINUTES_PER_HOUR = 60;
+
+const oneDecimal = (value: number) => Math.round(value * ONE_DECIMAL) / ONE_DECIMAL;
+const percent = (part: number, whole: number) => oneDecimal((part / whole) * PERCENT);
+const dayKey = (userId: string, date: IsoDate) => `${userId}:${date}`;
+
+function tallyDay(
+  date: IsoDate,
+  { people, leaves }: ReportFacts,
+  statuses: ReadonlyMap<string, AttendanceStatus>,
+) {
+  const tally = { date, scheduled: 0, attended: 0, absent: 0 };
+  for (const person of people) {
+    if (date < person.joinedOn) continue;
+    tally.scheduled += 1;
+    const status = statuses.get(dayKey(person.id, date));
+    if (status === 'present' || status === 'late') tally.attended += 1;
+    else if (status !== 'leave' && !isInAnyRange(date, leaves.get(person.id) ?? []))
+      tally.absent += 1;
+  }
+  return tally;
+}
+
+function averageHours(records: readonly ReportRecord[]): number | null {
+  const minutes = records.flatMap(({ checkInAt, checkOutAt }) =>
+    checkInAt && checkOutAt ? [workedMinutes(checkInAt, checkOutAt, checkOutAt)] : [],
+  );
+  if (minutes.length === 0) return null;
+  const total = minutes.reduce((sum, value) => sum + value, 0);
+  return oneDecimal(total / minutes.length / MINUTES_PER_HOUR);
+}
+
+function countLate(people: readonly ReportPerson[], records: readonly ReportRecord[]) {
+  const departmentOf = new Map(people.map((person) => [person.id, person.departmentId]));
+  const counts = new Map<string | null, number>(people.map((person) => [person.departmentId, 0]));
+  for (const record of records) {
+    const department = departmentOf.get(record.userId);
+    if (record.status !== 'late' || department === undefined) continue;
+    counts.set(department, (counts.get(department) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export function buildAttendanceReport(facts: ReportFacts): ReportFigures {
+  const days = new Set(facts.workingDays);
+  const records = facts.records.filter((record) => days.has(record.date));
+  const statuses = new Map(
+    records.map((record) => [dayKey(record.userId, record.date), record.status]),
+  );
+  const tallies = facts.workingDays.map((date) => tallyDay(date, facts, statuses));
+  const sum = (key: 'scheduled' | 'attended' | 'absent') =>
+    tallies.reduce((total, tally) => total + tally[key], 0);
+  const scheduled = sum('scheduled');
+  const lateByDepartment = countLate(facts.people, records);
+  return {
+    attendanceRate: scheduled ? percent(sum('attended'), scheduled) : null,
+    absenceRate: scheduled ? percent(sum('absent'), scheduled) : null,
+    lateArrivals: [...lateByDepartment.values()].reduce((total, count) => total + count, 0),
+    averageDailyHours: averageHours(records),
+    trend: tallies
+      .filter((tally) => tally.scheduled > 0)
+      .map((tally) => ({ date: tally.date, rate: percent(tally.attended, tally.scheduled) })),
+    lateByDepartment,
+  };
+}

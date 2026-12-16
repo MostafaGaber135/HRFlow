@@ -6,6 +6,7 @@ import {
   isoDateInTimeZone,
   listDatesInRange,
   workedMinutes,
+  type AttendanceSummary,
   type IsoDate,
   type MonthAttendance,
   type TeamAttendance,
@@ -15,6 +16,7 @@ import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { Clock } from '../common/clock.js';
 import type { AttendanceStatus, Prisma } from '../generated/prisma/client.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
+import { loadApprovedLeaves } from './approved-leaves.js';
 import { loadAttendancePolicy, type AttendancePolicy } from './attendance-policy.js';
 import { asDbDate, isInAnyRange, resolveDayStatus, toIsoDate } from './day-status.js';
 
@@ -98,7 +100,7 @@ export class AttendanceHistoryService {
         where: { userId: actor.id, workDate: range },
         select: { workDate: true, status: true },
       }),
-      this.approvedLeaves([actor.id], range.gte, range.lte),
+      loadApprovedLeaves(this.tenant.db, [actor.id], range.gte, range.lte),
     ]);
     const byDate = new Map(records.map((record) => [toIsoDate(record.workDate), record.status]));
     const days = dates.map((date) => ({
@@ -135,6 +137,25 @@ export class AttendanceHistoryService {
     };
   }
 
+  /** Today's head counts for the dashboard, over the same people as the unfiltered team table. */
+  async summary(actor: AuthenticatedUser): Promise<AttendanceSummary> {
+    const { items, date, scope, department } = await this.team(actor, {});
+    const countOf = (status: TeamAttendanceRow['status']) =>
+      items.filter((row) => row.status === status).length;
+    return {
+      date,
+      scope,
+      department,
+      total: items.length,
+      counts: {
+        present: countOf('present'),
+        absent: countOf('absent'),
+        late: countOf('late'),
+        leave: countOf('leave'),
+      },
+    };
+  }
+
   private teamWhere(
     actor: AuthenticatedUser,
     scope: TeamAttendance['scope'],
@@ -161,7 +182,7 @@ export class AttendanceHistoryService {
         where: { userId: { in: ids }, workDate: day },
         select: { userId: true, status: true, checkInAt: true, checkOutAt: true },
       }),
-      this.approvedLeaves(ids, day, day),
+      loadApprovedLeaves(this.tenant.db, ids, day, day),
     ]);
     const byUser = new Map<string, StoredDay>(records.map((record) => [record.userId, record]));
     return people.map((person) => {
@@ -187,25 +208,5 @@ export class AttendanceHistoryService {
     return department
       ? { id: department.id, name: { ar: department.nameAr, en: department.nameEn } }
       : null;
-  }
-
-  /** Approved leave date ranges per person that overlap [from, to]. */
-  private async approvedLeaves(userIds: string[], from: Date, to: Date) {
-    const requests = await this.tenant.db.leaveRequest.findMany({
-      where: {
-        userId: { in: userIds },
-        status: 'approved',
-        startDate: { lte: to },
-        endDate: { gte: from },
-      },
-      select: { userId: true, startDate: true, endDate: true },
-    });
-    const byUser = new Map<string, { from: IsoDate; to: IsoDate }[]>();
-    for (const request of requests) {
-      const list = byUser.get(request.userId) ?? [];
-      list.push({ from: toIsoDate(request.startDate), to: toIsoDate(request.endDate) });
-      byUser.set(request.userId, list);
-    }
-    return byUser;
   }
 }
