@@ -1,22 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateTicks, rateTicks } from './trend-scale';
-
-describe('rateTicks', () => {
-  it.each([
-    [
-      [91.9, 94.6],
-      [80, 85, 90, 95, 100],
-    ],
-    [
-      [79.9, 94.6],
-      [60, 70, 80, 90, 100],
-    ],
-    [[0], [0, 25, 50, 75, 100]],
-    [[], [80, 85, 90, 95, 100]],
-  ])('%j -> %j', (rates, expected) => {
-    expect(rateTicks(rates)).toEqual(expected);
-  });
-});
+import { dateTicks } from './trend-scale';
 
 describe('dateTicks', () => {
   it('keeps every date of a short period and at most seven of a long one', () => {

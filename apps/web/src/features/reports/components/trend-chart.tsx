@@ -17,7 +17,7 @@ import {
 } from 'recharts';
 import { useLocale } from '@/app/providers/locale-provider';
 import { formatIsoDate } from '@/lib/calendar-format';
-import { dateTicks, rateTicks } from '../trend-scale';
+import { dateTicks, RATE_TICKS } from '../trend-scale';
 
 /** The design draws the chart in a 720 by 280 box with these gutters; on phones it stays at least 200px high. */
 const PLOT_BOX = 'aspect-[18/7] min-h-50 w-full';
@@ -115,14 +115,14 @@ function dateAxis(trend: Trend, rtl: boolean) {
   );
 }
 
-function rateAxis(ticks: number[], rtl: boolean) {
+function rateAxis(rtl: boolean) {
   return (
     <YAxis
       {...BARE_AXIS}
       orientation={rtl ? 'right' : 'left'}
       width={RATE_AXIS_WIDTH}
-      domain={[ticks[0] ?? 0, 100]}
-      ticks={ticks}
+      domain={[0, 100]}
+      ticks={RATE_TICKS}
       tick={(props: YAxisTickContentProps) => <RateLabel {...props} rtl={rtl} />}
     />
   );
@@ -132,7 +132,6 @@ export function TrendChart({ trend }: { trend: Trend }) {
   const { t } = useTranslation('reports');
   const { dir } = useLocale();
   const rtl = dir === 'rtl';
-  const ticks = rateTicks(trend.map((point) => point.rate));
   const last = trend.length - 1;
   const dot = ({ cx, cy, index, key }: DotItemDotProps) =>
     index === last && cx !== undefined && cy !== undefined ? (
@@ -146,7 +145,7 @@ export function TrendChart({ trend }: { trend: Trend }) {
         <LineChart data={trend} margin={{ ...MARGIN, [rtl ? 'left' : 'right']: EDGE }}>
           <CartesianGrid vertical={false} className="stroke-border" stroke="inherit" />
           {dateAxis(trend, rtl)}
-          {rateAxis(ticks, rtl)}
+          {rateAxis(rtl)}
           <Tooltip
             content={TrendTooltip}
             cursor={{ stroke: 'var(--border-strong)' }}
