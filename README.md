@@ -23,7 +23,8 @@ apps/
   web/                 React + Vite app (features/<name>/{api,components,hooks,pages,schemas})
 packages/
   shared/              permissions, domain enums, policy defaults, working-day and lateness rules
-docs/                  design system, prototype, reference screens
+docker/                production images (API, migrations, web)
+docs/                  design system, prototype, reference screens, deploy notes, security checklist
 ```
 
 ## Getting started
@@ -36,7 +37,7 @@ The working copy lives at `C:\dev\hrflow`. Keep it outside OneDrive or any other
 cd C:/dev/hrflow
 cp .env.example .env        # then replace the JWT secrets (command is in the file)
 pnpm install                # installs, builds @hrflow/shared, generates the Prisma client
-pnpm db:up                  # PostgreSQL + Redis on localhost
+pnpm db:up                  # PostgreSQL, Redis and Mailpit on localhost
 pnpm --filter @hrflow/api db:deploy
 pnpm db:seed                # demo tenant; every sample user gets SEED_DEFAULT_PASSWORD
 pnpm dev                    # API on :3000 (/api/health), web on :5173
@@ -86,6 +87,19 @@ company settings, and people you added yourself. The sample `medical-report.pdf`
   viewport is 320x640; below 640px tall the auth page scrolls instead of cutting off the form.
 - `pnpm --filter @hrflow/web test:flows` runs signed-in flows on a mocked API: permission-gated routes, roles,
   employees, check-in, leave and approvals, reports and exports, notifications, and company settings.
+
+## End-to-end tests and accessibility
+
+- `pnpm test:e2e` runs whole stories with nothing mocked: the production web build, the real API and real mail through
+  Mailpit (start `pnpm db:up` first). It uses its own database (`hrflow_e2e`) and ports (3100, 5174), so it never
+  touches your data and can run next to `pnpm dev`. `E2E_BASE_URL=http://localhost:8080` points it at a running server.
+- `pnpm --filter @hrflow/web test:a11y` audits every screen with axe (WCAG 2.2 A and AA), in both languages and themes
+  and at phone width.
+
+## Deploying
+
+[`docs/DEPLOY.md`](docs/DEPLOY.md) covers the Docker setup, [`docs/SECURITY.md`](docs/SECURITY.md) what is protected
+and how.
 
 ## Reports, background jobs and the office map
 
