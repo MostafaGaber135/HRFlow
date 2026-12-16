@@ -2,7 +2,7 @@
 // title enough room at 360px, and gives employees a way to sign out, which their bottom bar has no slot for.
 import { Languages, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useLocale } from '@/app/providers/locale-provider';
+import { useLanguage } from '@/features/preferences/use-language';
 import { Avatar } from '@/components/ui/avatar';
 import { DropdownMenu } from '@/components/ui/dropdown-menu';
 import { useSignOut } from '@/features/auth/hooks/use-auth-actions';
@@ -10,7 +10,7 @@ import { useSignedInUser } from '../hooks/use-signed-in-user';
 
 export function AccountMenu() {
   const { t } = useTranslation(['shell', 'common']);
-  const { locale, setLocale } = useLocale();
+  const { locale, choose } = useLanguage();
   const { user, name } = useSignedInUser();
   const signOut = useSignOut();
   return (
@@ -30,7 +30,7 @@ export function AccountMenu() {
           label: locale === 'ar' ? t('common:languageEnglish') : t('common:languageArabic'),
           icon: Languages,
           onSelect: () => {
-            setLocale(locale === 'ar' ? 'en' : 'ar');
+            choose(locale === 'ar' ? 'en' : 'ar');
           },
         },
         {

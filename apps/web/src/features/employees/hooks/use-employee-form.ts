@@ -8,6 +8,7 @@ import {
   type EmployeeFormOptions,
   type EmployeeInput,
   type EmployeeRow,
+  type Locale,
 } from '@hrflow/shared';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +19,8 @@ import { useSaveEmployee } from '../api/employees-api';
 
 export function initialValues(
   options: EmployeeFormOptions | undefined,
-  employee?: EmployeeRow,
+  employee: EmployeeRow | undefined,
+  inviteLocale: Locale,
 ): EmployeeInput {
   if (employee)
     return {
@@ -29,6 +31,7 @@ export function initialValues(
       departmentId: employee.department?.id ?? options?.departments[0]?.id ?? '',
       roleId: employee.role.id,
       joinedOn: employee.joinedOn,
+      jobTitle: employee.jobTitle ?? '',
       active: employee.status === 'active',
     };
   return {
@@ -40,6 +43,9 @@ export function initialValues(
     roleId: options?.roles.find((role) => role.key === 'employee')?.id ?? '',
     joinedOn: isoDateInTimeZone(new Date(), DEFAULT_TIME_ZONE),
     active: true,
+    jobTitle: '',
+    // The admin's own language unless they choose the other one for this person.
+    locale: inviteLocale,
   };
 }
 
