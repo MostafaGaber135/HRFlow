@@ -3,7 +3,7 @@
 import { MAX_COMMENT_LENGTH, type PendingApprovals } from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
 import { Paperclip } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Avatar } from '@/components/ui/avatar';
@@ -19,7 +19,7 @@ import {
   TABLE_EDGE_INSET,
 } from '@/components/ui/table';
 import { formatDateRange } from '@/lib/calendar-format';
-import { useDecision, type Decision } from '../hooks/use-decision';
+import { useDecision, type Decision, type LastActed } from '../hooks/use-decision';
 import { DecisionButtons } from './decision-buttons';
 
 type PendingRequest = PendingApprovals['items'][number];
@@ -113,10 +113,10 @@ function CommentCell({ decision }: { decision: Decision }) {
   );
 }
 
-function ApprovalRow({ request }: { request: PendingRequest }) {
+function ApprovalRow({ request, lastActed }: { request: PendingRequest; lastActed: LastActed }) {
   const { t } = useTranslation('attendance');
   const { locale } = useLocale();
-  const decision = useDecision(request);
+  const decision = useDecision(request, lastActed);
   return (
     <TableRow>
       <TableCell>
@@ -143,13 +143,17 @@ function ApprovalRow({ request }: { request: PendingRequest }) {
 }
 
 export function ApprovalsTable({ requests }: { requests?: readonly PendingRequest[] }) {
+  const [lastActedId, setLastActedId] = useState<string>();
+  const lastActed = { id: lastActedId, set: setLastActedId };
   return (
     <TableWrap aria-busy={requests ? undefined : true} className={TABLE_EDGE_INSET}>
       <Table>
         <TableHeader />
         <tbody>
           {requests
-            ? requests.map((request) => <ApprovalRow key={request.id} request={request} />)
+            ? requests.map((request) => (
+                <ApprovalRow key={request.id} request={request} lastActed={lastActed} />
+              ))
             : Array.from({ length: LOADING_ROWS }, (_, index) => (
                 <TableSkeletonRow key={index} columns={LOADING_BARS} />
               ))}

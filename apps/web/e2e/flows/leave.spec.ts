@@ -199,3 +199,25 @@ test('reasons line up at the start of their column whatever language they are in
   await page.getByTitle('رحلة عائلية إلى الأقصر').waitFor();
   expect(await startOf('رحلة عائلية إلى الأقصر')).toBe(await startOf('Family trip to Luxor'));
 });
+
+test('the missing-reason error leaves when typing or acting on another row', async ({ page }) => {
+  await mockApi(page, 'manager', { locale: 'en' });
+  await recordWrites(page, { status: 409, body: { error: 'x', code: 'REQUEST_STATE_CHANGED' } });
+  await prepareApp(page, EN_LIGHT);
+  await page.goto('/approvals');
+  const error = page.getByText('Please add a reason for rejecting');
+  const row = (name: string) => page.getByRole('row').filter({ hasText: name });
+
+  await row('Omar Khaled').getByRole('button', { name: 'Reject' }).click();
+  await expect(error).toHaveCount(1);
+  await row('Omar Khaled').getByRole('textbox').fill('N');
+  await expect(error).toHaveCount(0);
+
+  await row('Omar Khaled').getByRole('textbox').fill('');
+  await row('Omar Khaled').getByRole('button', { name: 'Reject' }).click();
+  await row('Yasmin Adel').getByRole('button', { name: 'Reject' }).click();
+  await expect(error).toHaveCount(1);
+  await expect(row('Omar Khaled').getByText('Please add a reason for rejecting')).toHaveCount(0);
+  await row('Tarek Mansour').getByRole('button', { name: 'Approve' }).click();
+  await expect(error).toHaveCount(0);
+});

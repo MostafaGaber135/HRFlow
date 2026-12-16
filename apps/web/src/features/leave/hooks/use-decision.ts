@@ -1,5 +1,6 @@
 // Approve or reject with its toasts. Rejecting needs a comment: the error appears under the field and nothing
-// is sent. `request` is any row or detail that names the person and the request code.
+// is sent. It goes away when the person types, decides again, or turns to another row (`lastActed` is shared by the
+// rows of a table). `request` is any row or detail that names the person and the request code.
 import type { LeavePerson } from '@hrflow/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +15,13 @@ interface DecidableRequest {
   employee: LeavePerson;
 }
 
-export function useDecision(request: DecidableRequest) {
+/** The request acted on last, shared by the rows of a table so that only that row shows an error. */
+export interface LastActed {
+  id: string | undefined;
+  set: (id: string) => void;
+}
+
+export function useDecision(request: DecidableRequest, lastActed?: LastActed) {
   const { t } = useTranslation(['leave', 'errors']);
   const { locale } = useLocale();
   const decide = useDecideLeave();
@@ -22,6 +29,8 @@ export function useDecision(request: DecidableRequest) {
   const [error, setError] = useState<string | undefined>();
 
   const send = (outcome: LeaveDecision['outcome']) => {
+    lastActed?.set(request.id);
+    setError(undefined);
     if (outcome === 'reject' && !comment.trim()) {
       setError(t('rejectReasonRequired'));
       return;
@@ -38,7 +47,7 @@ export function useDecision(request: DecidableRequest) {
   };
   return {
     comment,
-    error,
+    error: lastActed && lastActed.id !== request.id ? undefined : error,
     pending: decide.isPending,
     setComment: (next: string) => {
       setComment(next);
