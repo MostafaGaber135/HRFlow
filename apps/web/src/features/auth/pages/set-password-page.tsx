@@ -2,14 +2,12 @@
 // link's secret into this tab's history entry, so it is not left in the address bar.
 import { Link, useRouterState } from '@tanstack/react-router';
 import { Link2Off, Lock } from 'lucide-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/hr/empty-state';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
-import { InputWithIcon } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { AuthLayout } from '../components/auth-layout';
-import { RevealPasswordButton } from '../components/reveal-password-button';
 import { fieldMessage } from '../field-message';
 import { useSetPasswordForm } from '../hooks/use-password-links';
 
@@ -33,7 +31,7 @@ const COPY = {
 
 type SetPasswordState = ReturnType<typeof useSetPasswordForm>;
 
-function NewPasswordField({ state, revealed }: { state: SetPasswordState; revealed: boolean }) {
+function NewPasswordField({ state }: { state: SetPasswordState }) {
   const { t } = useTranslation('auth');
   return (
     <Field
@@ -43,12 +41,10 @@ function NewPasswordField({ state, revealed }: { state: SetPasswordState; reveal
       error={fieldMessage(state.form.formState.errors.password, state.messages.password)}
     >
       {(control) => (
-        <InputWithIcon
+        <PasswordInput
           {...control}
           {...state.form.register('password')}
           icon={Lock}
-          type={revealed ? 'text' : 'password'}
-          dir="ltr"
           autoComplete="new-password"
         />
       )}
@@ -58,7 +54,6 @@ function NewPasswordField({ state, revealed }: { state: SetPasswordState; reveal
 
 function SetPasswordForm({ state }: { state: SetPasswordState }) {
   const { t } = useTranslation('auth');
-  const [revealed, setRevealed] = useState(false);
   return (
     <form
       className="grid gap-(--auth-form-gap)"
@@ -67,15 +62,7 @@ function SetPasswordForm({ state }: { state: SetPasswordState }) {
         void state.submit(event);
       }}
     >
-      <NewPasswordField state={state} revealed={revealed} />
-      <div className="flex justify-end">
-        <RevealPasswordButton
-          revealed={revealed}
-          onToggle={() => {
-            setRevealed((value) => !value);
-          }}
-        />
-      </div>
+      <NewPasswordField state={state} />
       <Button type="submit" size="lg" className="h-(--auth-button-h)" disabled={state.pending}>
         {t('savePassword')}
       </Button>

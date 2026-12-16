@@ -200,6 +200,11 @@
   }
 }
 
+/* Edge draws an eye of its own in password fields; ours is already there. */
+input::-ms-reveal {
+  display: none;
+}
+
 /* Scrollbars: a thin rounded thumb on no track, in token colours. Chrome, Edge and Safari take the ::-webkit rules,
    which have hover and active states; a browser without them (Firefox) takes the standard properties. Setting both
    would make Chrome ignore the ::-webkit rules. */
