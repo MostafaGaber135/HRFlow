@@ -13,6 +13,7 @@
     "test:visual": "playwright test --project=components --project=elements --project=screens --workers=1",
     "test:layout": "playwright test --project=layout",
     "test:a11y": "playwright test --project=a11y",
+    "test:e2e": "playwright test --config=playwright.real.config.ts",
     "test:flows": "playwright test --project=flows"
   },
   "dependencies": {

@@ -18,7 +18,7 @@ for (const locale of ['ar', 'en'] as const)
       for (const viewport of PHONES) {
         await page.setViewportSize(viewport);
         await page.goto(path);
-        const title = page.locator('header h1');
+        const title = page.locator('[data-slot=page-title]');
         await title.waitFor();
         const cut = await title.evaluate((node) => node.scrollWidth - node.clientWidth);
         expect(cut, `${path} at ${String(viewport.width)}px`).toBeLessThanOrEqual(0);
