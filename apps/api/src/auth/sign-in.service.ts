@@ -44,12 +44,23 @@ export class SignInService {
       where: { email, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
     });
-    const account = user ?? registration;
-    const passwordMatches = await this.hasher.verifyOrBurn(account?.passwordHash, password);
-    if (!account || !passwordMatches || (user && user.status !== 'active'))
-      return this.failAttempt(email, clientIp);
+    // Both are checked every time. Otherwise somebody could sign up with a stranger's address and then learn from
+    // signing in with the same password whether the address already has an account.
+    const opensAccount = await this.hasher.verifyOrBurn(user?.passwordHash, password);
+    const opensSignUp = await this.hasher.verifyOrBurn(registration?.passwordHash, password);
+    if (opensAccount && user?.status === 'active') {
+      await this.limiter.reset(throttleKeys.signInEmail(email));
+      return this.enter(user, { remember, clientIp, device, locale });
+    }
+    if (!opensSignUp || !registration) return this.failAttempt(email, clientIp);
     await this.limiter.reset(throttleKeys.signInEmail(email));
-    if (!('companyId' in account)) return this.registrations.sendCode(account, clientIp);
+    return this.registrations.sendCode(registration, clientIp);
+  }
+
+  private async enter(
+    account: User,
+    { remember, clientIp, device, locale }: SignInOrigin & { remember: boolean },
+  ): Promise<StartedSession | OtpChallenge> {
     if (!account.emailVerifiedAt) return this.startVerification(account, locale, clientIp);
     const { id: userId, companyId } = account;
     if (!account.locale) await this.prisma.user.update({ where: { id: userId }, data: { locale } });

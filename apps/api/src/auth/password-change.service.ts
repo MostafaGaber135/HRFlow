@@ -46,6 +46,8 @@ export class PasswordChangeService {
         where: { id: userId, companyId },
         data: { passwordHash, passwordChangedAt: new Date() },
       }),
+      // A reset somebody had already started must not undo this choice.
+      this.prisma.passwordToken.deleteMany({ where: { userId, usedAt: null } }),
       this.prisma.auditLog.create({
         data: {
           ...{ companyId, actorId: userId, entityId: userId },

@@ -199,6 +199,11 @@ describe('profile pictures', () => {
   it.each([
     ['a script named like a picture', Buffer.from('<script>alert(1)</script>'), 422],
     ['an SVG', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 422],
+    [
+      'an SVG that says WEBP',
+      Buffer.from("<svg id='WEBP' xmlns='http://www.w3.org/2000/svg'/>"),
+      422,
+    ],
     ['a broken JPEG', Buffer.from('ffd8ffe000104a464946', 'hex'), 422],
     ['more than 2 MB', Buffer.alloc(AVATAR_MAX_BYTES + 1, 0xff), 413],
   ])('refuses %s', async (_, file, status) => {
