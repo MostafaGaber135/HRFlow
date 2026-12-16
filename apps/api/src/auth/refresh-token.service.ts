@@ -1,5 +1,5 @@
 // Refresh-token rotation with reuse detection. Each use marks the token used and issues the next one in the
-// same family; presenting a used token again means it was stolen, so the whole family is revoked.
+// same family; presenting a used token later means it was stolen, so the whole family is revoked.
 import { Inject, Injectable } from '@nestjs/common';
 import { ENVIRONMENT, type Environment } from '../config/environment.js';
 import { ApiException } from '../common/api-exception.js';
@@ -8,6 +8,12 @@ import { digestOf, newOpaqueToken } from './token-hash.js';
 
 const MILLISECONDS_PER_HOUR = 60 * 60 * 1000;
 const HOURS_PER_DAY = 24;
+/**
+ * A page reloaded while its refresh is under way never receives the new token and sends the old one again a moment
+ * later. That short repeat gets another token; any later one is treated as theft.
+ */
+export const REPEAT_GRACE_SECONDS = 10;
+const MILLISECONDS_PER_SECOND = 1000;
 /** Without "remember me" a sign-in lasts one working day at most. */
 export const SESSION_ONLY_TTL_HOURS = 12;
 
@@ -59,7 +65,7 @@ export class RefreshTokenService {
       where: { id: stored.id, usedAt: null },
       data: { usedAt: new Date() },
     });
-    if (claimed.count === 0) {
+    if (claimed.count === 0 && !(await this.isImmediateRepeat(stored.id))) {
       await this.revokeFamily(stored.familyId, stored.companyId, 'session.reuse_detected');
       throw new ApiException('SESSION_EXPIRED');
     }
@@ -68,6 +74,18 @@ export class RefreshTokenService {
       stored.persistent,
       stored.familyId,
     );
+  }
+
+  /** Read again, because the first use or a sign-out may have happened after the token was looked up. */
+  private async isImmediateRepeat(id: string): Promise<boolean> {
+    const repeats = await this.prisma.refreshToken.count({
+      where: {
+        id,
+        revokedAt: null,
+        usedAt: { gte: new Date(Date.now() - REPEAT_GRACE_SECONDS * MILLISECONDS_PER_SECOND) },
+      },
+    });
+    return repeats > 0;
   }
 
   /** Sign-out: revokes the presented token's family. Unknown tokens are ignored (sign-out always succeeds). */

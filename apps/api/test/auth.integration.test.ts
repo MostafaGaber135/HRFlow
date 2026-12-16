@@ -2,6 +2,7 @@
 // rotation with reuse detection, sign-out, CSRF and the error shape. Each case maps to a security checklist item.
 import { AUTH_COOKIE_NAMES, CSRF_HEADER_NAME, PERMISSION_KEYS, type Session } from '@hrflow/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { REPEAT_GRACE_SECONDS } from '../src/auth/refresh-token.service.js';
 import {
   cookiesOf,
   createTestApp,
@@ -15,7 +16,7 @@ import {
 } from './support/test-app.js';
 
 const FAILURES_BEFORE_LOCK = 5;
-const SIGN_IN_REQUESTS_PER_IP = 20;
+const SIGN_IN_FAILURES_PER_IP = 50;
 const SIGN_UPS_PER_IP = 5;
 
 let testApp: TestApp;
@@ -178,10 +179,10 @@ describe('sign-in', () => {
     });
   });
 
-  it('rate-limits sign-in attempts per IP address', async () => {
+  it('stops wrong passwords from one address even when every account is different', async () => {
     const isolated = await createTestApp();
     try {
-      for (let attempt = 0; attempt < SIGN_IN_REQUESTS_PER_IP; attempt += 1) {
+      for (let attempt = 0; attempt < SIGN_IN_FAILURES_PER_IP; attempt += 1) {
         await isolated.http
           .post('/api/auth/sign-in')
           .send({ email: uniqueEmail(`flood${String(attempt)}`), password: 'x', remember: false });
@@ -240,6 +241,41 @@ describe('refresh token rotation', () => {
     expect((response.body as Session).accessToken).toEqual(expect.any(String));
   });
 
+  /** Moves the moment a token was used past the grace period for immediate repeats. */
+  const backdateLastUse = (userId: string) =>
+    testApp.prisma.refreshToken.updateMany({
+      where: { userId, usedAt: { not: null } },
+      data: { usedAt: new Date(Date.now() - (REPEAT_GRACE_SECONDS + 1) * 1000) },
+    });
+
+  it('forgives two tabs or a reload that send the same token at the same moment', async () => {
+    const { refreshToken, csrfToken } = await signUpCompany(testApp);
+    const refresh = (token: string) =>
+      withRefreshCookies(testApp.http.post('/api/auth/refresh'), token, csrfToken);
+    const answers = await Promise.all([refresh(refreshToken), refresh(refreshToken)]);
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+    for (const answer of answers)
+      await refresh(cookiesOf(answer).get(AUTH_COOKIE_NAMES.refreshToken)?.value ?? '').expect(200);
+  });
+
+  it('does not forgive a repeat after signing out', async () => {
+    const { refreshToken, csrfToken } = await signUpCompany(testApp);
+    const first = await withRefreshCookies(
+      testApp.http.post('/api/auth/refresh'),
+      refreshToken,
+      csrfToken,
+    ).expect(200);
+    const successor = cookiesOf(first).get(AUTH_COOKIE_NAMES.refreshToken)?.value ?? '';
+    await withRefreshCookies(testApp.http.post('/api/auth/sign-out'), successor, csrfToken).expect(
+      204,
+    );
+    await withRefreshCookies(
+      testApp.http.post('/api/auth/refresh'),
+      refreshToken,
+      csrfToken,
+    ).expect(401);
+  });
+
   it('detects reuse of a rotated token and revokes the whole session family', async () => {
     const { refreshToken, csrfToken, session } = await signUpCompany(testApp);
     const first = await withRefreshCookies(
@@ -248,6 +284,7 @@ describe('refresh token rotation', () => {
       csrfToken,
     ).expect(200);
     const successor = cookiesOf(first).get(AUTH_COOKIE_NAMES.refreshToken)?.value ?? '';
+    await backdateLastUse(session.user.id);
     const replay = await withRefreshCookies(
       testApp.http.post('/api/auth/refresh'),
       refreshToken,
