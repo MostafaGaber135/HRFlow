@@ -17,6 +17,19 @@ const PHONE_DEMO_ROW =
   'the button; the app leaves it out, so the button and the cards below sit higher. With that row hidden, the app ' +
   'is within 1% of the prototype (ar-dark, en-light).';
 
+const ARABIC_PNG_WITH_DEMO_ROWS =
+  'The AR-light PNG was captured with a different Arabic font build and shows the prototype\u2019s demo-only ' +
+  'controls; the app is within 1% of the prototype in Arabic (ar-dark).';
+
+const DASHBOARD_PNG_WRAPS =
+  'The EN-dark PNG has a slightly wider font build, so names and dates in the approvals table wrap and push ' +
+  'everything below them down; it also shows the demo-only table-state switcher. The app is within 1% of the ' +
+  'prototype (en-light).';
+
+const HOME_BEHIND_PANEL =
+  'The home page behind the panel differs as in 03-EmployeeHome.en-dark; the app is within 1% of the prototype ' +
+  '(en-light).';
+
 export const DIFF_BUDGETS: Record<string, DiffBudget> = {
   '01-LoginScreen.ar-light': {
     maxPercent: 2.6,
@@ -40,6 +53,8 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
     maxPercent: 1.8,
     reason: `${ARABIC_PNG_FONT_BUILD} 1.48%; the app is within 1% of the prototype in Arabic (ar-dark).`,
   },
+  '07-ManagerDashboard.ar-light': { maxPercent: 1.6, reason: ARABIC_PNG_WITH_DEMO_ROWS },
+  '07-ManagerDashboard.en-dark': { maxPercent: 5.8, reason: DASHBOARD_PNG_WRAPS },
   '08-Approvals.ar-light': {
     maxPercent: 1.5,
     reason: `${ARABIC_PNG_FONT_BUILD} 1.21%; the app is within 1% of the prototype in Arabic (ar-dark).`,
@@ -54,10 +69,16 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
     maxPercent: 1.3,
     reason: `${ARABIC_PNG_FONT_BUILD} 1.04%; the app is within 1% of the prototype in Arabic (ar-dark).`,
   },
+  '15-AdminDashboard.ar-light': { maxPercent: 1.6, reason: ARABIC_PNG_WITH_DEMO_ROWS },
+  '15-AdminDashboard.en-dark': { maxPercent: 5.9, reason: DASHBOARD_PNG_WRAPS },
   '16-Employees.ar-light': {
     maxPercent: 1.2,
     reason: `${ARABIC_PNG_FONT_BUILD} 0.92%; the app is within 1% of the prototype in Arabic (ar-dark).`,
   },
+  '20-Notifications.ar-light': { maxPercent: 1.3, reason: ARABIC_PNG_WITH_DEMO_ROWS },
+  '20-Notifications.en-dark': { maxPercent: 2.5, reason: HOME_BEHIND_PANEL },
+  '21-NotificationsEmpty.ar-light': { maxPercent: 1.2, reason: ARABIC_PNG_WITH_DEMO_ROWS },
+  '21-NotificationsEmpty.en-dark': { maxPercent: 2.5, reason: HOME_BEHIND_PANEL },
   '22-MobileHome.ar-light': { maxPercent: 6.3, reason: PHONE_DEMO_ROW },
   '22-MobileHome.en-dark': {
     maxPercent: 9.5,

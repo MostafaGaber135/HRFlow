@@ -1,0 +1,84 @@
+// Company settings against a mocked API: the form validates before sending, sends what is on screen, and places
+// the office only from a precise position. Managers cannot open the page.
+import { expect, test, type Page } from '@playwright/test';
+import type { UpdateCompanySettings } from '@hrflow/shared';
+import { mockApi } from '../visual/screen-fixtures';
+import { prepareApp } from '../visual/screen-steps';
+import { SAMPLE_SETTINGS } from '../visual/settings-fixtures';
+
+const EN_LIGHT = { locale: 'en', theme: 'light', reference: 'prototype' } as const;
+const NEW_OFFICE = { latitude: 30.0444, longitude: 31.2357 };
+
+/** Opens the page; every save is kept and answered with the settings as sent. */
+async function openSettings(page: Page): Promise<UpdateCompanySettings[]> {
+  const saves: UpdateCompanySettings[] = [];
+  await mockApi(page, 'admin');
+  await page.route(
+    (url) => url.pathname === '/api/company/settings',
+    (route) => {
+      if (route.request().method() === 'GET') return route.fallback();
+      const sent = route.request().postDataJSON() as UpdateCompanySettings;
+      saves.push(sent);
+      return route.fulfill({
+        json: { ...sent, leavePolicy: { ...SAMPLE_SETTINGS.leavePolicy, ...sent.leavePolicy } },
+      });
+    },
+  );
+  await prepareApp(page, EN_LIGHT);
+  await page.goto('/admin/settings');
+  await page.getByLabel('Address').waitFor();
+  return saves;
+}
+
+const save = (page: Page) => page.getByRole('button', { name: 'Save changes' }).click();
+
+test('saves the changed hours, days, radius and allowances', async ({ page }) => {
+  const saves = await openSettings(page);
+  await page.getByRole('button', { name: 'Saturday' }).click();
+  await page.getByLabel('Start time').fill('08:30');
+  await page.getByRole('slider').press('ArrowRight');
+  await page.getByLabel('Annual (days/yr)').fill('25');
+  await page.getByRole('switch', { name: /Carry over/ }).click();
+  await save(page);
+  await expect(page.getByText('Settings saved')).toBeVisible();
+  expect(saves).toHaveLength(1);
+  expect(saves[0]?.workplace).toMatchObject({
+    workingWeekdays: [0, 1, 2, 3, 4, 6],
+    workStart: '08:30',
+  });
+  expect(saves[0]?.workplace?.radiusMeters).toBeGreaterThan(150);
+  expect(saves[0]?.leavePolicy?.allowances.annual).toBe(25);
+  expect(saves[0]?.leavePolicy?.carryOverEnabled).toBe(false);
+});
+
+test('refuses an end time before the start and a policy that is not a number', async ({ page }) => {
+  const saves = await openSettings(page);
+  await page.getByLabel('End time').fill('08:00');
+  await page.getByLabel('Sick (days/yr)').fill('');
+  await save(page);
+  await expect(page.getByText('The end time must be after the start time.')).toBeVisible();
+  await expect(page.getByText(/Enter a whole number from 0/)).toBeVisible();
+  expect(saves).toHaveLength(0);
+});
+
+test('places the office from a precise position only', async ({ page, context }) => {
+  const saves = await openSettings(page);
+  await context.setGeolocation({ ...NEW_OFFICE, accuracy: 900 });
+  await page.getByRole('button', { name: 'Use my current location' }).click();
+  await expect(page.getByText(/isn't precise enough/)).toBeVisible();
+  await expect(page.getByText('30.0074° N, 31.4913° E')).toBeVisible();
+
+  await context.setGeolocation({ ...NEW_OFFICE, accuracy: 12 });
+  await page.getByRole('button', { name: 'Use my current location' }).click();
+  await expect(page.getByText('30.0444° N, 31.2357° E')).toBeVisible();
+  await save(page);
+  await expect(page.getByText('Settings saved')).toBeVisible();
+  expect(saves[0]?.workplace?.office).toEqual(NEW_OFFICE);
+});
+
+test('a manager is kept out of company settings', async ({ page }) => {
+  await mockApi(page, 'manager');
+  await prepareApp(page, EN_LIGHT);
+  await page.goto('/admin/settings');
+  await expect(page).toHaveURL(/\/dashboard$/);
+});

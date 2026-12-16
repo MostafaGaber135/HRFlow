@@ -6,7 +6,14 @@ import {
   type RoleKey,
   type Session,
 } from '@hrflow/shared';
-import { AHMED_LEAVE, SARA_TEAM, ahmedMonth, todayAttendance } from './attendance-fixtures';
+import {
+  AHMED_LEAVE,
+  COMPANY_ATTENDANCE,
+  SARA_TEAM,
+  ahmedMonth,
+  summaryOf,
+  todayAttendance,
+} from './attendance-fixtures';
 import { SAMPLE_EMPLOYEE_LIST, SAMPLE_FORM_OPTIONS } from './employee-fixtures';
 import {
   AHMED_FORM_OPTIONS,
@@ -15,7 +22,10 @@ import {
   saraApprovals,
   type SampleLocale,
 } from './leave-fixtures';
+import { sampleNotifications } from './notification-fixtures';
+import { sampleReport } from './report-fixtures';
 import { SAMPLE_ROLES } from './sample-roles';
+import { SAMPLE_SETTINGS, mockMapTiles } from './settings-fixtures';
 
 export { SAMPLE_ROLES };
 import type { Page, Route } from '@playwright/test';
@@ -83,6 +93,7 @@ function json(route: Route, status: number, body: unknown) {
 export interface MockScenario {
   checkedIn?: boolean;
   team?: 'data' | 'loading' | 'empty' | 'error';
+  notifications?: 'data' | 'empty';
   /** The language people wrote their reasons and comments in. */
   locale?: SampleLocale;
 }
@@ -95,12 +106,15 @@ function attendanceResponse(route: Route, path: string, role: RoleKey, scenario:
     return json(route, 200, ahmedMonth(month, checkedIn));
   }
   if (path === '/api/leave/overview') return json(route, 200, AHMED_LEAVE);
+  const team = role === 'admin' ? COMPANY_ATTENDANCE : SARA_TEAM;
+  if (path === '/api/attendance/summary' && role !== 'employee')
+    return json(route, 200, summaryOf(team));
   if (path !== '/api/attendance/team' || role === 'employee') return undefined;
   const state = scenario.team ?? 'data';
   if (state === 'loading') return new Promise<void>(() => undefined);
   if (state === 'error')
     return json(route, 500, { error: 'Something went wrong.', code: 'INTERNAL' });
-  return json(route, 200, state === 'empty' ? { ...SARA_TEAM, items: [] } : SARA_TEAM);
+  return json(route, 200, state === 'empty' ? { ...team, items: [] } : team);
 }
 
 const REQUEST_PATH = /^\/api\/leave\/requests\/([0-9a-f-]{36})$/;
@@ -122,12 +136,35 @@ function leaveResponse(route: Route, path: string, role: RoleKey, locale: Sample
   return undefined;
 }
 
+function notificationResponse(route: Route, path: string, role: RoleKey, scenario: MockScenario) {
+  const empty = scenario.notifications === 'empty';
+  if (path === '/api/notifications/unread-count')
+    return json(route, 200, { unread: empty ? 0 : PEOPLE[role].unread });
+  if (path === '/api/notifications' && route.request().method() === 'GET')
+    return json(route, 200, empty ? { items: [] } : sampleNotifications(role));
+  return undefined;
+}
+
+function administrationResponse(route: Route, path: string, role: RoleKey) {
+  if (path === '/api/reports/attendance' && role !== 'employee') {
+    const range = new URL(route.request().url()).searchParams.get('range');
+    return json(route, 200, sampleReport(Number(range)));
+  }
+  if (role !== 'admin') return undefined;
+  if (path === '/api/company/settings') return json(route, 200, SAMPLE_SETTINGS);
+  if (path === '/api/roles') return json(route, 200, SAMPLE_ROLES);
+  if (path === '/api/employees') return json(route, 200, SAMPLE_EMPLOYEE_LIST);
+  if (path === '/api/employees/form-options') return json(route, 200, SAMPLE_FORM_OPTIONS);
+  return undefined;
+}
+
 /** Signed out (role undefined) or signed in as the prototype's sample person for `role`. */
 export async function mockApi(
   page: Page,
   role?: RoleKey,
   scenario: MockScenario = {},
 ): Promise<void> {
+  await mockMapTiles(page);
   // Match the path prefix, not a glob: Vite serves source modules such as src/features/auth/api/*.ts.
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
@@ -138,17 +175,13 @@ export async function mockApi(
           ? json(route, 200, sessionFor(role))
           : json(route, 401, { error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
       }
-      if (path === '/api/notifications/unread-count' && role)
-        return json(route, 200, { unread: PEOPLE[role].unread });
-      const attendance = role ? attendanceResponse(route, path, role, scenario) : undefined;
-      if (attendance) return attendance;
-      const leave = role ? leaveResponse(route, path, role, scenario.locale ?? 'en') : undefined;
-      if (leave) return leave;
-      if (path === '/api/roles' && role === 'admin') return json(route, 200, SAMPLE_ROLES);
-      if (path === '/api/employees' && role === 'admin')
-        return json(route, 200, SAMPLE_EMPLOYEE_LIST);
-      if (path === '/api/employees/form-options' && role === 'admin')
-        return json(route, 200, SAMPLE_FORM_OPTIONS);
+      if (!role) return json(route, 404, { error: 'Not found.', code: 'NOT_FOUND' });
+      const reply =
+        notificationResponse(route, path, role, scenario) ??
+        attendanceResponse(route, path, role, scenario) ??
+        leaveResponse(route, path, role, scenario.locale ?? 'en') ??
+        administrationResponse(route, path, role);
+      if (reply) return reply;
       return json(route, 404, { error: 'Not found.', code: 'NOT_FOUND' });
     },
   );
