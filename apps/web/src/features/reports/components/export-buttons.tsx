@@ -1,6 +1,6 @@
 // PDF and Excel downloads of the report on screen, in the page's language (needs rp.export).
 import type { ReportFormat } from '@hrflow/shared';
-import { Download } from 'lucide-react';
+import { ArrowDownToLine } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
@@ -50,7 +50,7 @@ export function ExportButtons({ filters, period }: ExportButtonsProps) {
             download(format);
           }}
         >
-          <Icon icon={Download} />
+          <Icon icon={ArrowDownToLine} />
           {label}
         </Button>
       ))}

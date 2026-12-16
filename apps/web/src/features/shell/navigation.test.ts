@@ -43,6 +43,11 @@ describe('navigationFor', () => {
     expect(permissionsForPath('/approvals')).toContain(key);
   });
 
+  it.each(['co.set', 'lv.pol'] as const)('shows Company settings to anyone with %s', (key) => {
+    expect(labels([key])).toEqual([['groupAdministration', ['settings']]]);
+    expect(permissionsForPath('/admin/settings')).toContain(key);
+  });
+
   it('shows Request leave to anyone with lv.req, whatever else they hold', () => {
     for (const permissions of [['lv.req'], ['lv.req', 'co.set'], ['lv.req', 'lv.all']] as const)
       expect(labels(permissions).flat(2)).toContain('newLeave');

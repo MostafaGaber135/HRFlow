@@ -1,7 +1,7 @@
 // Screens 07 and 15, Dashboard (att.team): today's head counts, then the approvals waiting for this reviewer and
 // the attendance table. What it covers (own team or whole company) comes from the server, not from the role.
 import type { AttendanceSummary } from '@hrflow/shared';
-import { Check, Clock, Plane, X } from 'lucide-react';
+import { Check, Clock, Send, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { KpiCard, KpiGrid, KpiGridSkeleton } from '@/components/hr/kpi-card';
@@ -20,7 +20,7 @@ const KPIS = [
   { status: 'present', icon: Check, tone: 'success' },
   { status: 'absent', icon: X, tone: 'danger' },
   { status: 'late', icon: Clock, tone: 'warning' },
-  { status: 'leave', icon: Plane, tone: 'info' },
+  { status: 'leave', icon: Send, tone: 'info' },
 ] as const;
 
 function DashboardHeader({ summary }: { summary: AttendanceSummary | undefined }) {

@@ -8,7 +8,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { formatDays, formatMonthYear } from '@/lib/calendar-format';
-import { formatClockTime } from '@/lib/format';
+import { formatClockTime, type Locale } from '@/lib/format';
 
 const MILLISECONDS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
@@ -28,6 +28,11 @@ export function ageOf(at: Date, now: Date, timeZone = DEFAULT_TIME_ZONE): Age {
   return days === 1 ? { unit: 'yesterday' } : { unit: 'days', count: days };
 }
 
+/** The design writes the morning deadline as plain "09:15" in Arabic and "9:15 AM" in English. */
+function deadlineText(deadline: string, locale: Locale): string {
+  return deadline && locale === 'en' ? formatClockTime(deadline, locale) : deadline;
+}
+
 const FALLBACK_LEAVE_TYPE: LeaveTypeKey = 'annual';
 
 export function useNotificationText() {
@@ -42,7 +47,7 @@ export function useNotificationText() {
       leave: t(`leave.${type}`),
       theLeave: t(`theLeave.${type}`),
       time: params.time ? formatClockTime(params.time, locale) : '',
-      deadline: params.deadline ? formatClockTime(params.deadline, locale) : '',
+      deadline: deadlineText(params.deadline ?? '', locale),
       count: params.count ?? 0,
       days: formatDays(params.days ?? 0, locale),
       month: params.month ? formatMonthYear(params.month, locale) : '',
