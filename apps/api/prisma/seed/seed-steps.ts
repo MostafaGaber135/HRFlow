@@ -18,6 +18,7 @@ import {
   createSystemRoles,
 } from '../../src/companies/company-provisioning.js';
 import type { Prisma } from '../../src/generated/prisma/client.js';
+import { SAMPLE_FILE_MIME_TYPE, sampleMedicalReport } from './sample-file.js';
 import {
   COMPANY,
   DEFAULT_USED_LEAVE_DAYS,
@@ -25,7 +26,6 @@ import {
   EMAIL_DOMAIN,
   EMPLOYEES,
   HOLIDAYS,
-  LEAVE_REQUESTS,
   NEXT_REQUEST_NUMBER,
   USED_LEAVE_DAYS,
   type SampleRequest,
@@ -34,6 +34,8 @@ import {
 export type Transaction = Prisma.TransactionClient;
 export type IdMap = Map<string, string>;
 export type ContentLanguage = 'ar' | 'en';
+/** Stores a file for a company and returns its storage key. */
+export type SaveFile = (companyId: string, content: Buffer) => Promise<string>;
 
 export const asDate = (isoDate: string) => new Date(`${isoDate}T00:00:00Z`);
 export const cairoInstant = (localDateTime: string) => {
@@ -60,8 +62,14 @@ export async function seedPermissionCatalogue(tx: Transaction): Promise<void> {
   }
 }
 
-export async function removeDemoCompany(tx: Transaction): Promise<void> {
+/** Returns the storage keys of the files its requests had; they are deleted once the new data is saved. */
+export async function removeDemoCompany(tx: Transaction): Promise<string[]> {
+  const requests = await tx.leaveRequest.findMany({
+    where: { company: { nameEn: COMPANY.name.en }, attachmentStorageKey: { not: null } },
+    select: { attachmentStorageKey: true },
+  });
   await tx.company.deleteMany({ where: { nameEn: COMPANY.name.en } });
+  return requests.flatMap((request) => request.attachmentStorageKey ?? []);
 }
 
 export async function createCompany(tx: Transaction): Promise<string> {
@@ -167,6 +175,26 @@ interface RequestReferences {
   leaveTypeIds: IdMap;
   calendar: WorkCalendar;
   language: ContentLanguage;
+  requests: readonly SampleRequest[];
+  saveFile: SaveFile;
+}
+
+const nameOf = (key: string) => EMPLOYEES.find((person) => person.key === key)?.name.en ?? key;
+
+async function attachmentOf(request: SampleRequest, { companyId, saveFile }: RequestReferences) {
+  if (!request.attachmentName) return {};
+  const content = await sampleMedicalReport({
+    employeeName: nameOf(request.employeeKey),
+    requestCode: request.code,
+    from: request.from,
+    to: request.to,
+  });
+  return {
+    attachmentOriginalName: request.attachmentName,
+    attachmentStorageKey: await saveFile(companyId, content),
+    attachmentMimeType: SAMPLE_FILE_MIME_TYPE,
+    attachmentSizeBytes: content.length,
+  };
 }
 
 const STATUS_AFTER_EVENT = {
@@ -184,7 +212,7 @@ export async function createLeaveRequests(
   tx: Transaction,
   references: RequestReferences,
 ): Promise<void> {
-  for (const request of LEAVE_REQUESTS) {
+  for (const request of references.requests) {
     const decision = decisionOf(request);
     const submitted = request.audit.find((entry) => entry.event === 'submitted');
     const created = await tx.leaveRequest.create({
@@ -198,7 +226,7 @@ export async function createLeaveRequests(
         workingDays: countWorkingDays(request.from, request.to, references.calendar),
         reason: pick(request.reason, references.language),
         status: request.status,
-        attachmentOriginalName: request.attachmentName,
+        ...(await attachmentOf(request, references)),
         submittedAt: submitted ? cairoInstant(submitted.at) : null,
         decidedById: decision ? requireId(references.userIds, decision.byKey) : null,
         decidedAt: decision ? cairoInstant(decision.at) : null,
