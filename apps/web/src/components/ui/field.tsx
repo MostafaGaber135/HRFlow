@@ -16,19 +16,28 @@ export interface FieldControlProps {
 
 interface FieldProps {
   label: ReactNode;
+  /** A link or small button at the end of the label's row, e.g. "Forgot password?". */
+  labelAction?: ReactNode;
   help?: string;
   error?: string;
   className?: string;
   children: (control: FieldControlProps) => ReactNode;
 }
 
-export function Field({ label, help, error, className, children }: FieldProps) {
+export function Field({ label, labelAction, help, error, className, children }: FieldProps) {
   const id = useId();
   const messageId = `${id}-message`;
   const message = error ?? help;
   return (
     <div data-slot="field" className={cn('grid content-start gap-1.5', className)}>
-      <Label htmlFor={id}>{label}</Label>
+      {labelAction ? (
+        <div data-slot="field-head" className="flex items-center justify-between gap-2">
+          <Label htmlFor={id}>{label}</Label>
+          {labelAction}
+        </div>
+      ) : (
+        <Label htmlFor={id}>{label}</Label>
+      )}
       {children({
         id,
         'aria-invalid': error ? true : undefined,

@@ -5,7 +5,8 @@ import { defineConfig } from 'vitest/config';
 import { designReferencePlugin } from './design-reference-plugin.ts';
 
 const DEV_SERVER_PORT = 5173;
-const API_DEV_TARGET = 'http://localhost:3000';
+/** Another API for the /api proxy, e.g. the end-to-end tests' own server. */
+const API_TARGET = process.env.API_PROXY_TARGET ?? 'http://localhost:3000';
 const DESIGN_ROOT = fileURLToPath(new URL('../../docs/design', import.meta.url));
 
 export default defineConfig({
@@ -16,7 +17,7 @@ export default defineConfig({
   server: {
     port: DEV_SERVER_PORT,
     strictPort: true,
-    proxy: { '/api': { target: API_DEV_TARGET, changeOrigin: false } },
+    proxy: { '/api': { target: API_TARGET, changeOrigin: false } },
   },
   test: {
     environment: 'jsdom',

@@ -1,6 +1,7 @@
 // Sign-in card body from the prototype: email (LTR) with mail icon, password with lock icon, remember me,
 // show/hide password, and the large primary button. State comes from useSignInForm.
 import { Lock, Mail } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -9,9 +10,13 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { InputWithIcon } from '@/components/ui/input';
 import { fieldMessage } from '../field-message';
+import { RevealPasswordButton } from './reveal-password-button';
 import type { useSignInForm } from '../hooks/use-sign-in-form';
 
 type SignInFormState = ReturnType<typeof useSignInForm>;
+
+const LINK_CLASS =
+  'text-label text-primary no-underline hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function RememberAndReveal({
   state,
@@ -42,13 +47,7 @@ function RememberAndReveal({
         />
         <span className="text-body-sm">{t('rememberMe')}</span>
       </label>
-      <button
-        type="button"
-        onClick={onReveal}
-        className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-ui-sm font-semibold text-primary hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {revealed ? t('hidePassword') : t('showPassword')}
-      </button>
+      <RevealPasswordButton revealed={revealed} onToggle={onReveal} />
     </div>
   );
 }
@@ -86,6 +85,11 @@ function CredentialFields({ state, revealed }: { state: SignInFormState; reveale
       <Field
         className="gap-(--auth-label-gap)"
         label={t('password')}
+        labelAction={
+          <Link to="/forgot-password" className={LINK_CLASS}>
+            {t('forgotPassword')}
+          </Link>
+        }
         error={fieldMessage(errors.password, state.messages.password)}
       >
         {(control) => (

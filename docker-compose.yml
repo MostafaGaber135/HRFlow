@@ -1,4 +1,4 @@
-# Local development services: PostgreSQL (data) and Redis (BullMQ queues).
+# Local development services: PostgreSQL (data), Redis (BullMQ queues) and Mailpit (catches outgoing mail).
 # Start with `pnpm db:up`; credentials come from .env (copy .env.example first). Ports bind to localhost only.
 name: hrflow
 
@@ -34,6 +34,14 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Nothing leaves this computer: read the messages at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025'
 
 volumes:
   postgres-data:

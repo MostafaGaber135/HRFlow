@@ -1,6 +1,7 @@
 // Root module: wires configuration, database, tenancy, security and feature modules together.
 // Add each new feature module (attendance, leave ...) to `imports`; every route is authenticated by default.
 import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
+import { AccountsModule } from './accounts/accounts.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -25,6 +26,7 @@ import { TenancyModule } from './tenancy/tenancy.module.js';
     TenancyModule,
     SecurityModule,
     AuthModule,
+    AccountsModule,
     RolesModule,
     EmployeesModule,
     ClockModule,

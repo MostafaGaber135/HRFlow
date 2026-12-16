@@ -9,6 +9,12 @@ import {
   type RouteComponent,
 } from '@tanstack/react-router';
 import { ensureSession } from '@/features/auth/api/auth-api';
+import { ForgotPasswordPage } from '@/features/auth/pages/forgot-password-page';
+import {
+  SetPasswordPage,
+  type LinkHistoryState,
+  type LinkPath,
+} from '@/features/auth/pages/set-password-page';
 import { SignInPage } from '@/features/auth/pages/sign-in-page';
 import { SignUpPage } from '@/features/auth/pages/sign-up-page';
 import { safeRedirectPath } from '@/features/auth/redirect';
@@ -26,6 +32,37 @@ const FALLBACK_PATH = '/home';
 async function redirectSignedIn(): Promise<void> {
   const session = await ensureSession();
   if (session) throw redirect({ to: homePathFor(session.user.permissions) ?? FALLBACK_PATH });
+}
+
+/** Forgotten passwords and invites. Open to everyone, also while somebody is signed in on this browser. */
+export function createPasswordRoutes<Root extends AnyRoute>(rootRoute: Root) {
+  const forgotPassword = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/forgot-password',
+    component: ForgotPasswordPage,
+  });
+  return [
+    forgotPassword,
+    createLinkRoute(rootRoute, '/reset-password'),
+    createLinkRoute(rootRoute, '/accept-invite'),
+  ] as const;
+}
+
+/** Page opened from an e-mail. The secret after "#" moves out of the address bar into this tab's history entry. */
+function createLinkRoute<Root extends AnyRoute, const Path extends LinkPath>(
+  rootRoute: Root,
+  path: Path,
+) {
+  return createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    beforeLoad: ({ location }) => {
+      if (!location.hash) return;
+      const state: LinkHistoryState = { linkToken: location.hash };
+      throw redirect({ to: path, replace: true, state: state as object });
+    },
+    component: () => <SetPasswordPage path={path} />,
+  });
 }
 
 export function createAuthRoutes<Root extends AnyRoute>(rootRoute: Root) {

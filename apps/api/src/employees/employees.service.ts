@@ -1,7 +1,7 @@
 // Employees of the caller's company: list with filters, add, edit and (de)activate. Every query goes through
 // the tenant client, ids from the request are checked against the company, and each change is audited.
 import { randomBytes } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import {
   EMPLOYEE_PAGE_SIZE,
   roleKeySchema,
@@ -11,6 +11,8 @@ import {
   type EmployeeListQuery,
   type EmployeeRow,
 } from '@hrflow/shared';
+import { PasswordMailQueue } from '../accounts/password-mail.queue.js';
+import { AUTH_RATE_RULES, throttleKeys } from '../auth/auth-throttle.js';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { knownPermissions } from '../auth/known-permissions.js';
 import { PasswordHasher } from '../auth/password-hasher.js';
@@ -19,12 +21,13 @@ import { isUniqueViolation } from '../common/prisma-errors.js';
 import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { notifyAboutJoiners } from '../notifications/joined-notice.js';
+import { RateLimiter } from '../security/rate-limiter.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { assertCanManageRole } from './employee-access.js';
 import { EMPLOYEE_ROW_SELECT, toEmployeeRow } from './employee-mapper.js';
 
-/** New accounts get an unguessable password nobody knows; the person signs in after a password reset. */
+/** New accounts get an unguessable password nobody knows; the person chooses their own from the invite. */
 const UNUSABLE_PASSWORD_BYTES = 32;
 
 function searchFilter(q: string | undefined): Prisma.UserWhereInput {
@@ -75,10 +78,14 @@ function auditView(row: EmployeeRow) {
 
 @Injectable()
 export class EmployeesService {
+  private readonly logger = new Logger(EmployeesService.name);
+
   constructor(
     private readonly tenant: TenantPrismaService,
     private readonly hasher: PasswordHasher,
     private readonly clock: Clock,
+    private readonly mails: PasswordMailQueue,
+    private readonly limiter: RateLimiter,
   ) {}
 
   async list(query: EmployeeListQuery): Promise<EmployeeList> {
@@ -122,9 +129,9 @@ export class EmployeesService {
     );
     const companyId = requireCompanyId();
     try {
-      return await this.tenant.db.$transaction(async (tx) => {
+      const row = await this.tenant.db.$transaction(async (tx) => {
         const created = await tx.user.create({
-          data: { companyId, passwordHash, ...storedFields(input) },
+          data: { companyId, passwordHash, awaitingPassword: true, ...storedFields(input) },
           select: EMPLOYEE_ROW_SELECT,
         });
         const row = toEmployeeRow(created);
@@ -132,6 +139,8 @@ export class EmployeesService {
         await notifyAboutJoiners(tx, actor.id, this.clock.now());
         return row;
       });
+      await this.inviteIfWaiting(row.id);
+      return row;
     } catch (error) {
       if (isUniqueViolation(error)) throw new ApiException('EMAIL_TAKEN');
       throw error;
@@ -144,8 +153,9 @@ export class EmployeesService {
       before.role.id !== input.roleId || (before.status === 'active') !== input.active;
     if (id === actor.id && changesOwnAccess) throw new ApiException('CANNOT_CHANGE_SELF');
     await this.assertReferences(input, actor);
+    const mailChanged = before.email !== input.email;
     try {
-      return await this.tenant.db.$transaction(async (tx) => {
+      const row = await this.tenant.db.$transaction(async (tx) => {
         const updated = await tx.user.update({
           where: { id },
           data: storedFields(input),
@@ -153,9 +163,13 @@ export class EmployeesService {
         });
         const row = toEmployeeRow(updated);
         if (!input.active) await this.revokeSessions(tx, id);
+        // A link sent to the old address must not open the account any more.
+        if (mailChanged) await tx.passwordToken.deleteMany({ where: { userId: id, usedAt: null } });
         await this.audit(tx, actor, 'employee.updated', id, auditView(before), auditView(row));
         return row;
       });
+      if (mailChanged || before.status === 'inactive') await this.inviteIfWaiting(id);
+      return row;
     } catch (error) {
       if (isUniqueViolation(error)) throw new ApiException('EMAIL_TAKEN');
       throw error;
@@ -165,7 +179,7 @@ export class EmployeesService {
   async setActive(id: string, active: boolean, actor: AuthenticatedUser): Promise<EmployeeRow> {
     if (id === actor.id) throw new ApiException('CANNOT_CHANGE_SELF');
     const before = await this.manageable(id, actor);
-    return this.tenant.db.$transaction(async (tx) => {
+    const row = await this.tenant.db.$transaction(async (tx) => {
       const updated = await tx.user.update({
         where: { id },
         data: { status: active ? 'active' : 'inactive' },
@@ -183,6 +197,41 @@ export class EmployeesService {
       );
       return toEmployeeRow(updated);
     });
+    if (active) await this.inviteIfWaiting(id);
+    return row;
+  }
+
+  /** "Reset password" in the employee's menu. The admin never sees the link. */
+  async sendPasswordLink(id: string, actor: AuthenticatedUser): Promise<void> {
+    const employee = await this.manageable(id, actor);
+    if (employee.status !== 'active') throw new ApiException('NOT_FOUND');
+    const sent = await this.limiter.hit(
+      throttleKeys.adminLink(id),
+      AUTH_RATE_RULES.adminLinksPerUser,
+    );
+    if (!sent.allowed) throw new ApiException('RATE_LIMITED', undefined, sent.retryAfterSeconds);
+    const purpose = (await this.isWaiting(id)) ? 'invite' : 'reset';
+    await this.mails.add({ userId: id, purpose });
+    await this.tenant.db.$transaction((tx) =>
+      this.audit(tx, actor, `employee.${purpose}_link_sent`, id, null, { email: employee.email }),
+    );
+  }
+
+  private async isWaiting(id: string): Promise<boolean> {
+    const waiting = await this.tenant.db.user.count({
+      where: { id, status: 'active', awaitingPassword: true },
+    });
+    return waiting > 0;
+  }
+
+  /** The employee is already saved, so a mail queue problem is logged; an admin can send the link again. */
+  private async inviteIfWaiting(id: string): Promise<void> {
+    if (!(await this.isWaiting(id))) return;
+    try {
+      await this.mails.add({ userId: id, purpose: 'invite' });
+    } catch (error) {
+      this.logger.error(`Invite for user ${id} was not queued: ${String(error)}`);
+    }
   }
 
   /** The employee, if they belong to the caller's company and the caller may manage their role. */

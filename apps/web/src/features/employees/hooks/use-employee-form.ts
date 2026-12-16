@@ -11,6 +11,7 @@ import {
 } from '@hrflow/shared';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
 import { notify } from '@/components/ui/toast';
 import { useServerErrors } from '@/features/auth/hooks/use-server-errors';
 import { useSaveEmployee } from '../api/employees-api';
@@ -48,6 +49,7 @@ export function useEmployeeForm(
   onDone: () => void,
 ) {
   const { t } = useTranslation(['employees', 'validation']);
+  const { locale } = useLocale();
   const form = useForm<EmployeeInput>({
     resolver: zodResolver(employeeInputSchema),
     defaultValues: defaults,
@@ -59,13 +61,17 @@ export function useEmployeeForm(
     phone: t('employees:phoneInvalid'),
   };
   const showServerError = useServerErrors(form.setError, messages);
+  const addedDetail = (row: EmployeeRow) =>
+    row.status === 'active'
+      ? t('employees:inviteSent', { name: row.name[locale] })
+      : row.name[locale];
   const submit = form.handleSubmit((input) => {
     save.mutate(
       { id: employeeId, input },
       {
         onSuccess: (row) => {
           if (employeeId) notify.success(t('employees:saved'));
-          else notify.success(t('employees:added'), row.name.ar);
+          else notify.success(t('employees:added'), addedDetail(row));
           onDone();
         },
         onError: showServerError,

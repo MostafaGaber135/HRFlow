@@ -49,6 +49,16 @@ export const signInSchema = z.object({
 });
 export type SignInInput = z.infer<typeof signInSchema>;
 
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+const LINK_TOKEN_MAX_LENGTH = 128;
+export const passwordResetSchema = z.object({
+  token: z.string().min(1).max(LINK_TOKEN_MAX_LENGTH),
+  password: newPasswordSchema,
+});
+export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
+
 export const sessionUserSchema = z.object({
   id: z.uuid(),
   email: z.string(),

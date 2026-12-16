@@ -37,6 +37,11 @@ enum NotificationTone {
   danger
 }
 
+enum PasswordTokenPurpose {
+  reset
+  invite
+}
+
 enum ApprovalFlow {
   manager
   manager_then_hr
@@ -79,6 +84,7 @@ model Company {
   notifications   Notification[]
   holidays        Holiday[]
   refreshTokens   RefreshToken[]
+  passwordTokens  PasswordToken[]
 }
 
 model Department {
@@ -155,6 +161,10 @@ model User {
   joinedOn            DateTime       @db.Date
   failedLoginAttempts Int            @default(0)
   lockedUntil         DateTime?
+  /// Access tokens issued before this moment are refused.
+  passwordChangedAt   DateTime?
+  /// Added by an admin and has not chosen a password yet: links sent to them are invites.
+  awaitingPassword    Boolean        @default(false)
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
@@ -171,6 +181,7 @@ model User {
   auditLogs       AuditLog[]
   notifications   Notification[]
   refreshTokens   RefreshToken[]
+  passwordTokens  PasswordToken[]
 
   @@index([companyId])
   @@index([companyId, departmentId])
@@ -366,4 +377,22 @@ model RefreshToken {
   @@index([companyId])
   @@index([userId])
   @@index([familyId])
+}
+
+/// One-time link for choosing a password, sent by e-mail. Only a SHA-256 of the token is stored.
+model PasswordToken {
+  id        String               @id @default(uuid()) @db.Uuid
+  companyId String               @db.Uuid
+  userId    String               @db.Uuid
+  purpose   PasswordTokenPurpose
+  tokenHash String               @unique @db.Char(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime             @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([userId])
 }

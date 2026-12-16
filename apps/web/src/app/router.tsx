@@ -23,6 +23,7 @@ import {
   createAppLayoutRoute,
   createAuthRoutes,
   createPageRoute,
+  createPasswordRoutes,
   createRequestRoute,
 } from './routes';
 
@@ -103,6 +104,7 @@ const componentPreviewRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   ...authRoutes,
+  ...createPasswordRoutes(rootRoute),
   appLayoutRoute.addChildren(appPageRoutes),
   designSystemRoute.addChildren([designSystemIndexRoute, componentPreviewRoute]),
 ]);

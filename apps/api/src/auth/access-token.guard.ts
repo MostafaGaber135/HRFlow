@@ -5,7 +5,7 @@ import { Reflector } from '@nestjs/core';
 import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { currentRequestContext } from '../tenancy/request-context.js';
-import { AccessTokenService } from './access-token.service.js';
+import { AccessTokenService, type AccessClaims } from './access-token.service.js';
 import type { AuthenticatedRequest } from './authenticated-user.js';
 import { knownPermissions } from './known-permissions.js';
 import { IS_PUBLIC } from './public.decorator.js';
@@ -15,6 +15,11 @@ const BEARER_PREFIX = 'Bearer ';
 function bearerToken(request: AuthenticatedRequest): string | undefined {
   const header = request.headers.authorization;
   return header?.startsWith(BEARER_PREFIX) ? header.slice(BEARER_PREFIX.length) : undefined;
+}
+
+/** A new password ends every older session at once, not only when its access token runs out. */
+function issuedBefore({ issuedAt }: AccessClaims, passwordChangedAt: Date | null): boolean {
+  return passwordChangedAt !== null && issuedAt < passwordChangedAt;
 }
 
 @Injectable()
@@ -40,10 +45,12 @@ export class AccessTokenGuard implements CanActivate {
       select: {
         id: true,
         companyId: true,
+        passwordChangedAt: true,
         role: { select: { key: true, permissions: { select: { permissionKey: true } } } },
       },
     });
-    if (!user) throw new ApiException('UNAUTHENTICATED');
+    if (!user || issuedBefore(claims, user.passwordChangedAt))
+      throw new ApiException('UNAUTHENTICATED');
     request.user = {
       id: user.id,
       companyId: user.companyId,

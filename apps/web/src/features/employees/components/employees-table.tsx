@@ -4,6 +4,7 @@ import type { EmployeeList, EmployeeRow } from '@hrflow/shared';
 import {
   Check,
   Ellipsis,
+  Lock,
   Pencil,
   Plus,
   RotateCw,
@@ -43,6 +44,7 @@ const OTHER_BARS = ['w-22.5', 'w-15', 'w-15', 'w-17.5'] as const;
 export interface RowActions {
   onEdit: (employee: EmployeeRow) => void;
   onToggleActive: (employee: EmployeeRow) => void;
+  onResetPassword: (employee: EmployeeRow) => void;
 }
 
 function TableHeader() {
@@ -73,12 +75,21 @@ function RowMenu({ employee, actions }: { employee: EmployeeRow; actions: RowAct
       actions.onEdit(employee);
     },
   };
-  // Your own account cannot be deactivated (or reactivated) from here: only Edit is offered.
-  if (isSelf) return <RowMenuTrigger items={[edit]} />;
+  const resetPassword = {
+    key: 'reset-password',
+    label: t('resetPassword'),
+    icon: Lock,
+    onSelect: () => {
+      actions.onResetPassword(employee);
+    },
+  };
+  const common = active ? [edit, resetPassword] : [edit];
+  // Your own account cannot be deactivated (or reactivated) from here.
+  if (isSelf) return <RowMenuTrigger items={common} />;
   return (
     <RowMenuTrigger
       items={[
-        edit,
+        ...common,
         {
           key: 'toggle',
           label: active ? t('deactivate') : t('activate'),

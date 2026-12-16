@@ -4,6 +4,8 @@ import {
   sessionSchema,
   sessionUserSchema,
   type Session,
+  type ForgotPasswordInput,
+  type PasswordResetInput,
   type SignInInput,
   type SignUpInput,
 } from '@hrflow/shared';
@@ -30,6 +32,14 @@ export function signUp(input: SignUpInput): Promise<Session> {
 
 export function signOut(): Promise<undefined> {
   return apiRequest('/auth/sign-out', { method: 'POST', authenticated: false });
+}
+
+export function requestPasswordLink(input: ForgotPasswordInput): Promise<undefined> {
+  return apiRequest('/auth/password/forgot', { method: 'POST', body: input, authenticated: false });
+}
+
+export function setPassword(input: PasswordResetInput): Promise<undefined> {
+  return apiRequest('/auth/password/reset', { method: 'POST', body: input, authenticated: false });
 }
 
 export function fetchCurrentUser() {

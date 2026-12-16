@@ -1,9 +1,14 @@
 // Employees feature: list, add, edit and (de)activate people of the caller's company (screens 16 and 17).
-// PasswordHasher gives new accounts an unusable password until the person resets it.
+// PasswordHasher gives new accounts an unusable password until the person accepts the e-mailed invite.
 import { Module } from '@nestjs/common';
+import { AccountsModule } from '../accounts/accounts.module.js';
 import { PasswordHasher } from '../auth/password-hasher.js';
 import { EmployeesController } from './employees.controller.js';
 import { EmployeesService } from './employees.service.js';
 
-@Module({ controllers: [EmployeesController], providers: [EmployeesService, PasswordHasher] })
+@Module({
+  imports: [AccountsModule],
+  controllers: [EmployeesController],
+  providers: [EmployeesService, PasswordHasher],
+})
 export class EmployeesModule {}
