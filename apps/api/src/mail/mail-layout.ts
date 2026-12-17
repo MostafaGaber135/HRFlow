@@ -46,10 +46,28 @@ const DARK_STYLES = `:root{color-scheme:light dark;supported-color-schemes:light
 @media (prefers-color-scheme:dark){.page{background:${DARK.page}!important}.card{background:${DARK.card}!important;border-color:${DARK.border}!important}.ink{color:${DARK.ink}!important}.muted{color:${DARK.muted}!important}.link{color:${DARK.link}!important}.soft{background:${DARK.soft}!important}.soft-ink{color:${DARK.softInk}!important}.line{border-color:${DARK.border}!important}}
 @media (max-width:480px){.pad{padding:24px 20px!important}.code{font-size:30px!important;letter-spacing:6px!important}}`;
 
+/** The design's mark: a rounded primary square with a check, then the name. */
+const MARK_SIZE = 40;
+
+/**
+ * The header logo. Drawn with a table cell and a check character, so it shows in Gmail and Outlook even with pictures
+ * blocked (Outlook on Windows draws the square without rounded corners). A configured PNG replaces only the mark.
+ */
+function logo(pictureUrl: string | undefined): string {
+  const size = String(MARK_SIZE);
+  const mark = pictureUrl
+    ? `<img src="${escapeHtml(pictureUrl)}" width="${size}" height="${size}" alt="HRFlow" style="display:block;border:0">`
+    : `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate"><tr><td width="${size}" height="${size}" align="center" valign="middle" bgcolor="${LIGHT.primary}" style="width:${size}px;height:${size}px;border-radius:10px;background:${LIGHT.primary};color:${LIGHT.onPrimary};font-family:'Segoe UI Symbol','Arial Unicode MS',Arial,sans-serif;font-size:22px;line-height:${size}px;font-weight:700;text-align:center;mso-line-height-rule:exactly" aria-hidden="true">&#10003;</td></tr></table>`;
+  const name = `<span class="ink" style="font-size:18px;font-weight:700;color:${LIGHT.ink}">HRFlow</span>`;
+  // Two cells in the reading direction of the message: the mark at the start, the name after it.
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td valign="middle" style="padding:0">${mark}</td><td valign="middle" style="padding:0 10px">${name}</td></tr></table>`;
+}
+
 /** What the frame needs besides the content: all absolute, because mail programs have no base address. */
 export interface MailFrame {
-  /** The logo as an https image (APP_PUBLIC_URL/email/logo.png), loaded by the mail program. */
-  logoUrl: string;
+  /** A public PNG (MAIL_LOGO_URL). Without it the logo mark is drawn in HTML and no picture is loaded. */
+  logoUrl?: string;
+  /** The help address in the footer (MAIL_SUPPORT_ADDRESS); without it that line is left out. */
   supportAddress?: string;
   /** Notification mails link to the switches that turn them off. */
   settingsUrl?: string;
@@ -106,7 +124,7 @@ class HtmlWriter {
     const lines = [
       ...(this.content.company ? [words.sentFor(this.content.company)] : []),
       words.automated,
-      words.support(this.supportAddress),
+      ...(this.supportAddress ? [words.support(this.supportAddress)] : []),
       words.product,
     ];
     const settings = this.frame.settingsUrl
@@ -144,7 +162,7 @@ class HtmlWriter {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(this.content.preheader)}${PREHEADER_PADDING}</div>
 <table role="presentation" class="page" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="background:${LIGHT.page};font-family:${family}"><tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;font-family:${family}">
-<tr><td style="padding:0 4px 16px;text-align:${this.start}"><img src="${escapeHtml(this.frame.logoUrl)}" width="40" height="40" alt="HRFlow" style="vertical-align:middle;border:0"><span class="ink" style="padding:0 10px;font-size:18px;font-weight:700;color:${LIGHT.ink};vertical-align:middle">HRFlow</span></td></tr>
+<tr><td style="padding:0 4px 16px;text-align:${this.start}">${logo(this.frame.logoUrl)}</td></tr>
 <tr><td class="card pad" style="padding:32px;border:1px solid ${LIGHT.border};border-radius:16px;background:${LIGHT.card}">${this.body()}<div class="line" style="margin:24px 0 16px;border-top:1px solid ${LIGHT.border};font-size:0;line-height:0">&nbsp;</div>${this.footer()}</td></tr>
 </table></td></tr></table></body></html>`;
   }
@@ -166,7 +184,7 @@ function toText(content: MailContent, locale: Locale, frame: MailFrame): string 
     [
       ...(content.company ? [words.sentFor(content.company)] : []),
       words.automated,
-      words.support(supportAddress),
+      ...(supportAddress ? [words.support(supportAddress)] : []),
       words.product,
       ...(settingsUrl ? [`${words.settings}: ${settingsUrl}`] : []),
     ].join('\n'),

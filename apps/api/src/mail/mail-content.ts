@@ -40,7 +40,8 @@ export const FRAME: Record<
     fallback: string;
     product: string;
     automated: string;
-    support: (address: string | undefined) => string;
+    /** Only used when a help address is configured. */
+    support: (address: string) => string;
     sentFor: (company: string) => string;
     settings: string;
   }
@@ -53,8 +54,7 @@ export const FRAME: Record<
     fallback: 'إذا لم يعمل الزر، فانسخ هذا الرابط إلى المتصفح:',
     product: 'HRFlow · الحضور والإجازات والموافقات',
     automated: 'هذه رسالة آلية، من فضلك لا ترد عليها.',
-    support: (address) =>
-      address ? `للمساعدة راسلنا على ${address}` : 'للمساعدة تواصل مع مدير الشركة.',
+    support: (address) => `للمساعدة راسلنا على ${address}`,
     sentFor: (company) => `أُرسلت بخصوص حسابك في ${company}.`,
     settings: 'إدارة إشعارات البريد',
   },
@@ -66,8 +66,7 @@ export const FRAME: Record<
     fallback: 'If the button does not work, copy this link into your browser:',
     product: 'HRFlow · Attendance, leave and approvals',
     automated: "This is an automated message, please don't reply.",
-    support: (address) =>
-      address ? `Need help? Write to ${address}` : 'Need help? Ask your company admin.',
+    support: (address) => `Need help? Write to ${address}`,
     sentFor: (company) => `Sent about your account at ${company}.`,
     settings: 'Manage e-mail notifications',
   },

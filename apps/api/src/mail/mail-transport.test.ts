@@ -61,8 +61,8 @@ function transportWith(overrides: Partial<Environment> = {}): MailTransport {
 
 const settings = {
   WEB_APP_URL: 'https://hr.company.com',
-  APP_PUBLIC_URL: 'https://cdn.company.com',
-  MAIL_REPLY_TO: 'support@company.com',
+  MAIL_LOGO_URL: 'https://cdn.company.com/email/logo.png',
+  MAIL_SUPPORT_ADDRESS: 'help@company.com',
 };
 const message = (to: string) => {
   const data = { name: 'Mona', company: 'Nile', url: 'https://hr.company.com/login' };
@@ -70,7 +70,7 @@ const message = (to: string) => {
 };
 
 describe('MailTransport', () => {
-  it('sends text and HTML from the configured sender, with the logo as an https image', async () => {
+  it('sends text and HTML from the configured sender, with the configured logo picture', async () => {
     expect(await transportWith().send(message('mona@company.com'))).toBe('sent');
     const [raw = ''] = received;
     expect(raw).toMatch(/^From: HRFlow Team <hr@company\.test>/m);
@@ -79,7 +79,11 @@ describe('MailTransport', () => {
     expect(raw).toContain('multipart/alternative');
     expect(raw).toMatch(/Content-Type: text\/plain/);
     expect(raw).toMatch(/Content-Type: text\/html/);
-    expect(raw.replace(/=\r\n/g, '')).toContain('https://cdn.company.com/email/logo.png');
+    const body = raw.replace(/=\r\n/g, '');
+    expect(body).toContain('https://cdn.company.com/email/logo.png');
+    // Replies go to MAIL_REPLY_TO; the footer names only the help address.
+    expect(body).toContain('help@company.com');
+    expect(body).not.toMatch(/Write to support@company\.test/);
     expect(raw).not.toMatch(/Content-Disposition: (inline|attachment)/);
   });
 

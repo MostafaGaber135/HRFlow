@@ -65,8 +65,10 @@ export const environmentSchema = z.object({
     .optional(),
   MAIL_FROM_ADDRESS: z.email().default(DEFAULT_MAIL_FROM_ADDRESS),
   MAIL_FROM_NAME: z.string().trim().min(1).default(DEFAULT_MAIL_FROM_NAME),
-  /** Where replies and questions go; also named in the footer. Without it the messages point to the company admin. */
+  /** Where replies to e-mails go (the Reply-To header). Not shown in the messages. */
   MAIL_REPLY_TO: optionalEmail,
+  /** The help address in every footer ("Need help? Write to …"). Without it that line is left out. */
+  MAIL_SUPPORT_ADDRESS: optionalEmail,
   /** Days an invite link works. The invite e-mail says so; sending a new invite starts the days again. */
   INVITE_TTL_DAYS: z.coerce
     .number()
@@ -76,9 +78,19 @@ export const environmentSchema = z.object({
     .default(DEFAULT_INVITE_TTL_DAYS),
   /** Address of the web app, used in e-mailed links. Never taken from a request's Host header. */
   WEB_APP_URL: z.url({ protocol: /^https?$/ }).default(DEFAULT_WEB_APP_URL),
-  /** Where mail programs load the logo from (APP_PUBLIC_URL/email/logo.png); the web app's address by default. */
-  APP_PUBLIC_URL: z
-    .union([z.literal('').transform(() => undefined), z.url({ protocol: /^https?$/ })])
+  /**
+   * Optional picture for the e-mail header: a public PNG (mail programs do not show SVG). Without it the header is
+   * the logo mark drawn in HTML, which needs no picture and shows even when pictures are blocked.
+   */
+  MAIL_LOGO_URL: z
+    .union([
+      z.literal('').transform(() => undefined),
+      z
+        .url({ protocol: /^https?$/ })
+        .refine((address) => /\.png$/i.test(new URL(address).pathname), {
+          error: 'must be a .png picture',
+        }),
+    ])
     .optional(),
   /** Runs the background jobs in this process. Turn off on servers that should only answer requests. */
   JOBS_ENABLED: z.stringbool().default(true),
@@ -113,8 +125,8 @@ function assertProductionReady(source: NodeJS.ProcessEnv, environment: Environme
   );
   if (environment.MAIL_MODE !== 'smtp')
     problems.push('MAIL_MODE: must be smtp, or no e-mail reaches anyone');
-  if (environment.APP_PUBLIC_URL && !isSafeAddress(environment.APP_PUBLIC_URL))
-    problems.push('APP_PUBLIC_URL: must use https');
+  if (environment.MAIL_LOGO_URL && !isSafeAddress(environment.MAIL_LOGO_URL))
+    problems.push('MAIL_LOGO_URL: must use https');
   if (environment.JWT_ACCESS_SECRET.includes(SAMPLE_SECRET_MARK))
     problems.push('JWT_ACCESS_SECRET: still the sample value');
   if (!isSafeAddress(environment.WEB_APP_URL)) problems.push('WEB_APP_URL: must use https');
