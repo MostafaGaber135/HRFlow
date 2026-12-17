@@ -26,6 +26,13 @@ export const ar = {
     themeDark: 'الوضع الداكن',
     themeLight: 'الوضع الفاتح',
     time: { hour: 'الساعة', minute: 'الدقيقة', half: 'صباحًا أو مساءً', am: 'ص', pm: 'م' },
+    date: {
+      day: 'اليوم',
+      month: 'الشهر',
+      year: 'السنة',
+      dayOff: 'عطلة',
+      empty: { day: 'يوم', month: 'شهر', year: 'سنة' },
+    },
     dayCount_zero: '{{count}} يوم',
     dayCount_one: 'يوم واحد',
     dayCount_two: 'يومان',

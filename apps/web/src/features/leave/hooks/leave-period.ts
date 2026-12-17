@@ -23,6 +23,21 @@ export function pickDay({ from, to }: PickedPeriod, day: IsoDate): PickedPeriod 
   return open && day > from ? { from, to: day } : { from: day, to: day };
 }
 
+/** The last day a request may reach: the end of next year, as on the calendar. */
+export function lastBookableDay({ today }: LeaveFormOptions): IsoDate {
+  return `${String(yearOf(today) + 1)}-12-31`;
+}
+
+/** A typed start: the end moves along when it would come first. */
+export function withFrom({ to }: PickedPeriod, from: IsoDate): PickedPeriod {
+  return { from, to: to && to >= from ? to : from };
+}
+
+/** A typed end: before the start, it becomes a one-day period on that day. */
+export function withTo({ from }: PickedPeriod, to: IsoDate): PickedPeriod {
+  return from && to >= from ? { from, to } : { from: to, to };
+}
+
 export function canPickDay(day: IsoDate, { today, calendar }: LeaveFormOptions): boolean {
   return day >= today && yearOf(day) <= yearOf(today) + 1 && isWorkingDay(day, calendar);
 }

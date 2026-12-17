@@ -1,18 +1,17 @@
 // The new-request form card: type tiles, period calendar with its read-only From/To, reason, attachment and the
 // footer actions. All state lives in useLeaveForm.
-import { MAX_LEAVE_REASON_LENGTH, type LeaveFormOptions } from '@hrflow/shared';
+import { isWorkingDay, MAX_LEAVE_REASON_LENGTH, type LeaveFormOptions } from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
 import { Info, Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody } from '@/components/ui/card';
+import { DateInput } from '@/components/ui/date-input';
 import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
-import { Input, Textarea } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/input';
 import { Note } from '@/components/ui/note';
-import { formatIsoDate } from '@/lib/calendar-format';
-import { periodDays } from '../hooks/leave-period';
+import { lastBookableDay, periodDays, withFrom, withTo } from '../hooks/leave-period';
 import type { LeaveFormState } from '../hooks/use-leave-form';
 import { AttachmentField } from './attachment-field';
 import { LeaveTypeTiles } from './leave-type-tiles';
@@ -23,20 +22,54 @@ interface LeaveFormProps {
   options: LeaveFormOptions;
 }
 
-function PickedDate({ label, date }: { label: string; date: string }) {
-  const { t } = useTranslation('leave');
-  const { locale } = useLocale();
+interface PeriodEndProps {
+  label: string;
+  value: string;
+  onChange: (day: string) => void;
+  options: LeaveFormOptions;
+}
+
+/** From or To, typed or picked with the keyboard; the calendar beside it shows the same period. */
+function PeriodEnd({ label, value, onChange, options }: PeriodEndProps) {
   return (
     <Field label={label}>
       {(control) => (
-        <Input
+        <DateInput
           {...control}
-          readOnly
-          value={date ? formatIsoDate(date, locale) : ''}
-          placeholder={t('pickOnCalendar')}
+          label={label}
+          value={value}
+          onChange={onChange}
+          min={options.today}
+          max={lastBookableDay(options)}
+          isWorkingDay={(day) => isWorkingDay(day, options.calendar)}
         />
       )}
     </Field>
+  );
+}
+
+function PeriodEnds({ form, options }: LeaveFormProps) {
+  const { t } = useTranslation('leave');
+  const { period } = form;
+  return (
+    <>
+      <PeriodEnd
+        label={t('from')}
+        value={period.from}
+        options={options}
+        onChange={(from) => {
+          form.setPeriod(withFrom(period, from));
+        }}
+      />
+      <PeriodEnd
+        label={t('to')}
+        value={period.to}
+        options={options}
+        onChange={(to) => {
+          form.setPeriod(withTo(period, to));
+        }}
+      />
+    </>
   );
 }
 
@@ -49,8 +82,7 @@ function PeriodField({ form, options }: LeaveFormProps) {
       <div className="grid grid-cols-2 gap-4 max-phone:grid-cols-1">
         <RangeCalendar period={period} options={options} onChange={form.setPeriod} />
         <div className="grid content-start gap-4">
-          <PickedDate label={t('from')} date={period.from} />
-          <PickedDate label={t('to')} date={period.to} />
+          <PeriodEnds form={form} options={options} />
           <Note tone="info" icon={Info}>
             {t('daysNote')}
           </Note>
