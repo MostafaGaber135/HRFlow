@@ -1,4 +1,4 @@
-// Two-column auth screen from the prototype: form column (brand, language, theme, card, demo row) and the
+// Two-column auth screen from the prototype: form column (brand, language, theme, card; the design's demo row is left out) and the
 // brand hero, exactly one viewport tall with no scrolling (metrics in auth-page.css). Card content comes in as children.
 import type { ReactNode } from 'react';
 import { BrandMark } from '@/components/ui/brand-mark';
@@ -28,16 +28,9 @@ interface AuthLayoutProps {
   /** For pages whose subtitle says what to do, not only what the product does. */
   keepSubtitle?: boolean;
   children: ReactNode;
-  footer?: ReactNode;
 }
 
-export function AuthLayout({
-  title,
-  subtitle,
-  keepSubtitle = false,
-  children,
-  footer,
-}: AuthLayoutProps) {
+export function AuthLayout({ title, subtitle, keepSubtitle = false, children }: AuthLayoutProps) {
   return (
     <div className="auth-page grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-surface max-wide:grid-cols-1">
       <main className="flex min-h-0 flex-col gap-(--auth-stack-gap) bg-bg px-(--auth-pad-x) py-(--auth-pad-y)">
@@ -56,7 +49,6 @@ export function AuthLayout({
           ) : null}
           {children}
         </div>
-        {footer}
       </main>
       <AuthHero />
     </div>

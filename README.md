@@ -122,8 +122,7 @@ and how.
 
 - With `pnpm dev` running (web on 5173, API on 3000), open <http://localhost:5173> and either create a
   company on the sign-up tab or sign in as a seeded user (password: `SEED_DEFAULT_PASSWORD`).
-- The "Quick demo sign-in" buttons only fill in a seeded email; they show in development or when the
-  web build has `VITE_DEMO_SIGN_IN=true`.
+- The sign-in page has no shortcut buttons: type the seeded email and the password.
 
 ## Accounts and e-mail
 

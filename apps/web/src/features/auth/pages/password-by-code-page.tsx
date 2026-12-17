@@ -109,7 +109,7 @@ function PasswordStep({ state }: { state: Flow['passwordForm'] }) {
 
 function Done({ path, email }: { path: PasswordPath; email: string }) {
   const { t } = useTranslation('auth');
-  const prefill: SignInHistoryState = { demoEmail: email };
+  const prefill: SignInHistoryState = { email };
   return (
     <EmptyState
       tone="success"
