@@ -18,6 +18,7 @@ import { ENVIRONMENT, type Environment } from '../config/environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { OtpChallenge, OtpPurpose } from '../generated/prisma/client.js';
 import { RateLimiter, type RateDecision, type RateRule } from '../security/rate-limiter.js';
+import { AUTH_RATE_RULES, throttleKeys } from '../auth/auth-throttle.js';
 
 const MINUTE_IN_SECONDS = 60;
 const HOUR_IN_SECONDS = 60 * MINUTE_IN_SECONDS;
@@ -107,7 +108,12 @@ export class OtpService {
     });
   }
 
-  async mailState(challengeId: string): Promise<OtpMailState> {
+  async mailState(challengeId: string, clientIp: string): Promise<OtpMailState> {
+    const { allowed, retryAfterSeconds } = await this.limiter.hit(
+      throttleKeys.codeMailIp(clientIp),
+      AUTH_RATE_RULES.codeMailChecksPerIp,
+    );
+    if (!allowed) throw new ApiException('RATE_LIMITED', undefined, retryAfterSeconds);
     const challenge = await this.prisma.otpChallenge.findUnique({
       where: { id: challengeId },
       select: { mailSentAt: true, mailFailedAt: true, consumedAt: true },
