@@ -24,6 +24,13 @@ export const en = {
     themeDark: 'Dark mode',
     themeLight: 'Light mode',
     time: { hour: 'hour', minute: 'minute', half: 'AM or PM', am: 'AM', pm: 'PM' },
+    date: {
+      day: 'day',
+      month: 'month',
+      year: 'year',
+      dayOff: 'day off',
+      empty: { day: 'DD', month: 'MM', year: 'YYYY' },
+    },
     dayCount_one: '{{count}} day',
     dayCount_other: '{{count}} days',
   },

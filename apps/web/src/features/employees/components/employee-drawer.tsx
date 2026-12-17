@@ -17,6 +17,7 @@ import { useIsSelf } from '../hooks/use-is-self';
 import { initialValues, useEmployeeForm } from '../hooks/use-employee-form';
 import { EmployeesError } from './employees-table';
 import { needsArabicHint } from '@/lib/arabic-name';
+import { DateInput } from '@/components/ui/date-input';
 
 const FORM_ID = 'employee-form';
 const FIELD_COUNT = 6;
@@ -249,6 +250,28 @@ function JobFields({ form, isNew }: { form: Form; isNew: boolean }) {
   );
 }
 
+function HireDateField({ form }: { form: Form }) {
+  const { t } = useTranslation('employees');
+  return (
+    <Controller
+      control={form.control}
+      name="joinedOn"
+      render={({ field }) => (
+        <Field label={t('hireDate')}>
+          {(control) => (
+            <DateInput
+              {...control}
+              label={t('hireDate')}
+              value={field.value}
+              onChange={field.onChange}
+            />
+          )}
+        </Field>
+      )}
+    />
+  );
+}
+
 function HireAndStatusFields({
   form,
   isSelf,
@@ -261,9 +284,7 @@ function HireAndStatusFields({
   const { t } = useTranslation('employees');
   return (
     <>
-      <Field label={t('hireDate')}>
-        {(control) => <Input {...control} {...form.register('joinedOn')} type="date" dir="ltr" />}
-      </Field>
+      <HireDateField form={form} />
       <JobFields form={form} isNew={isNew} />
       <Controller
         control={form.control}

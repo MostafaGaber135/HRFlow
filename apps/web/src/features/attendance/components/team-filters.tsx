@@ -5,10 +5,11 @@ import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
-import { Input, InputWithIcon } from '@/components/ui/input';
+import { InputWithIcon } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useEmployeeFormOptions } from '@/features/employees/api/employees-api';
 import { ALL, type TeamFilters } from '../api/attendance-api';
+import { DateInput } from '@/components/ui/date-input';
 
 const STATUS_FILTERS = ['present', 'late', 'absent', 'leave'] as const;
 const FILTER_WIDTH = 'w-40 max-phone:w-full';
@@ -92,13 +93,11 @@ export function TeamFiltersBar({ filters, data, onChange, onReset }: TeamFilters
         />
       </div>
       <div className={FILTER_WIDTH}>
-        <Input
-          type="date"
-          dir="ltr"
-          aria-label={t('date')}
+        <DateInput
+          label={t('date')}
           value={filters.date || (data?.date ?? '')}
-          onChange={(event) => {
-            onChange({ date: event.target.value });
+          onChange={(date) => {
+            onChange({ date });
           }}
         />
       </div>
