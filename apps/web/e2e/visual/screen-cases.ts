@@ -47,11 +47,14 @@ async function waitForCalendar(page: Page): Promise<void> {
 }
 
 async function waitForRows(page: Page): Promise<void> {
-  await page.getByText(/^(R-1051|medical-report\.pdf)$/).waitFor();
+  await page
+    .getByText(/^(R-1051|medical-report\.pdf)$/)
+    .first()
+    .waitFor();
 }
 
 async function waitForFacts(page: Page): Promise<void> {
-  await page.getByText('medical-report.pdf').waitFor();
+  await page.getByText('medical-report.pdf').first().waitFor();
 }
 
 async function waitForSkeleton(page: Page): Promise<void> {
