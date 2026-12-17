@@ -86,6 +86,32 @@ describe('loadEnvironment', () => {
     expect(loadEnvironment({ ...production, WEB_APP_URL: local }).WEB_APP_URL).toBe(local);
   });
 
+  it('takes an optional PNG logo, https in production, and never an SVG', () => {
+    expect(loadEnvironment(validSource).MAIL_LOGO_URL).toBeUndefined();
+    expect(loadEnvironment({ ...validSource, MAIL_LOGO_URL: '' }).MAIL_LOGO_URL).toBeUndefined();
+    const png = 'https://cdn.example.com/hrflow.PNG';
+    expect(loadEnvironment({ ...validSource, MAIL_LOGO_URL: png }).MAIL_LOGO_URL).toBe(png);
+    const svg = 'https://cdn.example.com/hrflow.svg';
+    expect(() => loadEnvironment({ ...validSource, MAIL_LOGO_URL: svg })).toThrow(/MAIL_LOGO_URL/);
+    const http = 'http://cdn.example.com/hrflow.png';
+    expect(() => loadEnvironment({ ...production, MAIL_LOGO_URL: http })).toThrow(
+      /MAIL_LOGO_URL: must use https/,
+    );
+  });
+
+  it('keeps the help address apart from the reply address, and both optional outside smtp', () => {
+    const environment = loadEnvironment({
+      ...validSource,
+      MAIL_SUPPORT_ADDRESS: 'help@example.com',
+    });
+    expect(environment.MAIL_SUPPORT_ADDRESS).toBe('help@example.com');
+    expect(environment.MAIL_REPLY_TO).toBeUndefined();
+    expect(loadEnvironment(validSource).MAIL_SUPPORT_ADDRESS).toBeUndefined();
+    expect(() => loadEnvironment({ ...validSource, MAIL_SUPPORT_ADDRESS: 'nope' })).toThrow(
+      /MAIL_SUPPORT_ADDRESS/,
+    );
+  });
+
   it('never echoes secret values in the error message', () => {
     const leakedSecret = 'tooshort-secret';
     let message = '';

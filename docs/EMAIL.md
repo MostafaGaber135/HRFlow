@@ -53,13 +53,16 @@ MAIL_MODE=smtp
 SMTP_URL=smtps://USER:PASSWORD@smtp.provider.example:465
 MAIL_FROM_ADDRESS=no-reply@hr.yourcompany.com
 MAIL_FROM_NAME=HRFlow
-MAIL_REPLY_TO=hr-support@yourcompany.com
+MAIL_REPLY_TO=hr-replies@yourcompany.com
+MAIL_SUPPORT_ADDRESS=hr-support@yourcompany.com   # optional
+MAIL_LOGO_URL=https://hr.yourcompany.com/email/logo.png   # optional
 WEB_APP_URL=https://hr.yourcompany.com
-APP_PUBLIC_URL=https://hr.yourcompany.com
 ```
 
-`APP_PUBLIC_URL` is where mail programs load the logo from (`APP_PUBLIC_URL/email/logo.png`, served by the web app).
-It must be public and https; a local address shows no logo in real mail programs.
+**Logo.** By default the header's logo mark (the rounded purple square with a check, then "HRFlow") is drawn in HTML,
+so no picture is loaded: it shows in Gmail and Outlook even when pictures are blocked, and on a local computer too.
+Outlook on Windows draws the square without rounded corners. `MAIL_LOGO_URL` is optional: a public **PNG** (not SVG,
+which Gmail and Outlook do not show), https in production; when set, it replaces the drawn mark.
 
 ### 4. Sender address and domain verification
 
@@ -67,7 +70,10 @@ It must be public and https; a local address shows no logo in real mail programs
   reputation is separate from your staff's own mail.
 - Verify that domain in the provider's console. Free mailbox domains (gmail.com, outlook.com, …) cannot be used as
   `MAIL_FROM_ADDRESS`: other servers will reject or junk them.
-- `MAIL_REPLY_TO` should be a mailbox someone reads; it is also shown in the footer as the help contact.
+- `MAIL_REPLY_TO` should be a mailbox someone reads. It is only the Reply-To header; the messages never show it, so a
+  personal address is not exposed.
+- `MAIL_SUPPORT_ADDRESS` (optional) is the help address the footer names: _"Need help? Write to …"_. Use a shared
+  mailbox such as `hr-support@`. Without it the footer has no help line.
 
 ### 5. SPF, DKIM and DMARC
 
@@ -96,7 +102,7 @@ Add the records the provider gives you to your DNS, then wait for the console to
    With no terminal (CI, a pipe) it sends nothing.
 
 3. In the received message, open "show original" and check `SPF: PASS`, `DKIM: PASS`, `DMARC: PASS`, that the logo
-   loads, that Arabic reads right to left, and that the plain-text version is readable.
+   shows (also with pictures blocked), that Arabic reads right to left, and that the plain-text version is readable.
 4. Try at least Gmail and Outlook, on the web and on a phone, in light and dark mode.
 5. Watch the provider's dashboard for bounces and complaints during the first days.
 
@@ -166,13 +172,16 @@ MAIL_MODE=smtp
 SMTP_URL=smtps://USER:PASSWORD@smtp.provider.example:465
 MAIL_FROM_ADDRESS=no-reply@hr.yourcompany.com
 MAIL_FROM_NAME=HRFlow
-MAIL_REPLY_TO=hr-support@yourcompany.com
+MAIL_REPLY_TO=hr-replies@yourcompany.com
+MAIL_SUPPORT_ADDRESS=hr-support@yourcompany.com   # اختياري
+MAIL_LOGO_URL=https://hr.yourcompany.com/email/logo.png   # اختياري
 WEB_APP_URL=https://hr.yourcompany.com
-APP_PUBLIC_URL=https://hr.yourcompany.com
 ```
 
-`APP_PUBLIC_URL` هو المكان اللي برامج البريد بتحمّل منه اللوجو (`APP_PUBLIC_URL/email/logo.png` من تطبيق الويب). لازم
-يكون عام وhttps؛ العنوان المحلي مش هيظهر اللوجو في برامج البريد الحقيقية.
+**اللوجو.** افتراضيًا علامة اللوجو في أول الرسالة (المربع البنفسجي بحواف مستديرة وجواه علامة صح، وبعده "HRFlow")
+بتترسم بالـ HTML، فمفيش صورة بتتحمّل: بتظهر في Gmail وOutlook حتى لو الصور مقفولة، وكمان على جهازك المحلي. Outlook على
+Windows بيرسم المربع من غير حواف مستديرة. `MAIL_LOGO_URL` اختياري: صورة **PNG** عامة (مش SVG، لأن Gmail وOutlook مش
+بيعرضوه)، وhttps في الإنتاج؛ لو اتحط بيحل محل العلامة المرسومة.
 
 ### 4. عنوان المُرسِل وتوثيق النطاق
 
@@ -180,7 +189,10 @@ APP_PUBLIC_URL=https://hr.yourcompany.com
   الموظفين نفسه.
 - وثّق النطاق ده في لوحة المزوّد. نطاقات البريد المجانية (gmail.com وoutlook.com …) ماتنفعش تكون
   `MAIL_FROM_ADDRESS`، لأن السيرفرات التانية هترفضها أو تحطها في الـ spam.
-- `MAIL_REPLY_TO` لازم يكون صندوق بريد حد بيقرأه؛ وبيظهر كمان في آخر الرسالة كجهة للمساعدة.
+- `MAIL_REPLY_TO` لازم يكون صندوق بريد حد بيقرأه. ده الـ Reply-To header بس، والرسائل نفسها مش بتعرضه، فالعنوان
+  الشخصي مش بيظهر لحد.
+- `MAIL_SUPPORT_ADDRESS` (اختياري) هو عنوان المساعدة اللي بيظهر في آخر الرسالة: _"للمساعدة راسلنا على …"_. استخدم
+  صندوق مشترك زي `hr-support@`. من غيره آخر الرسالة مش هيبقى فيه سطر المساعدة.
 
 ### 5. سجلات SPF وDKIM وDMARC
 
@@ -208,7 +220,7 @@ APP_PUBLIC_URL=https://hr.yourcompany.com
    الأمر بيعرض الوضع واسم السيرفر والمُرسِل والمستلم، ومش بيبعت (رسالة بكل لغة) غير لما تكتب `y`. ومن غير terminal
    (CI أو pipe) مش بيبعت حاجة.
 
-3. في الرسالة اللي وصلت افتح "show original" واتأكد من `SPF: PASS` و`DKIM: PASS` و`DMARC: PASS`، وإن اللوجو بيظهر،
+3. في الرسالة اللي وصلت افتح "show original" واتأكد من `SPF: PASS` و`DKIM: PASS` و`DMARC: PASS`، وإن اللوجو بيظهر (حتى والصور مقفولة)،
    والعربي من اليمين للشمال، والنسخة النصية مقروءة.
 4. جرّب على الأقل Gmail وOutlook، على الويب والموبايل، في الوضع الفاتح والداكن.
 5. تابع لوحة المزوّد للرسائل المرتدة والشكاوى في الأيام الأولى.

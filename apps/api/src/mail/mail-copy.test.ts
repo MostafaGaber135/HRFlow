@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { mailSamples, SAMPLE_CODE } from '../../tools/mail-samples.js';
 import { MAIL_TYPES, mailContent, type MailType } from './mail-copy.js';
 import { MailLinks } from './mail-links.js';
-import { mailFrame, NOTIFICATION_MAIL_TYPES } from './mail-frame.js';
+import { mailFrame, NOTIFICATION_MAIL_TYPES, type FrameEnvironment } from './mail-frame.js';
 import { renderMail } from './mail-layout.js';
 
 const BASE = 'https://hr.example.test';
 const ARABIC = /[؀-ۿ]/;
 const CODE_TYPES: readonly MailType[] = ['verification', 'passwordReset', 'emailChangeCode'];
 const cases = MAIL_TYPES.flatMap((type) => LOCALES.map((locale) => ({ type, locale })));
-const FRAME = { logoUrl: `${BASE}/email/logo.png` };
+const FRAME = {};
 const render = (type: MailType, locale: Locale) =>
   renderMail(mailContent(type, locale, mailSamples(locale, BASE)[type]), locale, FRAME);
 
@@ -29,19 +29,17 @@ describe.each(cases)('$type in $locale', ({ type, locale }) => {
     if (locale === 'ar') expect(words).not.toMatch(/[A-Za-z]{2,}/);
   });
 
-  it('has a preview line, a logo with alt text and a plain-text part', () => {
+  it('has a preview line, the logo mark drawn without a picture and a plain-text part', () => {
     const { preheader, title } = mailContent(type, locale, mailSamples(locale, BASE)[type]);
     expect(preheader.length).toBeGreaterThan(10);
-    expect(mail.html).toContain('alt="HRFlow"');
+    expect(mail.html).toMatch(/bgcolor="#4338ca"[^>]*>&#10003;<\/td>/);
+    expect(mail.html).toContain('>HRFlow</span>');
     expect(mail.text).toContain(title);
     expect(mail.text).not.toMatch(/<[a-z]/i);
   });
 
-  it('uses no script or foreign link, and no picture but the logo from the configured address', () => {
-    expect(mail.html).not.toMatch(/<script|javascript:|<link/i);
-    expect([...mail.html.matchAll(/src="([^"]+)"/g)].map(([, src]) => src)).toEqual([
-      FRAME.logoUrl,
-    ]);
+  it('uses no script, foreign link or picture', () => {
+    expect(mail.html).not.toMatch(/<script|javascript:|<link|<img|url\(/i);
     for (const [, url] of mail.html.matchAll(/href="([^"]+)"/g))
       expect(new URL(url ?? '').origin).toBe(BASE);
   });
@@ -50,7 +48,10 @@ describe.each(cases)('$type in $locale', ({ type, locale }) => {
     const withSettings = renderMail(
       mailContent(type, locale, mailSamples(locale, BASE)[type]),
       locale,
-      mailFrame({ WEB_APP_URL: BASE, APP_PUBLIC_URL: undefined, MAIL_REPLY_TO: undefined }, type),
+      mailFrame(
+        { WEB_APP_URL: BASE, MAIL_LOGO_URL: undefined, MAIL_SUPPORT_ADDRESS: undefined },
+        type,
+      ),
     );
     const link = `${BASE}/profile#notifications`;
     const expected = NOTIFICATION_MAIL_TYPES.has(type);
@@ -82,4 +83,34 @@ it('builds links from the configured address only and keeps e-mail addresses out
   expect(url.origin).toBe(BASE);
   expect(url.search).toBe('');
   expect(decodeURIComponent(url.hash.slice(1))).toBe('a+b@example.test');
+});
+
+describe('the frame settings', () => {
+  const content = mailContent('welcome', 'en', mailSamples('en', BASE).welcome);
+  const withSettings = (settings: Partial<FrameEnvironment>) =>
+    renderMail(content, 'en', mailFrame({ WEB_APP_URL: BASE, ...settings }));
+
+  it('shows a configured PNG instead of the drawn mark, with the product name as its text', () => {
+    const logo = 'https://cdn.example.test/hrflow.png';
+    const { html } = withSettings({ MAIL_LOGO_URL: logo });
+    expect([...html.matchAll(/<img[^>]*>/g)].map(([tag]) => tag)).toEqual([
+      expect.stringContaining(`src="${logo}"`),
+    ]);
+    expect(html).toContain('alt="HRFlow"');
+    expect(html).not.toContain('&#10003;');
+  });
+
+  it('names the help address in the footer, and leaves the line out without one', () => {
+    const helped = withSettings({ MAIL_SUPPORT_ADDRESS: 'help@example.test' });
+    expect(helped.html).toContain('Need help? Write to help@example.test');
+    expect(helped.text).toContain('Need help? Write to help@example.test');
+    const silent = withSettings({});
+    expect(`${silent.html}${silent.text}`).not.toMatch(/Need help/);
+    const arabic = renderMail(
+      mailContent('welcome', 'ar', mailSamples('ar', BASE).welcome),
+      'ar',
+      mailFrame({ WEB_APP_URL: BASE }),
+    );
+    expect(arabic.text).not.toContain('للمساعدة');
+  });
 });

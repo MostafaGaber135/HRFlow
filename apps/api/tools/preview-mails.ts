@@ -1,23 +1,21 @@
 // `pnpm mail:preview`: writes every e-mail in Arabic and English to apps/api/mail-preview (HTML and plain text)
 // with an index page, so they can be looked at without sending anything.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { LOCALES, type Locale } from '@hrflow/shared';
-import { LOGO_PATH, mailFrame } from '../src/mail/mail-frame.js';
+import { mailFrame } from '../src/mail/mail-frame.js';
 import { MAIL_TYPES, mailContent, type MailType } from '../src/mail/mail-copy.js';
 import { escapeHtml, renderMail } from '../src/mail/mail-layout.js';
 import { mailSamples } from './mail-samples.js';
 
 const FOLDER = resolve('mail-preview');
 const WEB_APP_URL = 'http://localhost:5173';
-
-const LOGO_FILE = resolve('../web/public', `.${LOGO_PATH}`);
-const SETTINGS = { WEB_APP_URL, APP_PUBLIC_URL: undefined, MAIL_REPLY_TO: 'support@example.test' };
-const LOGO_URL = mailFrame(SETTINGS).logoUrl;
-
-/** The preview opens from disk, so the logo is put into the page instead of loaded from the web app. */
-const withLogo = (html: string) =>
-  html.replaceAll(LOGO_URL, `data:image/png;base64,${readFileSync(LOGO_FILE).toString('base64')}`);
+/** No MAIL_LOGO_URL: the preview shows the logo mark drawn in HTML, as most mail does. */
+const SETTINGS = {
+  WEB_APP_URL,
+  MAIL_LOGO_URL: undefined,
+  MAIL_SUPPORT_ADDRESS: 'support@example.test',
+};
 
 function write(type: MailType, locale: Locale): string {
   const mail = renderMail(
@@ -26,7 +24,7 @@ function write(type: MailType, locale: Locale): string {
     mailFrame(SETTINGS, type),
   );
   const file = `${type}.${locale}`;
-  writeFileSync(join(FOLDER, `${file}.html`), withLogo(mail.html));
+  writeFileSync(join(FOLDER, `${file}.html`), mail.html);
   writeFileSync(join(FOLDER, `${file}.txt`), `Subject: ${mail.subject}\n\n${mail.text}\n`);
   return `<li dir="auto"><a href="${file}.html">${escapeHtml(mail.subject)}</a> <a href="${file}.txt">(text)</a></li>`;
 }
