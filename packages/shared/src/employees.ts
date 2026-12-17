@@ -69,3 +69,10 @@ export const employeeInputSchema = z.object({
 export type EmployeeInput = z.infer<typeof employeeInputSchema>;
 
 export const employeeIdSchema = z.uuid();
+
+const EMPLOYEE_NUMBER_DIGITS = 4;
+
+/** 7 → "EMP-0007"; past 9999 the number simply grows ("EMP-12345"). */
+export function formatEmployeeNumber(number: number): string {
+  return `EMP-${String(number).padStart(EMPLOYEE_NUMBER_DIGITS, '0')}`;
+}

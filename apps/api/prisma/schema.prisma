@@ -78,6 +78,9 @@ model Company {
   attachmentsAllowed     Boolean      @default(true)
   approvalFlow           ApprovalFlow @default(manager)
   nextLeaveRequestNumber Int          @default(1001)
+  /// The number the next person added gets (EMP-0001, EMP-0002, …); the database trigger in
+  /// migrations/20261217110000_employee_numbers takes it under the company's row lock.
+  nextEmployeeNumber     Int          @default(1)
   /// Used for people whose own language is not known.
   defaultLocale          Locale?
   /// Team size chosen at sign-up (1-10, 11-50, 51-200, 201+).
@@ -193,6 +196,8 @@ model User {
   inviteTokenHash         String?        @unique @db.Char(64)
   /// When the invite stops working; set each time an invite is sent.
   inviteExpiresAt         DateTime?
+  /// 1, 2, 3 … inside the company, shown as EMP-0001; given by the database on insert and never reused.
+  employeeNumber          Int            @default(dbgenerated())
   createdAt               DateTime       @default(now())
   updatedAt               DateTime       @updatedAt
 
@@ -216,6 +221,7 @@ model User {
   @@index([companyId, departmentId])
   @@index([companyId, status])
   @@index([companyId, managerId])
+  @@unique([companyId, employeeNumber])
 }
 
 /// One row per employee per work date; the unique key blocks a double check-in.

@@ -2,6 +2,7 @@
 // the admin manages them on the employees screen.
 import { Injectable } from '@nestjs/common';
 import {
+  formatEmployeeNumber,
   readNotificationPreferences,
   type PreferencesInput,
   type Profile,
@@ -13,7 +14,6 @@ import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 
 const NAMES = { select: { nameAr: true, nameEn: true } } as const;
 const ISO_DATE_LENGTH = 10;
-const NUMBER_LENGTH = 8;
 
 interface Names {
   nameAr: string;
@@ -39,7 +39,7 @@ export class ProfileService {
       hasAvatar: user.avatarKey !== null,
       notifications: readNotificationPreferences(user.notificationPreferences),
       employment: {
-        employeeNumber: id.slice(0, NUMBER_LENGTH).toUpperCase(),
+        employeeNumber: formatEmployeeNumber(user.employeeNumber),
         jobTitle: user.jobTitle,
         role: both(user.role),
         department: user.department && both(user.department),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { employeeInputSchema, employeeListQuerySchema } from './employees.js';
+import { employeeInputSchema, employeeListQuerySchema, formatEmployeeNumber } from './employees.js';
 
 const VALID = {
   nameAr: 'أحمد محمد',
@@ -36,5 +36,13 @@ describe('employeeListQuerySchema', () => {
       employeeListQuerySchema.parse({ q: ' sara ', role: 'all', status: '', departmentId: 'all' }),
     ).toEqual({ q: 'sara' });
     expect(employeeListQuerySchema.safeParse({ role: 'owner' }).success).toBe(false);
+  });
+});
+
+describe('formatEmployeeNumber', () => {
+  it('pads to four digits and keeps longer numbers whole', () => {
+    expect(formatEmployeeNumber(1)).toBe('EMP-0001');
+    expect(formatEmployeeNumber(42)).toBe('EMP-0042');
+    expect(formatEmployeeNumber(12345)).toBe('EMP-12345');
   });
 });

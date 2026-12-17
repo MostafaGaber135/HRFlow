@@ -38,7 +38,7 @@ test('opens from the avatar menu and shows what the admin manages as facts', asy
   await page.getByRole('menuitem', { name: 'My profile' }).click();
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page).toHaveTitle('My profile · HRFlow');
-  for (const fact of ['A1B2C3D4', 'Software engineer', 'Engineering', 'Sara Ali', /Mar/])
+  for (const fact of ['EMP-0007', 'Software engineer', 'Engineering', 'Sara Ali', /Mar/])
     await expect(page.getByRole('definition').filter({ hasText: fact })).toBeVisible();
   await expect(page.locator('input')).toHaveCount(4);
 });

@@ -5,6 +5,7 @@ import type {
   EmployeeInput,
   EmployeeList,
   EmployeeRow,
+  Profile,
   RoleSummary,
   SessionUser,
 } from '@hrflow/shared';
@@ -260,5 +261,46 @@ describe('deactivation', () => {
       'employee.deactivated',
       'employee.activated',
     ]);
+  });
+});
+
+describe('employee numbers', () => {
+  const numbersOf = async (company: SignedInCompany) => {
+    const users = await testApp.prisma.user.findMany({
+      where: { companyId: company.session.user.company.id },
+      select: { employeeNumber: true },
+      orderBy: { employeeNumber: 'asc' },
+    });
+    return users.map((user) => user.employeeNumber);
+  };
+
+  it('starts each company at EMP-0001 and shows it on the profile', async () => {
+    const company = await signUpCompany(testApp, { companyName: 'Numbers C' });
+    expect(await numbersOf(company)).toEqual([1]);
+    const profile = await testApp.http
+      .get('/api/me')
+      .set('Authorization', bearer(adminOf(company)))
+      .expect(200);
+    expect((profile.body as Profile).employment.employeeNumber).toBe('EMP-0001');
+  });
+
+  it('gives people added at the same moment different numbers, one after another', async () => {
+    const company = await signUpCompany(testApp, { companyName: 'Numbers D' });
+    const options = await formOptions(company);
+    const added = await Promise.all(
+      Array.from({ length: 10 }, () => addEmployee(adminOf(company), input(options))),
+    );
+    expect(added.map((response) => response.status)).toEqual(Array(10).fill(201));
+    expect(await numbersOf(company)).toEqual(Array.from({ length: 11 }, (_, index) => index + 1));
+  });
+
+  it('does not reuse the number of someone who was removed', async () => {
+    const company = await signUpCompany(testApp, { companyName: 'Numbers E' });
+    const options = await formOptions(company);
+    const first = (await addEmployee(adminOf(company), input(options)).expect(201))
+      .body as EmployeeRow;
+    await testApp.prisma.user.delete({ where: { id: first.id } });
+    await addEmployee(adminOf(company), input(options)).expect(201);
+    expect(await numbersOf(company)).toEqual([1, 3]);
   });
 });
