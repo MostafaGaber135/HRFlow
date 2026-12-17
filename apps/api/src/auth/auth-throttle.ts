@@ -21,6 +21,8 @@ export const AUTH_RATE_RULES = {
   avatarUploadsPerUser: { limit: 20, windowSeconds: HOUR },
   /** Reset messages an admin sends to one employee. */
   adminLinksPerUser: { limit: 5, windowSeconds: HOUR },
+  /** Invite links opened from one address: a token is 32 random bytes, so this only slows down noise. */
+  inviteLookupsPerIp: { limit: 30, windowSeconds: 15 * MINUTE },
 } as const satisfies Record<string, RateRule>;
 
 export const throttleKeys = {
@@ -33,4 +35,5 @@ export const throttleKeys = {
   passwordCheck: (userId: string) => `password-check:user:${userId}`,
   avatarUpload: (userId: string) => `avatar:user:${userId}`,
   adminLink: (userId: string) => `admin-link:user:${userId}`,
+  inviteIp: (ip: string) => `invite:ip:${ip}`,
 };

@@ -1,8 +1,13 @@
 // /api/auth/password: ask for a code, confirm it, choose a new password. Public and rate limited; asking always
-// gets the same answer, whether or not the address has an account. Invited employees use the same three steps.
+// gets the same answer, whether or not the address has an account. Invited people ask with their invite link.
 import { Body, Controller, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
 import {
   forgotPasswordSchema,
+  inviteCodeRequestSchema,
+  inviteLookupSchema,
+  type InviteCodeRequest,
+  type InviteDetails,
+  type InviteLookup,
   otpCheckSchema,
   passwordResetSchema,
   type ForgotPasswordInput,
@@ -18,6 +23,7 @@ import { ApiException } from '../common/api-exception.js';
 import { clientIpOf, localeOf } from '../common/request-details.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { RateLimiter } from '../security/rate-limiter.js';
+import { InviteService } from './invite.service.js';
 import { PasswordResetService } from './password-reset.service.js';
 
 @Controller('auth/password')
@@ -25,7 +31,29 @@ export class PasswordsController {
   constructor(
     private readonly limiter: RateLimiter,
     private readonly passwords: PasswordResetService,
+    private readonly invites: InviteService,
   ) {}
+
+  /** Whose invite a link is, for the accept-invite page. A POST keeps the token out of URLs and logs. */
+  @Public()
+  @Post('invite')
+  @HttpCode(HttpStatus.OK)
+  invite(
+    @Body(new ZodValidationPipe(inviteLookupSchema)) { token }: InviteLookup,
+    @Req() request: Request,
+  ): Promise<InviteDetails> {
+    return this.invites.details(token, clientIpOf(request));
+  }
+
+  @Public()
+  @Post('invite/code')
+  @HttpCode(HttpStatus.ACCEPTED)
+  inviteCode(
+    @Body(new ZodValidationPipe(inviteCodeRequestSchema)) { token, locale }: InviteCodeRequest,
+    @Req() request: Request,
+  ): Promise<OtpChallenge> {
+    return this.invites.requestCode(token, localeOf(request, locale), clientIpOf(request));
+  }
 
   @Public()
   @Post('forgot')

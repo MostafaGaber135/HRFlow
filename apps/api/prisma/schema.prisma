@@ -189,6 +189,10 @@ model User {
   avatarKey               String?        @db.VarChar(64)
   /// Added by an admin and has not chosen a password yet: they are still invited.
   awaitingPassword        Boolean        @default(false)
+  /// SHA-256 of the token in the latest invite e-mail. Sending a new invite replaces it, so older links stop working.
+  inviteTokenHash         String?        @unique @db.Char(64)
+  /// When the invite stops working; set each time an invite is sent.
+  inviteExpiresAt         DateTime?
   createdAt               DateTime       @default(now())
   updatedAt               DateTime       @updatedAt
 

@@ -1,8 +1,9 @@
 // /forgot-password and /accept-invite: address, code from the e-mail, new password, done. Links in our e-mails
-// carry the address after "#"; the route moves it into this tab's history entry. The design has no screen for
-// these; they reuse the sign-in card.
+// carry the address (reset) or the invite token (invite) after "#"; the route moves it into this tab's history
+// entry. An invite shows its address read-only. The design has no screen for these; they reuse the sign-in card.
 import { Link, useRouterState } from '@tanstack/react-router';
-import { CircleCheck, Lock, Mail } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { CircleCheck, Link2Off, Lock, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/hr/empty-state';
 import { Button } from '@/components/ui/button';
@@ -13,12 +14,14 @@ import { isolateLtr, isolateNumbers } from '@/lib/bidi';
 import { AuthLayout } from '../components/auth-layout';
 import { EmailCodeStep } from '../components/email-code-step';
 import { fieldMessage } from '../field-message';
+import { lookUpInvite } from '../api/auth-api';
 import { usePasswordByCode } from '../hooks/use-password-by-code';
 import type { SignInHistoryState } from './sign-in-page';
 
 export type PasswordPath = '/forgot-password' | '/accept-invite';
 export interface PasswordHistoryState {
   email?: string;
+  inviteToken?: string;
 }
 
 type Flow = ReturnType<typeof usePasswordByCode>;
@@ -27,18 +30,26 @@ const COPY = {
   '/forgot-password': {
     title: 'forgotTitle',
     subtitle: 'forgotSubtitle',
+    codeSubtitle: 'codeSentIfAccount',
+    codeBack: 'changeEmail',
+    passwordTitle: 'resetTitle',
+    passwordSubtitle: 'resetSubtitle',
     doneTitle: 'passwordSaved',
     doneBody: 'passwordSavedDetail',
   },
   '/accept-invite': {
     title: 'inviteTitle',
     subtitle: 'inviteSubtitle',
+    codeSubtitle: 'inviteCodeSent',
+    codeBack: 'backStep',
+    passwordTitle: 'invitePasswordTitle',
+    passwordSubtitle: 'invitePasswordSubtitle',
     doneTitle: 'accountReady',
     doneBody: 'accountReadyDetail',
   },
 } as const;
 
-function EmailStep({ state }: { state: Flow['emailForm'] }) {
+function EmailStep({ state, readOnly }: { state: Flow['emailForm']; readOnly: boolean }) {
   const { t } = useTranslation('auth');
   return (
     <form
@@ -62,6 +73,7 @@ function EmailStep({ state }: { state: Flow['emailForm'] }) {
             dir="ltr"
             autoComplete="username"
             placeholder={t('emailPlaceholder')}
+            readOnly={readOnly}
           />
         )}
       </Field>
@@ -122,13 +134,17 @@ function Done({ path, email }: { path: PasswordPath; email: string }) {
   );
 }
 
-export function PasswordByCodePage({ path }: { path: PasswordPath }) {
+interface FlowProps {
+  path: PasswordPath;
+  initialEmail: string;
+  inviteToken?: string;
+}
+
+function PasswordByCodeFlow({ path, initialEmail, inviteToken }: FlowProps) {
   const { t } = useTranslation('auth');
-  const initialEmail = useRouterState({
-    select: ({ location }) => (location.state as PasswordHistoryState).email ?? '',
-  });
-  const flow = usePasswordByCode(initialEmail);
+  const flow = usePasswordByCode(initialEmail, inviteToken);
   const { step } = flow;
+  const copy = COPY[path];
   if (step.name === 'done')
     return (
       <AuthLayout>
@@ -139,26 +155,88 @@ export function PasswordByCodePage({ path }: { path: PasswordPath }) {
     return (
       <AuthLayout
         title={t('checkEmailTitle')}
-        subtitle={isolateNumbers(t('codeSentIfAccount', { email: isolateLtr(flow.email) }))}
+        subtitle={isolateNumbers(t(copy.codeSubtitle, { email: isolateLtr(flow.email) }))}
         keepSubtitle
       >
         <EmailCodeStep
           challenge={step.challenge}
           verify={flow.verify}
           onBack={flow.startOver}
-          backLabel={t('changeEmail')}
+          backLabel={t(copy.codeBack)}
         />
       </AuthLayout>
     );
   if (step.name === 'password')
     return (
-      <AuthLayout title={t('resetTitle')} subtitle={t('resetSubtitle')} keepSubtitle>
+      <AuthLayout title={t(copy.passwordTitle)} subtitle={t(copy.passwordSubtitle)} keepSubtitle>
         <PasswordStep state={flow.passwordForm} />
       </AuthLayout>
     );
   return (
-    <AuthLayout title={t(COPY[path].title)} subtitle={t(COPY[path].subtitle)} keepSubtitle>
-      <EmailStep state={flow.emailForm} />
+    <AuthLayout title={t(copy.title)} subtitle={t(copy.subtitle)} keepSubtitle>
+      <EmailStep state={flow.emailForm} readOnly={inviteToken !== undefined} />
     </AuthLayout>
   );
+}
+
+/** An invite link that was replaced, used or has expired: only an admin can send a new one. */
+function InviteUnavailable() {
+  const { t } = useTranslation('auth');
+  return (
+    <AuthLayout>
+      <EmptyState
+        tone="error"
+        className="px-0 py-4"
+        icon={Link2Off}
+        titleAs="h1"
+        title={t('inviteInvalidTitle')}
+        description={t('inviteInvalidBody')}
+        action={
+          <Button asChild size="lg" className="w-full">
+            <Link to="/login">{t('backToSignIn')}</Link>
+          </Button>
+        }
+      />
+    </AuthLayout>
+  );
+}
+
+function InviteChecking() {
+  const { t } = useTranslation('auth');
+  return (
+    <AuthLayout>
+      <p role="status" className="m-0 text-body-sm text-ink-muted">
+        {t('inviteChecking')}
+      </p>
+    </AuthLayout>
+  );
+}
+
+function AcceptInvite({ token }: { token: string }) {
+  const invite = useQuery({
+    queryKey: ['invite', token],
+    queryFn: () => lookUpInvite({ token }),
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  if (invite.isPending) return <InviteChecking />;
+  if (invite.isError) return <InviteUnavailable />;
+  return (
+    <PasswordByCodeFlow
+      path="/accept-invite"
+      initialEmail={invite.data.email}
+      inviteToken={token}
+    />
+  );
+}
+
+export function PasswordByCodePage({ path }: { path: PasswordPath }) {
+  const state = useRouterState({
+    select: ({ location }) => location.state as PasswordHistoryState,
+  });
+  if (path === '/forgot-password')
+    return <PasswordByCodeFlow path={path} initialEmail={state.email ?? ''} />;
+  if (!state.inviteToken) return <InviteUnavailable />;
+  return <AcceptInvite token={state.inviteToken} />;
 }

@@ -3,6 +3,8 @@ import type { Locale } from '@hrflow/shared';
 import type { MailData } from '../src/mail/mail-copy.js';
 
 export const SAMPLE_CODE = '482913';
+/** Shaped like a real invite token (43 characters) but made up. */
+const SAMPLE_INVITE_TOKEN = 'sample-invite-token-sample-invite-token-sam';
 
 export function mailSamples(locale: Locale, webAppUrl: string): MailData {
   const arabic = locale === 'ar';
@@ -26,7 +28,7 @@ export function mailSamples(locale: Locale, webAppUrl: string): MailData {
     welcome: { ...person, url: page('/login') },
     passwordChanged: { ...person, url: page('/forgot-password#mona%40example.test') },
     emailChanged: { ...person, newEmail: 'mona.new@example.test' },
-    invite: { ...person, url: page('/accept-invite#mona%40example.test') },
+    invite: { ...person, url: page(`/accept-invite#${SAMPLE_INVITE_TOKEN}`), validFor: leave.days },
     resetRequested: { ...person, url: page('/forgot-password#mona%40example.test') },
     leaveSubmitted: {
       ...leave,

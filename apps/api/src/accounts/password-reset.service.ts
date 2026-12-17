@@ -13,6 +13,11 @@ import { RateLimiter } from '../security/rate-limiter.js';
 
 const PASS_LIFETIME_MILLISECONDS = 10 * 60 * 1000;
 
+/** People who already chose a password always pass; invited people only while their invite lasts. */
+function stillInvited(user: { awaitingPassword: boolean; inviteExpiresAt: Date | null }): boolean {
+  return !user.awaitingPassword || (user.inviteExpiresAt?.getTime() ?? 0) > Date.now();
+}
+
 export interface NewPassword {
   token: string;
   password: string;
@@ -29,10 +34,13 @@ export class PasswordResetService {
     private readonly mails: MailQueue,
   ) {}
 
-  /** Same answer, same work in the request: the mail worker finds out that an unknown address gets nothing. */
+  /**
+   * Same answer, same work in the request: the mail worker finds out that an unknown address gets nothing.
+   * Invited people get no code here: only their latest invite link can ask for one.
+   */
   async requestCode(email: string, locale: Locale, clientIp: string): Promise<OtpChallenge> {
     const user = await this.prisma.user.findFirst({
-      where: { email, status: 'active' },
+      where: { email, status: 'active', awaitingPassword: false },
       select: { id: true },
     });
     const challenge = await this.otp.open(
@@ -48,9 +56,9 @@ export class PasswordResetService {
     // An address changed since the code was sent no longer opens the account.
     const user = await this.prisma.user.findFirst({
       where: { id: userId ?? '', email, status: 'active' },
-      select: { id: true, companyId: true, awaitingPassword: true },
+      select: { id: true, companyId: true, awaitingPassword: true, inviteExpiresAt: true },
     });
-    if (!user) throw new ApiException('OTP_EXPIRED');
+    if (!user || !stillInvited(user)) throw new ApiException('OTP_EXPIRED');
     const token = newOpaqueToken();
     await this.prisma.$transaction([
       this.prisma.passwordToken.deleteMany({ where: { userId: user.id, usedAt: null } }),
@@ -104,6 +112,7 @@ export class PasswordResetService {
         data: {
           ...{ passwordHash, passwordChangedAt: now },
           ...{ awaitingPassword: false, emailVerifiedAt: now },
+          ...{ inviteTokenHash: null, inviteExpiresAt: null },
         },
         select: { locale: true },
       });

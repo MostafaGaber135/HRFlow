@@ -25,3 +25,4 @@ export * from './password-rules.js';
 export * from './phone.js';
 export * from './profile.js';
 export * from './reports.js';
+export * from './invites.js';

@@ -32,7 +32,7 @@ export function initialValues(
       roleId: employee.role.id,
       joinedOn: employee.joinedOn,
       jobTitle: employee.jobTitle ?? '',
-      active: employee.status === 'active',
+      active: employee.status !== 'inactive',
     };
   return {
     nameAr: '',
@@ -69,7 +69,7 @@ export function useEmployeeForm(
   };
   const showServerError = useServerErrors(form.setError, messages);
   const addedDetail = (row: EmployeeRow) =>
-    row.status === 'active'
+    row.status === 'invited'
       ? t('employees:inviteSent', { name: row.name[locale] })
       : row.name[locale];
   const submit = form.handleSubmit((input) => {

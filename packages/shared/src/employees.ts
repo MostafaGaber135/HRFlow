@@ -30,6 +30,8 @@ export const employeeRowSchema = z.object({
   department: z.object({ id: z.uuid(), name: bilingualSchema }).nullable(),
   role: z.object({ id: z.uuid(), key: roleKeySchema, name: bilingualSchema }),
   status: employeeStatusSchema,
+  /** For invited people: when their invite link stops working (null for invites sent before links expired). */
+  inviteExpiresAt: z.iso.datetime().nullable(),
   joinedOn: isoDateSchema,
   jobTitle: z.string().nullable(),
 });

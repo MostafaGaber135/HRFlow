@@ -7,7 +7,7 @@ export class MailLinks {
     return new URL(path, this.webAppUrl).href;
   }
 
-  pageFor(path: '/accept-invite' | '/forgot-password', email: string): string {
+  pageFor(path: '/forgot-password', email: string): string {
     return `${this.page(path)}#${encodeURIComponent(email)}`;
   }
 }

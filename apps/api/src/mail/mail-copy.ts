@@ -12,7 +12,8 @@ export interface MailData {
   welcome: { name: string; company: string; url: string };
   passwordChanged: { name: string; company: string; url: string };
   emailChanged: { name: string; company: string; newEmail: string };
-  invite: { name: string; company: string; url: string };
+  /** `validFor` is already worded, e.g. "3 days" or "3 أيام". */
+  invite: { name: string; company: string; url: string; validFor: string };
   resetRequested: { name: string; company: string; url: string };
   leaveSubmitted: LeaveData & { employee: string };
   leaveApproved: LeaveData;
@@ -118,7 +119,7 @@ const ar: Copy = {
     ignore: 'إذا لم تكن أنت من غيّره، فتواصل مع مدير النظام في شركتك فورًا.',
     company,
   }),
-  invite: ({ name, company, url }) => ({
+  invite: ({ name, company, url, validFor }) => ({
     subject: `دعوة من ${company} للانضمام إلى HRFlow`,
     preheader: 'أكّد بريدك واختر كلمة مرور لتفعيل حسابك.',
     title: `دعتك ${company} إلى HRFlow`,
@@ -126,6 +127,7 @@ const ar: Copy = {
     paragraphs: [
       `أضافتك ${company} إلى HRFlow لتسجيل الحضور وطلب الإجازات.`,
       'افتح الرابط، وسنرسل إليك رمزًا لتأكيد بريدك، ثم تختار كلمة المرور الخاصة بك.',
+      `هذه الدعوة صالحة لمدة ${validFor}. إذا انتهت، فاطلب من مدير النظام في شركتك إرسال دعوة جديدة.`,
     ],
     button: { label: 'تفعيل الحساب', url },
     ignore: 'إذا لم تكن تتوقع هذه الدعوة، فتجاهل الرسالة.',
@@ -273,7 +275,7 @@ const en: Copy = {
     ignore: "If it wasn't you, contact your company admin right away.",
     company,
   }),
-  invite: ({ name, company, url }) => ({
+  invite: ({ name, company, url, validFor }) => ({
     subject: `${company} invited you to HRFlow`,
     preheader: 'Confirm your email and choose a password to activate your account.',
     title: `${company} invited you to HRFlow`,
@@ -281,6 +283,7 @@ const en: Copy = {
     paragraphs: [
       `${company} added you to HRFlow for attendance and leave requests.`,
       'Open the link, confirm your email with the code we send you, then choose your own password.',
+      `This invite is valid for ${validFor}. If it runs out, ask your company admin to send a new one.`,
     ],
     button: { label: 'Activate your account', url },
     ignore: 'If you did not expect this invitation, ignore this message.',

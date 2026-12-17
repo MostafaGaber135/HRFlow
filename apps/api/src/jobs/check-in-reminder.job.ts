@@ -81,6 +81,7 @@ export class CheckInReminderJob implements CompanyJob {
     const people = await tx.user.findMany({
       where: {
         status: 'active',
+        awaitingPassword: false,
         joinedOn: { lte: day },
         role: { permissions: { some: { permissionKey: 'att.self' } } },
         attendance: { none: { workDate: day } },

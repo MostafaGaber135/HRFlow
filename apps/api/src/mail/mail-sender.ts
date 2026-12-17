@@ -9,6 +9,7 @@ import { OtpService } from '../otp/otp.service.js';
 import { mailContent, type MailData, type MailType } from './mail-copy.js';
 import { formatDays, formatMonth, formatPeriod, recipientLocale } from './mail-format.js';
 import { renderMail } from './mail-layout.js';
+import { newInviteToken } from '../accounts/invite-links.js';
 import { MailLinks } from './mail-links.js';
 import type { MailTask } from './mail-task.js';
 import { MailTransport } from './mail-transport.js';
@@ -142,10 +143,7 @@ export class MailSender {
         if (!task.formerEmail) return false;
         return this.send(task.formerEmail, 'emailChanged', locale, { ...person, newEmail: email });
       case 'invite':
-        return this.send(email, 'invite', locale, {
-          ...person,
-          url: this.links.pageFor('/accept-invite', email),
-        });
+        return this.sendInvite(task.userId, email, locale, person);
       case 'passwordChanged':
       case 'resetRequested':
         return this.send(email, task.type, locale, {
@@ -153,6 +151,25 @@ export class MailSender {
           url: this.links.pageFor('/forgot-password', email),
         });
     }
+  }
+
+  /** Each invite e-mail gets a new token, so only the latest invite's link works. */
+  private async sendInvite(
+    userId: string,
+    email: string,
+    locale: Locale,
+    person: { name: string; company: string },
+  ): Promise<boolean> {
+    const { token, tokenHash } = newInviteToken();
+    const fresh = { gt: new Date() };
+    const saved = await this.prisma.user.updateMany({
+      where: { id: userId, awaitingPassword: true, inviteExpiresAt: fresh },
+      data: { inviteTokenHash: tokenHash },
+    });
+    if (saved.count === 0) return false;
+    const validFor = formatDays(this.environment.INVITE_TTL_DAYS, locale);
+    const url = this.links.page(`/accept-invite#${token}`);
+    return this.send(email, 'invite', locale, { ...person, url, validFor });
   }
 
   private async sendNotification(notificationId: string): Promise<boolean> {

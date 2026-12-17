@@ -9,6 +9,7 @@ import {
   type EmployeeInput,
   type EmployeeList,
   type EmployeeListQuery,
+  type EmployeeStatus,
   type EmployeeRow,
   type Locale,
 } from '@hrflow/shared';
@@ -26,6 +27,8 @@ import { RateLimiter } from '../security/rate-limiter.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { assertCanManageRole } from './employee-access.js';
+import { auditEmployee } from './employee-audit.js';
+import { EmployeeInvites } from './employee-invites.js';
 import { EMPLOYEE_ROW_SELECT, toEmployeeRow } from './employee-mapper.js';
 
 /** New accounts get an unguessable password nobody knows; the person chooses their own from the invite. */
@@ -42,12 +45,19 @@ function searchFilter(q: string | undefined): Prisma.UserWhereInput {
   };
 }
 
+/** "invited" is an active account that has not chosen a password yet. */
+const STATUS_FILTER: Record<EmployeeStatus, Prisma.UserWhereInput> = {
+  active: { status: 'active', awaitingPassword: false },
+  invited: { status: 'active', awaitingPassword: true },
+  inactive: { status: 'inactive' },
+};
+
 function listFilter(query: EmployeeListQuery): Prisma.UserWhereInput {
   return {
     ...searchFilter(query.q),
     ...(query.departmentId ? { departmentId: query.departmentId } : {}),
     ...(query.role ? { role: { key: query.role } } : {}),
-    ...(query.status ? { status: query.status } : {}),
+    ...(query.status ? STATUS_FILTER[query.status] : {}),
   };
 }
 
@@ -87,6 +97,7 @@ export class EmployeesService {
     private readonly clock: Clock,
     private readonly mails: MailQueue,
     private readonly limiter: RateLimiter,
+    private readonly invites: EmployeeInvites,
   ) {}
 
   async list(query: EmployeeListQuery): Promise<EmployeeList> {
@@ -134,6 +145,7 @@ export class EmployeesService {
         const created = await tx.user.create({
           data: {
             ...{ companyId, passwordHash, awaitingPassword: true },
+            inviteExpiresAt: this.invites.expiry(),
             ...storedFields(input),
             locale: input.locale ?? (await this.languageOf(tx, actor.id)),
           },
@@ -144,7 +156,7 @@ export class EmployeesService {
         await notifyAboutJoiners(tx, actor.id, this.clock.now());
         return row;
       });
-      await this.inviteIfWaiting(row.id);
+      await this.mails.addQuietly([{ kind: 'account', type: 'invite', userId: row.id }]);
       return row;
     } catch (error) {
       if (isUniqueViolation(error)) throw new ApiException('EMAIL_TAKEN');
@@ -155,7 +167,7 @@ export class EmployeesService {
   async update(id: string, input: EmployeeInput, actor: AuthenticatedUser): Promise<EmployeeRow> {
     const before = await this.manageable(id, actor);
     const changesOwnAccess =
-      before.role.id !== input.roleId || (before.status === 'active') !== input.active;
+      before.role.id !== input.roleId || (before.status !== 'inactive') !== input.active;
     if (id === actor.id && changesOwnAccess) throw new ApiException('CANNOT_CHANGE_SELF');
     await this.assertReferences(input, actor);
     const mailChanged = before.email !== input.email;
@@ -173,7 +185,7 @@ export class EmployeesService {
         await this.audit(tx, actor, 'employee.updated', id, auditView(before), auditView(row));
         return row;
       });
-      if (mailChanged || before.status === 'inactive') await this.inviteIfWaiting(id);
+      if (mailChanged || before.status === 'inactive') await this.invites.startIfWaiting(id);
       return row;
     } catch (error) {
       if (isUniqueViolation(error)) throw new ApiException('EMAIL_TAKEN');
@@ -202,38 +214,35 @@ export class EmployeesService {
       );
       return toEmployeeRow(updated);
     });
-    if (active) await this.inviteIfWaiting(id);
+    if (active) await this.invites.startIfWaiting(id);
     return row;
   }
 
-  /** "Reset password" in the employee's menu: the person confirms a code and chooses; the admin sees neither. */
+  /**
+   * "Reset password" in the employee's menu: the person confirms a code and chooses; the admin sees neither.
+   * Someone still invited gets a new invite instead.
+   */
   async sendPasswordLink(id: string, actor: AuthenticatedUser): Promise<void> {
     const employee = await this.manageable(id, actor);
+    if (employee.status === 'invited') return this.invites.resend(employee, actor);
     if (employee.status !== 'active') throw new ApiException('NOT_FOUND');
     const sent = await this.limiter.hit(
       throttleKeys.adminLink(id),
       AUTH_RATE_RULES.adminLinksPerUser,
     );
     if (!sent.allowed) throw new ApiException('RATE_LIMITED', undefined, sent.retryAfterSeconds);
-    const type = (await this.isWaiting(id)) ? 'invite' : 'resetRequested';
-    await this.mails.add({ kind: 'account', type, userId: id });
-    const action = type === 'invite' ? 'employee.invite_sent' : 'employee.reset_requested';
+    await this.mails.add({ kind: 'account', type: 'resetRequested', userId: id });
     await this.tenant.db.$transaction((tx) =>
-      this.audit(tx, actor, action, id, null, { email: employee.email }),
+      this.audit(tx, actor, 'employee.reset_requested', id, null, { email: employee.email }),
     );
   }
 
-  private async isWaiting(id: string): Promise<boolean> {
-    const waiting = await this.tenant.db.user.count({
-      where: { id, status: 'active', awaitingPassword: true },
-    });
-    return waiting > 0;
+  async resendInvite(id: string, actor: AuthenticatedUser): Promise<void> {
+    await this.invites.resend(await this.manageable(id, actor), actor);
   }
 
-  /** The employee is already saved, so a mail queue problem is only logged; an admin can send the invite again. */
-  private async inviteIfWaiting(id: string): Promise<void> {
-    if (!(await this.isWaiting(id))) return;
-    await this.mails.addQuietly([{ kind: 'account', type: 'invite', userId: id }]);
+  async cancelInvite(id: string, actor: AuthenticatedUser): Promise<void> {
+    await this.invites.cancel(await this.manageable(id, actor), actor);
   }
 
   /** The invite's language when the form names none: the admin's own. */
@@ -293,16 +302,6 @@ export class EmployeesService {
     before: Prisma.InputJsonValue | null,
     after: Prisma.InputJsonValue,
   ): Promise<void> {
-    await tx.auditLog.create({
-      data: {
-        companyId: requireCompanyId(),
-        actorId: actor.id,
-        action,
-        entityType: 'employee',
-        entityId,
-        ...(before ? { before } : {}),
-        after,
-      },
-    });
+    await auditEmployee(tx, { actorId: actor.id, action, entityId, before, after });
   }
 }

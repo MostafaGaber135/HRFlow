@@ -7,6 +7,8 @@ const DEFAULT_API_PORT = 3000;
 const DEFAULT_ACCESS_TOKEN_TTL_SECONDS = 900;
 const DEFAULT_REFRESH_TOKEN_TTL_DAYS = 7;
 const DEFAULT_TRUST_PROXY_HOPS = 0;
+const DEFAULT_INVITE_TTL_DAYS = 3;
+const MAX_INVITE_TTL_DAYS = 30;
 
 export const ENVIRONMENT = Symbol('ENVIRONMENT');
 
@@ -48,6 +50,13 @@ export const environmentSchema = z.object({
   MAIL_FROM: z.string().min(1).default(DEFAULT_MAIL_FROM),
   /** Where replies and questions go. Without it the messages point to the company admin. */
   MAIL_SUPPORT_ADDRESS: z.union([z.literal('').transform(() => undefined), z.email()]).optional(),
+  /** Days an invite link works. The invite e-mail says so; sending a new invite starts the days again. */
+  INVITE_TTL_DAYS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_INVITE_TTL_DAYS)
+    .default(DEFAULT_INVITE_TTL_DAYS),
   /** Address of the web app, used in e-mailed links. Never taken from a request's Host header. */
   WEB_APP_URL: z.url({ protocol: /^https?$/ }).default(DEFAULT_WEB_APP_URL),
   /** Runs the background jobs in this process. Turn off on servers that should only answer requests. */

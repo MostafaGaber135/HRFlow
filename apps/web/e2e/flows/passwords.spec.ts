@@ -1,7 +1,13 @@
 // Codes by e-mail against a mocked API: sign-up, unconfirmed sign-in, forgotten password and invite; a wrong code
 // explains itself, a new one waits a minute, and links from e-mails carry no secret.
 import { expect, test, type Page } from '@playwright/test';
-import { CHALLENGE, SAMPLE_CODE, WRONG_CODE } from '../visual/account-fixtures';
+import {
+  CHALLENGE,
+  INVITE_TOKEN,
+  INVITED_EMAIL,
+  SAMPLE_CODE,
+  WRONG_CODE,
+} from '../visual/account-fixtures';
 import { openAccountStep, typeCode } from '../visual/account-steps';
 import { mockApi } from '../visual/screen-fixtures';
 
@@ -117,13 +123,42 @@ test('signing in before confirming the address asks for the code', async ({ page
   await expect(page.getByLabel('Email')).toHaveValue('someone@nile-tech.example');
 });
 
-test('an invite fills in the address and hides it from the address bar', async ({ page }) => {
+test('an invite shows its address read-only and hides the link from the address bar', async ({
+  page,
+}) => {
   await mockApi(page);
   await openAccountStep(page, 'invite-email');
   await expect(page.getByRole('heading', { name: 'Welcome to HRFlow' })).toBeVisible();
   expect(page.url()).toMatch(/\/accept-invite$/);
-  await page.goto('/accept-invite#%E0%A4%A');
-  await expect(page.getByLabel('Email')).toHaveValue('');
+  const email = page.getByLabel('Email');
+  await expect(email).toHaveValue(INVITED_EMAIL);
+  await expect(email).not.toBeEditable();
+});
+
+test('the invite screens use invite words, not the reset ones', async ({ page }) => {
+  await mockApi(page);
+  const asked = bodiesOf(page, 'password/invite/code');
+  await openAccountStep(page, 'invite-email');
+  await page.getByRole('button', { name: 'Send the code' }).click();
+  // The address and the digits are wrapped in direction marks, so match the words around them.
+  await expect(page.getByText(/^We sent a .*6.*-digit code to .*mona\.ibrahim@/)).toBeVisible();
+  await expect(page.getByText(/has an account/)).toHaveCount(0);
+  expect(asked).toEqual([expect.objectContaining({ token: INVITE_TOKEN })]);
+  await typeCode(page, SAMPLE_CODE);
+  await expect(page.getByRole('heading', { name: 'Choose your password' })).toBeVisible();
+  await expect(page.getByText("You'll use it with your email to sign in to HRFlow.")).toBeVisible();
+  await expect(page.getByText(/signed out on all your devices/)).toHaveCount(0);
+});
+
+test('a replaced, expired or broken invite link says so', async ({ page }) => {
+  await mockApi(page);
+  for (const hash of ['x'.repeat(43), '%E0%A4%A', '']) {
+    await page.goto(`/accept-invite#${hash}`);
+    await expect(
+      page.getByRole('heading', { name: 'This invite link no longer works' }),
+    ).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Email' })).toHaveCount(0);
+  }
 });
 
 test('old reset links lead to the new page', async ({ page }) => {

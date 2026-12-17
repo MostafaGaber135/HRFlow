@@ -22,7 +22,7 @@ async function fillSignIn(page: Page): Promise<void> {
 }
 
 async function openAddEmployee(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^(Add employee|إضافة موظف)$/ }).click();
+  await page.getByRole('button', { name: /^(Add and invite employee|إضافة موظف ودعوته)$/ }).click();
   await page.getByRole('dialog').waitFor();
 }
 

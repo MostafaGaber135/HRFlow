@@ -88,3 +88,21 @@ export function useSetEmployeeActive() {
     onSuccess: refresh,
   });
 }
+
+/** A new invite e-mail; the link in the previous one stops working. */
+export function useResendInvite() {
+  const refresh = useRefreshEmployees();
+  return useMutation({
+    mutationFn: (id: string) => apiRequest(`/employees/${id}/invite`, { method: 'POST' }),
+    onSuccess: refresh,
+  });
+}
+
+/** Removes someone who has not accepted their invite. */
+export function useCancelInvite() {
+  const refresh = useRefreshEmployees();
+  return useMutation({
+    mutationFn: (id: string) => apiRequest(`/employees/${id}/invite`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+}
