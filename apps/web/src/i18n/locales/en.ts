@@ -555,6 +555,7 @@ export const en = {
     notifications: 'Notifications',
     inApp: 'In app',
     byEmail: 'Email',
+    choiceSaved: 'Choice saved',
     topics: {
       leaveSubmitted: 'Leave requests to review',
       leaveDecision: 'Decisions on my leave',

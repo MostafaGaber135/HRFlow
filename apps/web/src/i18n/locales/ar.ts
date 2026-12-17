@@ -604,6 +604,7 @@ export const ar = {
     notifications: 'الإشعارات',
     inApp: 'التطبيق',
     byEmail: 'البريد',
+    choiceSaved: 'تم حفظ اختيارك',
     topics: {
       leaveSubmitted: 'طلبات إجازة للمراجعة',
       leaveDecision: 'قرارات إجازاتي',

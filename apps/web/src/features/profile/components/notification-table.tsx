@@ -64,7 +64,10 @@ function useNotificationChoices(saved: NotificationPreferences) {
     const notifications = { ...shown, [topic]: { ...shown[topic], [channel]: on } };
     save.mutate(
       { notifications },
-      { onError: (error) => notify.danger(t(`errors:${errorKey(error)}`)) },
+      {
+        onSuccess: () => notify.success(t('choiceSaved')),
+        onError: (error) => notify.danger(t(`errors:${errorKey(error)}`)),
+      },
     );
   };
   return { shown, change, saving: save.isPending };
