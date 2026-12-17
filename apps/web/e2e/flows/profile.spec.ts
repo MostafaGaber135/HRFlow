@@ -72,9 +72,13 @@ test('the phone follows the chosen country and is stored in international form',
   await mockApi(page, 'employee');
   const changes = changesOf(page);
   await openProfileStep(page, 'page');
-  const country = page.getByRole('combobox', { name: 'Country code' });
-  await expect(country).toHaveValue('EG');
-  await country.selectOption('SA');
+  const country = page.getByRole('combobox', { name: /^Country code/ });
+  await expect(country).toHaveAccessibleName('Country code: Egypt +20');
+  await expect(country).toHaveText('+20');
+  await country.click();
+  await page.getByRole('combobox', { name: 'Search countries' }).fill('saudi');
+  await page.getByRole('option', { name: /Saudi Arabia/ }).click();
+  await expect(country).toHaveText('+966');
   await page.getByLabel('Mobile').fill('0101234567');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(
@@ -85,7 +89,7 @@ test('the phone follows the chosen country and is stored in international form',
   await expect(page.getByText('Profile saved')).toBeVisible();
   expect(bodyOf(changes[0])).toMatchObject({ phone: '+966500000001' });
   await page.getByLabel('Mobile').fill('+20 100 000 0001');
-  await expect(country).toHaveValue('EG');
+  await expect(country).toHaveText('+20');
 });
 
 test('the phone error is in Arabic on the Arabic page', async ({ page }) => {
@@ -153,8 +157,11 @@ test('language, theme and notifications count at once', async ({ page }) => {
   expect(bodyOf(changes[1])).toEqual({ locale: 'ar' });
 });
 
-test('changing the password asks for the current one', async ({ page }) => {
+test('changing the password needs the current one and a code from the mailbox', async ({
+  page,
+}) => {
   await mockApi(page, 'employee');
+  const changes = changesOf(page);
   await openProfileStep(page, 'password');
   const dialog = page.getByRole('dialog');
   await dialog.locator('input[name=currentPassword]').fill(WRONG_PASSWORD);
@@ -163,8 +170,16 @@ test('changing the password asks for the current one', async ({ page }) => {
   await expect(dialog).toContainText('current password is incorrect');
   await dialog.locator('input[name=currentPassword]').fill('my-current-password');
   await dialog.locator('button[type=submit]').click();
+  await expect(dialog).toContainText("We sent a 6-digit code to your account's email address");
+  expect(changes.map(({ call }) => call)).toEqual(['POST /auth/step-up', 'POST /auth/step-up']);
+  await typeCode(page, SAMPLE_CODE);
   await expect(page.getByText('Your other devices were signed out.')).toBeVisible();
   await expect(dialog).toHaveCount(0);
+  expect(bodyOf(changes[2])).toMatchObject({
+    currentPassword: 'my-current-password',
+    newPassword: 'A-brand-new-passw0rd',
+    stepUp: { code: SAMPLE_CODE },
+  });
 });
 
 test('a new address counts after its code', async ({ page }) => {
@@ -175,18 +190,55 @@ test('a new address counts after its code', async ({ page }) => {
   await typeCode(page, SAMPLE_CODE);
   await expect(page.getByText('Email changed')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(changes.map(({ call }) => call)).toEqual(['POST /me/email', 'POST /me/email/verify']);
+  expect(changes.map(({ call }) => call)).toEqual([
+    'POST /auth/step-up',
+    'POST /me/email',
+    'POST /me/email/verify',
+  ]);
+  expect(bodyOf(changes[1])).toMatchObject({ stepUp: { code: SAMPLE_CODE } });
 });
 
-test('lists the devices and signs the others out', async ({ page }) => {
+/** The password, then the code, in the step-up drawer that is open. */
+async function confirmWithCode(page: Page): Promise<void> {
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input[name=currentPassword]').fill('my-current-password');
+  await dialog.locator('button[type=submit]').click();
+  await typeCode(page, SAMPLE_CODE);
+}
+
+test('lists the devices and signs the others out with a code', async ({ page }) => {
   await mockApi(page, 'employee');
   const changes = changesOf(page);
   await openProfileStep(page, 'page');
   const devices = page.locator('#main section').last().getByRole('listitem');
-  await expect(devices).toHaveText([/Chrome · Windows.*This device/, /Safari · iPhone/]);
+  await expect(devices).toHaveText([
+    /Chrome on Windows.*Signed in.*This device/,
+    /Safari on iPhone.*Signed in.*Sign out/,
+  ]);
+  await expect(devices.first().getByRole('button')).toHaveCount(0);
   await page.getByRole('button', { name: 'Sign out of other devices' }).click();
+  await confirmWithCode(page);
   await expect(page.getByText('Other devices were signed out')).toBeVisible();
-  expect(changes.map(({ call }) => call)).toEqual(['POST /auth/sessions/sign-out-others']);
+  expect(changes.map(({ call }) => call)).toEqual([
+    'POST /auth/step-up',
+    'POST /auth/sessions/sign-out-others',
+  ]);
+  expect(bodyOf(changes[0])).toMatchObject({ action: 'sign_out_others' });
+});
+
+test('signs one other device out with a code', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const changes = changesOf(page);
+  await openProfileStep(page, 'page');
+  await page.getByRole('button', { name: 'Sign out Safari on iPhone' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Sign out Safari on iPhone');
+  await confirmWithCode(page);
+  await expect(page.getByText('Device signed out')).toBeVisible();
+  expect(changes.map(({ call }) => call)).toEqual([
+    'POST /auth/step-up',
+    'POST /auth/sessions/00000000-0000-4000-8000-0000000000a2/sign-out',
+  ]);
+  expect(bodyOf(changes[0])).toMatchObject({ action: 'sign_out_device' });
 });
 
 test('the link in notice e-mails opens the notification switches', async ({ page }) => {

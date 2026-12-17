@@ -1,6 +1,7 @@
 // Contracts of the profile page: what people may change about themselves, and what only an admin changes.
 import { z } from 'zod';
-import { emailSchema, newPasswordSchema, PASSWORD_MAX_LENGTH } from './auth.js';
+import { currentPasswordSchema, deviceSchema, stepUpProofSchema } from './account-security.js';
+import { emailSchema, newPasswordSchema } from './auth.js';
 import { bilingualSchema } from './common-schemas.js';
 import { EMPLOYEE_NAME_MAX_LENGTH } from './employees.js';
 import { phoneSchema } from './phone.js';
@@ -47,27 +48,32 @@ export const preferencesInputSchema = z.object({
 });
 export type PreferencesInput = z.infer<typeof preferencesInputSchema>;
 
-const currentPassword = z.string().min(1).max(PASSWORD_MAX_LENGTH);
+const currentPassword = currentPasswordSchema;
 
+/** Needs the current password and a code from the account's own mailbox (stepUp, action change_password). */
 export const passwordChangeSchema = z.object({
   currentPassword,
   newPassword: newPasswordSchema,
   locale: localeSchema.optional(),
+  stepUp: stepUpProofSchema,
 });
 export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
 
+/** Needs the current password and a code from the current mailbox (action change_email); then one from the new. */
 export const emailChangeSchema = z.object({
   email: emailSchema,
   currentPassword,
   locale: localeSchema.optional(),
+  stepUp: stepUpProofSchema,
 });
 export type EmailChangeInput = z.infer<typeof emailChangeSchema>;
 
 export const activeSessionSchema = z.object({
   id: z.uuid(),
-  /** As the browser names itself; shown shortened, never trusted. */
-  device: z.string().nullable(),
+  /** Browser and system as far as they are known; the raw description never leaves the server. */
+  device: deviceSchema,
   current: z.boolean(),
+  /** The first sign-in of this session. */
   startedAt: z.iso.datetime(),
   lastUsedAt: z.iso.datetime(),
 });

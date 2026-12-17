@@ -31,6 +31,8 @@ export interface SessionOptions {
 
 export interface IssuedRefreshToken extends SessionOwner {
   token: string;
+  /** One sign-in: every token rotated from it shares this id. */
+  familyId: string;
   persistent: boolean;
   expiresAt: Date;
 }
@@ -62,7 +64,7 @@ export class RefreshTokenService {
         tokenHash: digestOf(token),
       },
     });
-    return { ...owner, token, persistent, expiresAt };
+    return { ...owner, token, familyId, persistent, expiresAt };
   }
 
   /** Exchanges a valid token for a new one; any problem ends the session with SESSION_EXPIRED. */

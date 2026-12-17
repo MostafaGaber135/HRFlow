@@ -62,6 +62,8 @@ export class SignInService {
     { remember, clientIp, device, locale }: SignInOrigin & { remember: boolean },
   ): Promise<StartedSession | OtpChallenge> {
     if (!account.emailVerifiedAt) return this.startVerification(account, locale, clientIp);
+    // Only somebody with the right password learns this, and the owner chose it with "This wasn't me".
+    if (account.passwordResetRequired) throw new ApiException('PASSWORD_RESET_REQUIRED');
     const { id: userId, companyId } = account;
     if (!account.locale) await this.prisma.user.update({ where: { id: userId }, data: { locale } });
     return this.sessions.start({ userId, companyId }, { persistent: remember, device });

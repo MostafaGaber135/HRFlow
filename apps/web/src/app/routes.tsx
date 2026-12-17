@@ -1,6 +1,6 @@
 // Auth and signed-in routes. /login and /signup send a signed-in user to their first screen; the "app"
 // layout restores the session from the refresh cookie first; each page then needs its menu item's permission.
-import { emailSchema, inviteTokenSchema } from '@hrflow/shared';
+import { emailSchema, inviteTokenSchema, signInAlertSchema } from '@hrflow/shared';
 import {
   createRoute,
   redirect,
@@ -16,6 +16,7 @@ import type {
   PasswordHistoryState,
   PasswordPath,
 } from '@/features/auth/pages/password-by-code-page';
+import type { NotMeHistoryState } from '@/features/auth/pages/not-me-page';
 import { safeRedirectPath } from '@/features/auth/redirect';
 import type { RequestListPath } from '@/features/leave/pages/request-detail-page';
 import { useSessionStore } from '@/features/auth/session-store';
@@ -30,6 +31,7 @@ import {
 import {
   AppShell,
   LegalPage,
+  NotMePage,
   PasswordByCodePage,
   ProfilePage,
   RequestDetailPage,
@@ -59,10 +61,23 @@ export function createPasswordRoutes<Root extends AnyRoute>(rootRoute: Root) {
       throw redirect({ to: '/forgot-password', replace: true });
     },
   });
+  // "This wasn't me" from the new-sign-in e-mail: the token moves from the address bar into this tab's history.
+  const notMe = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/not-me',
+    beforeLoad: ({ location }) => {
+      if (!location.hash) return;
+      const parsed = signInAlertSchema.shape.token.safeParse(location.hash);
+      const state: NotMeHistoryState = { notMeToken: parsed.success ? parsed.data : undefined };
+      throw redirect({ to: '/not-me', replace: true, state: state as object });
+    },
+    component: NotMePage,
+  });
   return [
     createPasswordRoute(rootRoute, '/forgot-password'),
     createPasswordRoute(rootRoute, '/accept-invite'),
     formerResetLink,
+    notMe,
   ] as const;
 }
 

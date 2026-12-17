@@ -53,6 +53,14 @@ const post = (path: string, body: object, headers = own()) =>
   testApp.http.post(`/api${path}`).set(headers).set('X-Forwarded-For', uniqueClientIp()).send(body);
 const withCookie = (test: ReturnType<typeof get>, token = company.refreshToken) =>
   withRefreshCookies(test, token, company.csrfToken);
+/** A code from the owner's mailbox for one change, as the profile page asks for it. */
+async function stepUp(action: string) {
+  await testApp.skipResendWait(company.email);
+  const before = codesSentTo(testApp, company.email).length;
+  const asked = post('/auth/step-up', { action, currentPassword: TEST_PASSWORD });
+  const { challengeId } = (await asked.expect(202)).body as OtpChallenge;
+  return { challengeId, code: await codeFor(testApp, company.email, before + 1) };
+}
 const signIn = (email: string, password: string) =>
   post('/auth/sign-in', { email, password, remember: true }, {} as ReturnType<typeof own>).set(
     'User-Agent',
@@ -99,15 +107,18 @@ describe('own details', () => {
 });
 
 describe('changing the password', () => {
-  const change = (currentPassword: string) =>
-    withCookie(post('/auth/password/change', { currentPassword, newPassword: NEW_PASSWORD }));
+  type Proof = Awaited<ReturnType<typeof stepUp>>;
+  const change = (currentPassword: string, proof: Proof) =>
+    withCookie(
+      post('/auth/password/change', { currentPassword, newPassword: NEW_PASSWORD, stepUp: proof }),
+    );
 
   it('needs the current one, ends the other sessions and keeps this device signed in', async () => {
     const other = await signIn(company.email, TEST_PASSWORD).expect(200);
     const otherToken = (other.body as Session).accessToken;
-    const wrong = await change('not-my-password').expect(422);
+    const wrong = await change('not-my-password', await stepUp('change_password')).expect(422);
     expect(wrong.body).toMatchObject({ code: 'WRONG_PASSWORD' });
-    const changed = await change(TEST_PASSWORD).expect(200);
+    const changed = await change(TEST_PASSWORD, await stepUp('change_password')).expect(200);
     await get('/auth/me', bearer((changed.body as Session).accessToken)).expect(200);
     await get('/auth/me', bearer(otherToken)).expect(401);
     const refresh = testApp.http.post('/api/auth/refresh');
@@ -118,19 +129,25 @@ describe('changing the password', () => {
   });
 
   it('stops guessing after five tries', async () => {
-    for (let attempt = 0; attempt < 5; attempt += 1) await change('a-wrong-guess').expect(422);
-    await change(TEST_PASSWORD).expect(429);
+    const guess = (currentPassword: string) =>
+      post('/auth/step-up', { action: 'change_password', currentPassword });
+    for (let attempt = 0; attempt < 5; attempt += 1) await guess('a-wrong-guess').expect(422);
+    await guess(TEST_PASSWORD).expect(429);
   });
 });
 
 describe('changing the address', () => {
-  const ask = (email: string, currentPassword = TEST_PASSWORD) =>
-    post('/me/email', { email, currentPassword, locale: 'ar' });
+  const ask = (
+    email: string,
+    proof: Awaited<ReturnType<typeof stepUp>>,
+    currentPassword = TEST_PASSWORD,
+  ) => post('/me/email', { email, currentPassword, locale: 'ar', stepUp: proof });
 
   it('sends a code to the new address, then tells the old one', async () => {
     const email = uniqueEmail('new');
-    await ask(email, 'not-my-password').expect(422);
-    const { challengeId } = (await ask(email).expect(202)).body as OtpChallenge;
+    await ask(email, await stepUp('change_email'), 'not-my-password').expect(422);
+    const { challengeId } = (await ask(email, await stepUp('change_email')).expect(202))
+      .body as OtpChallenge;
     expect(((await get('/me')).body as Profile).email).toBe(company.email);
     const code = await codeFor(testApp, email);
     expect((await mailTo(testApp, email, /رمز/)).html).toContain('dir="rtl"');
@@ -143,7 +160,7 @@ describe('changing the address', () => {
 
   it('does not say that an address is taken, and tells its owner', async () => {
     const other = await signUpCompany(testApp);
-    const answer = await ask(other.email).expect(202);
+    const answer = await ask(other.email, await stepUp('change_email')).expect(202);
     expect(Object.keys(answer.body as object).sort()).toEqual(['challengeId', 'resendInSeconds']);
     await mailTo(testApp, other.email, /حساب بالفعل/);
     expect(codesSentTo(testApp, other.email)).toHaveLength(1);
@@ -151,7 +168,8 @@ describe('changing the address', () => {
 
   it('refuses a code that somebody else asked for', async () => {
     const email = uniqueEmail('new');
-    const { challengeId } = (await ask(email).expect(202)).body as OtpChallenge;
+    const { challengeId } = (await ask(email, await stepUp('change_email')).expect(202))
+      .body as OtpChallenge;
     const code = await codeFor(testApp, email);
     const stranger = bearer((await signUpCompany(testApp)).session.accessToken);
     await post('/me/email/verify', { challengeId, code }, stranger).expect(422);
@@ -164,8 +182,10 @@ describe('signed-in devices', () => {
     const list = async () =>
       ((await withCookie(get('/auth/sessions')).expect(200)).body as ActiveSessionList).items;
     expect((await list()).map(({ current }) => current)).toEqual([true, false]);
-    expect((await list())[1]?.device).toBe('Second device');
-    const kept = await withCookie(post('/auth/sessions/sign-out-others', {})).expect(200);
+    expect((await list())[1]?.device).toEqual({ browser: null, system: null, phone: false });
+    const kept = await withCookie(
+      post('/auth/sessions/sign-out-others', { stepUp: await stepUp('sign_out_others') }),
+    ).expect(200);
     await get('/auth/me', bearer((other.body as Session).accessToken)).expect(401);
     const headers = bearer((kept.body as Session).accessToken);
     const now = await withCookie(

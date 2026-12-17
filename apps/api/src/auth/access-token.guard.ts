@@ -51,6 +51,8 @@ export class AccessTokenGuard implements CanActivate {
     });
     if (!user || issuedBefore(claims, user.passwordChangedAt))
       throw new ApiException('UNAUTHENTICATED');
+    if (claims.sessionId && !(await this.isLive(claims.sessionId, user.id)))
+      throw new ApiException('UNAUTHENTICATED');
     request.user = {
       id: user.id,
       companyId: user.companyId,
@@ -62,5 +64,14 @@ export class AccessTokenGuard implements CanActivate {
       throw new Error('Request context is missing: RequestContextMiddleware must run first');
     Object.assign(requestContext, { userId: user.id, companyId: user.companyId });
     return true;
+  }
+
+  /** A device signed out on its own (from another device's list) loses its access token at once. */
+  private async isLive(sessionId: string, userId: string): Promise<boolean> {
+    const live = await this.prisma.refreshToken.findFirst({
+      where: { familyId: sessionId, userId, revokedAt: null },
+      select: { id: true },
+    });
+    return live !== null;
   }
 }

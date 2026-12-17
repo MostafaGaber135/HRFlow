@@ -52,6 +52,8 @@ enum OtpPurpose {
   verify_email
   password_reset
   email_change
+  /// A code to the account's own address before a sensitive change; stepUpAction says which change.
+  step_up
 }
 
 enum ApprovalFlow {
@@ -102,6 +104,8 @@ model Company {
   holidays        Holiday[]
   refreshTokens   RefreshToken[]
   passwordTokens  PasswordToken[]
+  knownDevices    KnownDevice[]
+  signInAlerts    SignInAlert[]
 }
 
 model Department {
@@ -180,6 +184,8 @@ model User {
   lockedUntil             DateTime?
   /// Access tokens issued before this moment are refused: a new password, or "sign out of other devices".
   passwordChangedAt       DateTime?
+  /// Set by "This wasn't me": the password no longer opens the account until a new one is chosen with a code.
+  passwordResetRequired   Boolean        @default(false)
   /// Null until the address was confirmed with a code; nobody signs in before that.
   emailVerifiedAt         DateTime?
   /// Language of the app and of e-mails; null until one is known.
@@ -215,13 +221,15 @@ model User {
   notifications   Notification[]
   refreshTokens   RefreshToken[]
   passwordTokens  PasswordToken[]
+  knownDevices    KnownDevice[]
+  signInAlerts    SignInAlert[]
   otpChallenges   OtpChallenge[]
 
+  @@unique([companyId, employeeNumber])
   @@index([companyId])
   @@index([companyId, departmentId])
   @@index([companyId, status])
   @@index([companyId, managerId])
-  @@unique([companyId, employeeNumber])
 }
 
 /// One row per employee per work date; the unique key blocks a double check-in.
@@ -471,6 +479,8 @@ model OtpChallenge {
   mailSentAt     DateTime?
   /// When sending that mail last failed; the code screen then says so and offers another code.
   mailFailedAt   DateTime?
+  /// For step_up only: the one change the code allows (packages/shared STEP_UP_ACTIONS).
+  stepUpAction   String?    @db.VarChar(32)
   createdAt      DateTime   @default(now())
 
   user         User?                @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -479,4 +489,44 @@ model OtpChallenge {
   @@index([createdAt])
   @@index([userId])
   @@index([registrationId])
+}
+
+/// A browser somebody signed in from, known by the hash of a random id in its own cookie. A sign-in from a browser
+/// not in this list sends the "New sign-in to your account" e-mail. No IP address is stored.
+model KnownDevice {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  userId      String   @db.Uuid
+  deviceHash  String   @db.Char(64)
+  /// The browser's own description, for the e-mail; cut to 255 characters.
+  userAgent   String?  @db.VarChar(255)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  company Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alerts  SignInAlert[]
+
+  @@unique([userId, deviceHash])
+  @@index([companyId])
+}
+
+/// One "New sign-in" e-mail. Its "This wasn't me" link works once: it ends every session and locks the password.
+/// The token is made by the mail worker and only its SHA-256 is stored; a resend replaces it.
+model SignInAlert {
+  id        String    @id @default(uuid()) @db.Uuid
+  companyId String    @db.Uuid
+  userId    String    @db.Uuid
+  deviceId  String    @db.Uuid
+  tokenHash String?   @unique @db.Char(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  company Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device  KnownDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([userId])
 }

@@ -1,8 +1,8 @@
-// Changing the address: the new one with the current password, then the code sent to it. Nothing changes before
-// the code is confirmed; the old address is told afterwards.
+// Changing the address: the new one with the current password, then a code from the current mailbox (step-up), then
+// the code sent to the new address. Nothing changes before that last code; the old address is told afterwards.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { emailChangeSchema, type OtpChallenge, type OtpCheckInput } from '@hrflow/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -11,32 +11,30 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { Drawer } from '@/components/ui/drawer';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { PasswordInput } from '@/components/ui/password-input';
 import { notify } from '@/components/ui/toast';
 import { EmailCodeStep } from '@/features/auth/components/email-code-step';
 import { fieldMessage } from '@/features/auth/field-message';
-import { useServerErrors } from '@/features/auth/hooks/use-server-errors';
 import { useSessionStore } from '@/features/auth/session-store';
 import { isolateLtr, isolateNumbers } from '@/lib/bidi';
 import { confirmEmailChange, requestEmailChange } from '../api/profile-api';
 import { FormDrawer } from './form-drawer';
+import { CurrentPasswordField, StepUpCodeDrawer, useStepUpRequest } from './step-up-drawer';
 
-const formSchema = emailChangeSchema.omit({ locale: true });
+const formSchema = emailChangeSchema.omit({ locale: true, stepUp: true });
+type Values = z.infer<typeof formSchema>;
 
-function useEmailForm(onSent: (challenge: OtpChallenge) => void) {
+function useEmailForm() {
   const { t } = useTranslation('validation');
-  const { locale } = useLocale();
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<Values>({
     resolver: zodResolver(formSchema),
     defaultValues: { email: '', currentPassword: '' },
   });
-  const request = useMutation({ mutationFn: requestEmailChange, onSuccess: onSent });
   const messages = { email: t('emailInvalid'), currentPassword: t('passwordRequired') };
-  const showServerError = useServerErrors(form.setError, messages);
-  const submit = form.handleSubmit((values) => {
-    request.mutate({ ...values, locale }, { onError: showServerError });
+  const step = useStepUpRequest('change_email', form, messages);
+  const submit = form.handleSubmit(({ currentPassword }) => {
+    step.ask(currentPassword);
   });
-  return { form, submit, messages, pending: request.isPending };
+  return { form, submit, messages, step };
 }
 
 function EmailFields({ form, messages }: ReturnType<typeof useEmailForm>) {
@@ -44,6 +42,7 @@ function EmailFields({ form, messages }: ReturnType<typeof useEmailForm>) {
   const { errors } = form.formState;
   return (
     <>
+      <p className="m-0 text-body-sm text-ink-muted">{t('stepUpHelp')}</p>
       <Field
         label={t('newEmail')}
         help={t('newEmailHelp')}
@@ -59,18 +58,7 @@ function EmailFields({ form, messages }: ReturnType<typeof useEmailForm>) {
           />
         )}
       </Field>
-      <Field
-        label={t('currentPassword')}
-        error={fieldMessage(errors.currentPassword, messages.currentPassword)}
-      >
-        {(control) => (
-          <PasswordInput
-            {...control}
-            {...form.register('currentPassword')}
-            autoComplete="current-password"
-          />
-        )}
-      </Field>
+      <CurrentPasswordField form={form} message={messages.currentPassword} />
     </>
   );
 }
@@ -116,8 +104,42 @@ function ConfirmDrawer({ email, challenge, onBack, onClose }: ConfirmDrawerProps
 
 export function EmailDrawer({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation(['profile', 'auth']);
+  const { locale } = useLocale();
   const [challenge, setChallenge] = useState<OtpChallenge | null>(null);
-  const state = useEmailForm(setChallenge);
+  const state = useEmailForm();
+  if (state.step.challenge && !challenge)
+    return (
+      <StepUpCodeDrawer
+        title={t('changeEmail')}
+        challenge={state.step.challenge}
+        onBack={state.step.back}
+        onClose={onClose}
+        verify={async (stepUp) => {
+          const values = state.form.getValues();
+          setChallenge(await requestEmailChange({ ...values, locale, stepUp }));
+        }}
+      />
+    );
+  return (
+    <NewAddressSteps
+      state={state}
+      challenge={challenge}
+      setChallenge={setChallenge}
+      onClose={onClose}
+    />
+  );
+}
+
+interface NewAddressStepsProps {
+  state: ReturnType<typeof useEmailForm>;
+  challenge: OtpChallenge | null;
+  setChallenge: (challenge: OtpChallenge | null) => void;
+  onClose: () => void;
+}
+
+/** The form, and after the step-up the code sent to the new address. */
+function NewAddressSteps({ state, challenge, setChallenge, onClose }: NewAddressStepsProps) {
+  const { t } = useTranslation(['profile', 'auth']);
   if (challenge)
     return (
       <ConfirmDrawer
@@ -125,6 +147,7 @@ export function EmailDrawer({ onClose }: { onClose: () => void }) {
         challenge={challenge}
         onBack={() => {
           setChallenge(null);
+          state.step.back();
         }}
         onClose={onClose}
       />
@@ -132,8 +155,8 @@ export function EmailDrawer({ onClose }: { onClose: () => void }) {
   return (
     <FormDrawer
       title={t('changeEmail')}
-      submitLabel={t('auth:sendCode')}
-      pending={state.pending}
+      submitLabel={t('sendCode')}
+      pending={state.step.pending}
       onSubmit={state.submit}
       onClose={onClose}
     >

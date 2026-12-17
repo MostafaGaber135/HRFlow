@@ -1,5 +1,7 @@
 // Opens the profile page in one of its states, in either language, for pictures, layout and accessibility.
 import { expect, type Page } from '@playwright/test';
+import { SAMPLE_CODE } from './account-fixtures';
+import { typeCode } from './account-steps';
 import { samplePicture } from './profile-fixtures';
 
 export const PROFILE_STEPS = ['page', 'crop', 'password', 'email', 'email-code'] as const;
@@ -36,5 +38,9 @@ export async function openProfileStep(page: Page, step: ProfileStep): Promise<vo
   await page.locator('input[name=email]').fill('ahmed.new@nile-tech.example');
   await page.locator('input[name=currentPassword]').fill('my-current-password');
   await page.getByRole('dialog').locator('button[type=submit]').click();
+  // First the code from the current mailbox, then the one sent to the new address.
+  await page.locator('[data-slot=otp-input]').waitFor();
+  await typeCode(page, SAMPLE_CODE);
+  await expect(page.getByRole('dialog')).toContainText('ahmed.new@nile-tech.example');
   await page.locator('[data-slot=otp-input]').waitFor();
 }

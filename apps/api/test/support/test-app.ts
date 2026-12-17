@@ -28,7 +28,13 @@ import { configureApp } from '../../src/security/configure-app.js';
 
 export const TEST_PASSWORD = 'Integration-test-passw0rd';
 
-const OTP_PURPOSES = ['sign_up', 'verify_email', 'password_reset', 'email_change'] as const;
+const OTP_PURPOSES = [
+  'sign_up',
+  'verify_email',
+  'password_reset',
+  'email_change',
+  'step_up',
+] as const;
 
 export interface TestApp {
   app: NestExpressApplication;

@@ -16,6 +16,8 @@ export const API_ERROR_CODES = [
   'OTP_EXPIRED',
   'OTP_LOCKED',
   'WRONG_PASSWORD',
+  /** The right password, but "This wasn't me" locked it: a new one is chosen with a code first. */
+  'PASSWORD_RESET_REQUIRED',
   'AVATAR_INVALID',
   'FORBIDDEN',
   'NOT_FOUND',

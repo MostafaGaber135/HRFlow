@@ -13,6 +13,8 @@ import {
   type PreferencesInput,
   type ProfileInput,
   type Session,
+  type StepUpProof,
+  type StepUpRequest,
 } from '@hrflow/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSessionStore } from '@/features/auth/session-store';
@@ -67,20 +69,42 @@ function useSessionRenewed() {
   };
 }
 
+/** Checks the password and mails a code for one change to the account's own address. */
+export function requestStepUp(body: StepUpRequest) {
+  return apiRequest('/auth/step-up', { method: 'POST', body, schema: otpChallengeSchema });
+}
+
+/** Resolves with a new session for this device; the others are signed out. */
 export function useSignOutOthers() {
-  return useMutation({
-    mutationFn: () =>
-      apiRequest(`${SESSIONS_PATH}/sign-out-others`, { method: 'POST', schema: sessionSchema }),
-    onSuccess: useSessionRenewed(),
-  });
+  const renewed = useSessionRenewed();
+  return async (stepUp: StepUpProof) => {
+    const session = await apiRequest(`${SESSIONS_PATH}/sign-out-others`, {
+      method: 'POST',
+      body: { stepUp },
+      schema: sessionSchema,
+    });
+    renewed(session);
+  };
+}
+
+export function useSignOutDevice() {
+  const queryClient = useQueryClient();
+  return async (sessionId: string, stepUp: StepUpProof) => {
+    await apiRequest(`${SESSIONS_PATH}/${sessionId}/sign-out`, {
+      method: 'POST',
+      body: { stepUp },
+    });
+    await queryClient.invalidateQueries({ queryKey: SESSIONS_KEY });
+  };
 }
 
 export function useChangePassword() {
-  return useMutation({
-    mutationFn: (body: PasswordChangeInput) =>
-      apiRequest('/auth/password/change', { method: 'POST', body, schema: sessionSchema }),
-    onSuccess: useSessionRenewed(),
-  });
+  const renewed = useSessionRenewed();
+  return async (body: PasswordChangeInput) => {
+    renewed(
+      await apiRequest('/auth/password/change', { method: 'POST', body, schema: sessionSchema }),
+    );
+  };
 }
 
 export function requestEmailChange(body: EmailChangeInput) {

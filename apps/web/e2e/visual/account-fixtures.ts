@@ -38,6 +38,12 @@ export function codeFlowResponse(route: Route, path: string, session: Session) {
   if (path === '/api/auth/code-mail') return json(route, 200, { mail: 'sent' });
   if (path === '/api/auth/password/invite') return inviteResponse(route);
   if (path === '/api/auth/password/reset') return route.fulfill({ status: 204 });
+  if (path === '/api/auth/not-me') {
+    const { token } = route.request().postDataJSON() as { token: string };
+    return token === INVITE_TOKEN
+      ? route.fulfill({ status: 204 })
+      : json(route, 410, { error: 'Link expired.', code: 'LINK_INVALID' });
+  }
   if (path !== '/api/auth/verify-email' && path !== '/api/auth/password/verify') return undefined;
   const { code } = route.request().postDataJSON() as { code: string };
   if (code !== SAMPLE_CODE) return json(route, 422, { error: 'Wrong code.', code: 'OTP_INVALID' });

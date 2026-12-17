@@ -1,6 +1,6 @@
 // Every e-mail the product sends, in each language. A type that misses a language does not compile, and
 // mail-copy.test.ts renders them all. Names and other values are plain text here; the layout escapes them.
-import type { Locale } from '@hrflow/shared';
+import type { Locale, StepUpAction } from '@hrflow/shared';
 import type { MailContent } from './mail-content.js';
 
 /** What each message needs to know. */
@@ -8,6 +8,18 @@ export interface MailData {
   verification: { name: string | null; code: string };
   passwordReset: { name: string | null; code: string };
   emailChangeCode: { name: string | null; code: string };
+  /** A code from the account's own mailbox before a sensitive change, which it names. */
+  stepUpCode: { name: string | null; code: string; action: StepUpAction };
+  /** `device` and `time` are already worded; `url` is the single-use "This wasn't me" link. */
+  newSignIn: { name: string; company: string; device: string; time: string; url: string };
+  /** `device` null means every other device; `url` leads to choosing a new password. */
+  sessionsEnded: {
+    name: string;
+    company: string;
+    device: string | null;
+    time: string;
+    url: string;
+  };
   accountExists: { name: string | null; url: string };
   welcome: { name: string; company: string; url: string };
   passwordChanged: { name: string; company: string; url: string };
@@ -48,6 +60,19 @@ const englishLeaveFacts = (data: LeaveData) => [
   { label: 'Request', value: data.requestCode },
 ];
 
+const ARABIC_ACTIONS: Record<StepUpAction, string> = {
+  sign_out_others: 'تسجيل الخروج من الأجهزة الأخرى',
+  sign_out_device: 'تسجيل الخروج من أحد أجهزتك',
+  change_password: 'تغيير كلمة المرور',
+  change_email: 'تغيير البريد الإلكتروني للحساب',
+};
+const ENGLISH_ACTIONS: Record<StepUpAction, string> = {
+  sign_out_others: 'sign out of your other devices',
+  sign_out_device: 'sign out one of your devices',
+  change_password: 'change your password',
+  change_email: "change your account's email address",
+};
+
 const ar: Copy = {
   verification: ({ name, code }) => ({
     subject: 'رمز التحقق الخاص بك في HRFlow',
@@ -75,6 +100,52 @@ const ar: Copy = {
     paragraphs: ['أدخل هذا الرمز في صفحة ملفك الشخصي ليصبح هذا العنوان هو بريد حسابك.'],
     code,
     ignore: 'إذا لم تطلب ذلك، فتجاهل الرسالة ولن يتغير أي شيء.',
+  }),
+  stepUpCode: ({ name, code, action }) => ({
+    subject: 'رمز تأكيد تغيير في حسابك على HRFlow',
+    preheader: `الرمز مطلوب من أجل: ${ARABIC_ACTIONS[action]}.`,
+    title: 'أكّد أنك صاحب الحساب',
+    name,
+    paragraphs: [
+      `طُلب هذا الرمز من أجل: ${ARABIC_ACTIONS[action]}. أدخله في الصفحة المفتوحة لديك لإتمام التغيير.`,
+    ],
+    code,
+    ignore: 'إذا لم تطلب هذا الرمز، فلا تُدخله في أي مكان، وغيّر كلمة مرورك، لأن شخصًا آخر قد يعرفها.',
+  }),
+  newSignIn: ({ name, company, device, time, url }) => ({
+    subject: 'تسجيل دخول جديد إلى حسابك في HRFlow',
+    preheader: `${device} · ${time}`,
+    title: 'تسجيل دخول جديد إلى حسابك',
+    name,
+    paragraphs: ['تم تسجيل الدخول إلى حسابك من جهاز لم نره من قبل.'],
+    facts: [
+      { label: 'الجهاز', value: device },
+      { label: 'الوقت', value: time },
+    ],
+    button: { label: 'لم أكن أنا', url },
+    ignore:
+      'إذا كنت أنت، فلا حاجة إلى أي إجراء. إذا لم تكن أنت، فاضغط الزر: سنُخرج الجميع من حسابك وتختار كلمة مرور جديدة برمز يصلك هنا.',
+    company,
+  }),
+  sessionsEnded: ({ name, company, device, time, url }) => ({
+    subject: device
+      ? 'تم تسجيل الخروج من أحد أجهزتك في HRFlow'
+      : 'تم تسجيل الخروج من أجهزتك الأخرى في HRFlow',
+    preheader: device ?? 'بقي جهاز واحد فقط مسجّلًا الدخول.',
+    title: device ? 'تم تسجيل الخروج من جهاز' : 'تم تسجيل الخروج من الأجهزة الأخرى',
+    name,
+    paragraphs: [
+      device
+        ? 'تم تسجيل الخروج من هذا الجهاز بطلب من حسابك.'
+        : 'تم تسجيل الخروج من كل أجهزتك ما عدا الجهاز الذي طلب ذلك.',
+    ],
+    facts: [
+      ...(device ? [{ label: 'الجهاز', value: device }] : []),
+      { label: 'الوقت', value: time },
+    ],
+    button: { label: 'لم أفعل ذلك: إعادة تعيين كلمة المرور', url },
+    ignore: 'إذا كنت أنت، فلا حاجة إلى أي إجراء.',
+    company,
   }),
   accountExists: ({ name, url }) => ({
     subject: 'لديك حساب بالفعل في HRFlow',
@@ -229,6 +300,53 @@ const en: Copy = {
     paragraphs: ['Enter this code on your profile page to make this the address of your account.'],
     code,
     ignore: "If you didn't request this, ignore this message. Nothing will change.",
+  }),
+  stepUpCode: ({ name, code, action }) => ({
+    subject: 'Code to confirm a change to your HRFlow account',
+    preheader: `This code is to ${ENGLISH_ACTIONS[action]}.`,
+    title: "Confirm it's you",
+    name,
+    paragraphs: [
+      `This code was requested to ${ENGLISH_ACTIONS[action]}. Enter it on the page you have open to finish.`,
+    ],
+    code,
+    ignore:
+      "If you didn't request this code, don't enter it anywhere and change your password: somebody else may know it.",
+  }),
+  newSignIn: ({ name, company, device, time, url }) => ({
+    subject: 'New sign-in to your HRFlow account',
+    preheader: `${device} · ${time}`,
+    title: 'New sign-in to your account',
+    name,
+    paragraphs: ['Your account was signed in to from a device we have not seen before.'],
+    facts: [
+      { label: 'Device', value: device },
+      { label: 'Time', value: time },
+    ],
+    button: { label: "This wasn't me", url },
+    ignore:
+      "If it was you, there's nothing to do. If it wasn't, press the button: we'll sign everyone out of your account and you'll choose a new password with a code sent here.",
+    company,
+  }),
+  sessionsEnded: ({ name, company, device, time, url }) => ({
+    subject: device
+      ? 'One of your devices was signed out of HRFlow'
+      : 'Your other devices were signed out of HRFlow',
+    preheader: device ?? 'Only one device is still signed in.',
+    title: device ? 'A device was signed out' : 'Other devices were signed out',
+    name,
+    paragraphs: [
+      device
+        ? 'This device was signed out from your account.'
+        : 'Every device except the one that asked for it was signed out of your account.',
+    ],
+    facts: [
+      ...(device ? [{ label: 'Device', value: device }] : []),
+      { label: 'Time', value: time },
+    ],
+    button: { label: "Wasn't me: reset my password", url },
+    ignore: "If it was you, there's nothing to do.",
+    company,
   }),
   accountExists: ({ name, url }) => ({
     subject: 'You already have an HRFlow account',

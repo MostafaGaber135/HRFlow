@@ -11,6 +11,7 @@ import { AccountSecurityController } from './account-security.controller.js';
 import { ActiveSessionsService } from './active-sessions.service.js';
 import { AuthController } from './auth.controller.js';
 import { CsrfGuard } from './csrf.guard.js';
+import { KnownDevicesService } from './known-devices.service.js';
 import { PasswordChangeService } from './password-change.service.js';
 import { PasswordHasher } from './password-hasher.js';
 import { RefreshTokenService } from './refresh-token.service.js';
@@ -18,6 +19,7 @@ import { RegistrationService } from './registration.service.js';
 import { SessionUserReader } from './session-user.reader.js';
 import { SessionService } from './session.service.js';
 import { SignInService } from './sign-in.service.js';
+import { StepUpService } from './step-up.service.js';
 
 @Module({
   imports: [MailModule, OtpModule],
@@ -32,11 +34,13 @@ import { SignInService } from './sign-in.service.js';
     RegistrationService,
     ActiveSessionsService,
     PasswordChangeService,
+    StepUpService,
+    KnownDevicesService,
     CsrfGuard,
     // Order matters: Nest runs global guards in registration order, so identity is known before permissions.
     { provide: APP_GUARD, useClass: AccessTokenGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
-  exports: [PasswordChangeService],
+  exports: [PasswordChangeService, StepUpService],
 })
 export class AuthModule {}

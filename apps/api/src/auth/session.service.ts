@@ -37,6 +37,7 @@ export class SessionService {
     const accessToken = await this.accessTokens.sign({
       userId: refresh.userId,
       companyId: refresh.companyId,
+      sessionId: refresh.familyId,
     });
     return {
       refresh,

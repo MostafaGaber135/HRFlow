@@ -14,6 +14,10 @@ export const PasswordByCodePage = lazyRouteComponent(
   () => import('@/features/auth/pages/password-by-code-page'),
   'PasswordByCodePage',
 );
+export const NotMePage = lazyRouteComponent(
+  () => import('@/features/auth/pages/not-me-page'),
+  'NotMePage',
+);
 export const LegalPage = lazyRouteComponent(
   () => import('@/features/legal/pages/legal-page'),
   'LegalPage',

@@ -1,4 +1,4 @@
-// Short-lived access tokens (HS256 JWT, 15 minutes by default) carrying only the user id and company id.
+// Short-lived access tokens (HS256 JWT, 15 minutes by default) carrying the user, company and sign-in (session) ids.
 // The web keeps them in memory; AccessTokenGuard verifies them and re-checks the user in the database.
 import { Inject, Injectable } from '@nestjs/common';
 import { jwtVerify, SignJWT } from 'jose';
@@ -15,8 +15,15 @@ export interface TokenOwner {
   companyId: string;
 }
 
+export interface TokenClaims extends TokenOwner {
+  /** The refresh-token family this token was issued with; signing that device out ends the token at once. */
+  sessionId: string;
+}
+
 export interface AccessClaims extends TokenOwner {
   issuedAt: Date;
+  /** Missing only in tokens issued before session ids existed; they run out within minutes. */
+  sessionId?: string;
 }
 
 @Injectable()
@@ -31,8 +38,8 @@ export class AccessTokenService {
     return this.environment.ACCESS_TOKEN_TTL_SECONDS;
   }
 
-  sign(claims: TokenOwner): Promise<string> {
-    return new SignJWT({ cid: claims.companyId })
+  sign(claims: TokenClaims): Promise<string> {
+    return new SignJWT({ cid: claims.companyId, sid: claims.sessionId })
       .setProtectedHeader({ alg: ALGORITHM })
       .setSubject(claims.userId)
       .setIssuer(ISSUER)
@@ -50,12 +57,13 @@ export class AccessTokenService {
         issuer: ISSUER,
         audience: AUDIENCE,
       });
-      const { sub, cid, iat } = payload;
+      const { sub, cid, sid, iat } = payload;
       if (typeof sub !== 'string' || typeof cid !== 'string' || iat === undefined) return null;
       return {
         userId: sub,
         companyId: cid,
         issuedAt: new Date(Math.round(iat * MILLISECONDS_PER_SECOND)),
+        ...(typeof sid === 'string' ? { sessionId: sid } : {}),
       };
     } catch {
       return null;

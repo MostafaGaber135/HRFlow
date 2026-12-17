@@ -161,6 +161,35 @@ test('a replaced, expired or broken invite link says so', async ({ page }) => {
   }
 });
 
+test('"This wasn\'t me" acts only on the button, hides the link and leads to a new password', async ({
+  page,
+}) => {
+  await mockApi(page);
+  const sent = bodiesOf(page, 'not-me');
+  // The same token shape as an invite; the mock accepts it once.
+  await page.goto(`/not-me#${INVITE_TOKEN}`);
+  await expect(page.getByRole('heading', { name: 'Secure your account' })).toBeVisible();
+  expect(page.url()).toMatch(/\/not-me$/);
+  await expect(page).toHaveTitle('Secure your account · HRFlow');
+  expect(sent).toEqual([]);
+  await page.getByRole('button', { name: 'Sign everyone out' }).click();
+  await expect(page.getByRole('heading', { name: 'Everyone was signed out' })).toBeVisible();
+  expect(sent).toEqual([{ token: INVITE_TOKEN }]);
+  await page.getByRole('link', { name: 'Choose a new password' }).click();
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+});
+
+test('a used or broken "This wasn\'t me" link says so', async ({ page }) => {
+  await mockApi(page);
+  await page.goto(`/not-me#${'x'.repeat(43)}`);
+  await page.getByRole('button', { name: 'Sign everyone out' }).click();
+  await expect(page.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
+  for (const hash of ['../../etc', '']) {
+    await page.goto(`/not-me#${hash}`);
+    await expect(page.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
+  }
+});
+
 test('old reset links lead to the new page', async ({ page }) => {
   await mockApi(page);
   await page.goto('/reset-password#old-secret');

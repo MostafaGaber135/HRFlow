@@ -23,6 +23,8 @@ export const AUTH_RATE_RULES = {
   adminLinksPerUser: { limit: 5, windowSeconds: HOUR },
   /** Invite links opened from one address: a token is 32 random bytes, so this only slows down noise. */
   inviteLookupsPerIp: { limit: 30, windowSeconds: 15 * MINUTE },
+  /** "This wasn't me" links opened from one address: 32 random bytes each, so this only slows down noise. */
+  signInAlertsPerIp: { limit: 30, windowSeconds: 15 * MINUTE },
   /** "Did the code e-mail go out?" The code screen asks every 2 seconds for a minute; an office shares one IP. */
   codeMailChecksPerIp: { limit: 300, windowSeconds: 15 * MINUTE },
 } as const satisfies Record<string, RateRule>;
@@ -39,4 +41,5 @@ export const throttleKeys = {
   adminLink: (userId: string) => `admin-link:user:${userId}`,
   inviteIp: (ip: string) => `invite:ip:${ip}`,
   codeMailIp: (ip: string) => `code-mail:ip:${ip}`,
+  signInAlertIp: (ip: string) => `sign-in-alert:ip:${ip}`,
 };

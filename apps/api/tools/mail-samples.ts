@@ -8,6 +8,41 @@ const REASON_EN = 'It overlaps the project hand-over. Please pick another week.'
 /** Shaped like a real invite token (43 characters) but made up. */
 const SAMPLE_INVITE_TOKEN = 'sample-invite-token-sample-invite-token-sam';
 
+/** The mails that carry a one-time code. */
+function codeSamples(name: string) {
+  return {
+    verification: { name, code: SAMPLE_CODE },
+    passwordReset: { name, code: SAMPLE_CODE },
+    emailChangeCode: { name, code: SAMPLE_CODE },
+    stepUpCode: { name, code: SAMPLE_CODE, action: 'sign_out_others' as const },
+  };
+}
+
+/** The new-device and signed-out-device alerts. */
+function securitySamples(
+  arabic: boolean,
+  person: { name: string; company: string },
+  page: (path: string) => string,
+) {
+  const time = arabic
+    ? '17 ديسمبر 2026، 21:05 (Africa/Cairo)'
+    : '17 December 2026, 21:05 (Africa/Cairo)';
+  return {
+    newSignIn: {
+      ...person,
+      device: arabic ? 'Chrome على Windows' : 'Chrome on Windows',
+      time,
+      url: page(`/not-me#${SAMPLE_INVITE_TOKEN}`),
+    },
+    sessionsEnded: {
+      ...person,
+      device: arabic ? 'Safari على iPhone' : 'Safari on iPhone',
+      time,
+      url: page('/forgot-password#mona%40example.test'),
+    },
+  };
+}
+
 export function mailSamples(locale: Locale, webAppUrl: string): MailData {
   const arabic = locale === 'ar';
   const name = arabic ? 'منى إبراهيم' : 'Mona Ibrahim';
@@ -23,10 +58,9 @@ export function mailSamples(locale: Locale, webAppUrl: string): MailData {
     url: page('/requests'),
   };
   return {
-    verification: { name, code: SAMPLE_CODE },
-    passwordReset: { name, code: SAMPLE_CODE },
-    emailChangeCode: { name, code: SAMPLE_CODE },
+    ...codeSamples(name),
     accountExists: { name, url: page('/login') },
+    ...securitySamples(arabic, person, page),
     welcome: { ...person, url: page('/login') },
     passwordChanged: { ...person, url: page('/forgot-password#mona%40example.test') },
     emailChanged: { ...person, newEmail: 'mona.new@example.test' },

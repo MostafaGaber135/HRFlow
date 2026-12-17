@@ -11,6 +11,7 @@ import {
   type OtpChallenge as OtpChallengeView,
   type OtpCheckInput,
   type OtpMailState,
+  type StepUpAction,
 } from '@hrflow/shared';
 import { digestOf } from '../auth/token-hash.js';
 import { ApiException } from '../common/api-exception.js';
@@ -52,6 +53,8 @@ export interface OtpRequest {
   /** Left out when the address has no account: the challenge looks the same but no code is ever made. */
   userId?: string;
   registrationId?: string;
+  /** For step_up: the one change the code will allow. */
+  stepUpAction?: StepUpAction;
 }
 
 function assertAllowed({ allowed, retryAfterSeconds }: RateDecision): void {
@@ -174,6 +177,14 @@ export class OtpService {
     if (spent.count === 0) throw new ApiException('OTP_EXPIRED');
     await this.audit(challenge, 'account.otp_verified');
     return challenge;
+  }
+
+  /** Spends every open code of a person, so none sent before a reset or a lock-out works afterwards. */
+  async cancelOpen(userId: string, now = new Date()): Promise<void> {
+    await this.prisma.otpChallenge.updateMany({
+      where: { userId, consumedAt: null },
+      data: { consumedAt: now },
+    });
   }
 
   /** Forgets finished challenges and sign-ups nobody confirmed, with their password hashes. */

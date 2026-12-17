@@ -9,6 +9,7 @@ import { SERVER_ERROR_TYPE } from '../field-message';
 type ErrorKey =
   | 'INVALID_CREDENTIALS'
   | 'ACCOUNT_LOCKED'
+  | 'PASSWORD_RESET_REQUIRED'
   | 'RATE_LIMITED'
   | 'EMAIL_TAKEN'
   | 'SESSION_EXPIRED'
@@ -19,6 +20,7 @@ type ErrorKey =
 const TOAST_CODES = new Set<string>([
   'INVALID_CREDENTIALS',
   'ACCOUNT_LOCKED',
+  'PASSWORD_RESET_REQUIRED',
   'RATE_LIMITED',
   'SESSION_EXPIRED',
   'NETWORK',
