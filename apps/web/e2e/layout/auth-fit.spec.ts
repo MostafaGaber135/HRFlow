@@ -25,7 +25,6 @@ interface FitReport {
   scrollbars: string[];
   clipped: string[];
   submitInside: boolean;
-  demoInside: boolean;
 }
 
 async function measureScrolling(page: Page): Promise<Omit<FitReport, 'clipped'>> {
@@ -52,7 +51,6 @@ async function measureScrolling(page: Page): Promise<Omit<FitReport, 'clipped'>>
           (element) => `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''}`,
         ),
       submitInside: isInside(document.querySelector('button[type=submit]')),
-      demoInside: isInside(document.querySelector('[data-testid=demo-sign-in]')),
     };
   });
 }
@@ -93,7 +91,6 @@ function expectFits(report: FitReport, label: string): void {
   expect(report.scrollbars, `${label}: elements with a vertical scrollbar`).toEqual([]);
   expect(report.clipped, `${label}: panels whose content is cut off`).toEqual([]);
   expect(report.submitInside, `${label}: submit button inside the viewport`).toBe(true);
-  expect(report.demoInside, `${label}: demo sign-in row inside the viewport`).toBe(true);
 }
 
 /** Shows every validation message the form can show at once (sign-up: also the unticked terms box). */

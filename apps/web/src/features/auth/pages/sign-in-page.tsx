@@ -1,29 +1,24 @@
-// /login: "Welcome back" card with the sign-in form and the design's quick demo row.
+// /login: "Welcome back" card with the sign-in form. The design's quick demo row is left out on purpose.
 // A ?redirect= path (checked by safeRedirectPath) is honoured after sign-in.
 import { useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { AuthLayout } from '../components/auth-layout';
 import { AuthTabs } from '../components/auth-tabs';
-import { DemoSignIn } from '../components/demo-sign-in';
 import { SignInForm } from '../components/sign-in-form';
 import { VerifyEmailCard } from '../components/verify-email-card';
 import { useSignInForm } from '../hooks/use-sign-in-form';
 
-/** History state used by the sign-up page's demo row to pre-fill an email without putting it in the URL. */
+/** History state that pre-fills the email after a password reset without putting it in the URL. */
 export interface SignInHistoryState {
-  demoEmail?: string;
+  email?: string;
 }
 
 export function SignInPage({ redirect }: { redirect?: string }) {
   const { t } = useTranslation('auth');
-  const demoEmail = useRouterState({
-    select: (state) => (state.location.state as SignInHistoryState).demoEmail,
+  const knownEmail = useRouterState({
+    select: (state) => (state.location.state as SignInHistoryState).email,
   });
-  const state = useSignInForm(redirect, demoEmail);
-  const pickDemo = (email: string) => {
-    state.form.setValue('email', email, { shouldValidate: false });
-    state.form.setFocus('password');
-  };
+  const state = useSignInForm(redirect, knownEmail);
   if (state.verification)
     return (
       <VerifyEmailCard
@@ -35,11 +30,7 @@ export function SignInPage({ redirect }: { redirect?: string }) {
       />
     );
   return (
-    <AuthLayout
-      title={t('welcomeBack')}
-      subtitle={t('signInSubtitle')}
-      footer={<DemoSignIn onPick={pickDemo} />}
-    >
+    <AuthLayout title={t('welcomeBack')} subtitle={t('signInSubtitle')}>
       <AuthTabs active="sign-in" />
       <SignInForm state={state} />
     </AuthLayout>

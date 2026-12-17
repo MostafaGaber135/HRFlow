@@ -17,8 +17,6 @@
   --auth-hero-pad: clamp(24px, calc(24px + var(--auth-h) * 0.09231), 48px);
   --auth-tab-h: 34px;
   --auth-button-h: 48px;
-  --auth-demo-h: 32px;
-  --auth-demo-gap: 8px;
   --auth-terms-gap: 6px;
   height: 100dvh;
   overflow: hidden;
@@ -66,13 +64,11 @@
   }
 }
 
-/* Step 3, short screens: controls go down to the 40px minimum and the demo row tightens. */
+/* Step 3, short screens: controls go down to the 40px minimum. */
 @media (max-height: 679px) {
   .auth-page {
     --auth-tab-h: 32px;
     --auth-button-h: 40px;
-    --auth-demo-h: 28px;
-    --auth-demo-gap: 4px;
     --auth-pad-y: 8px;
     --auth-stack-gap: 6px;
     --auth-form-gap: 6px;
