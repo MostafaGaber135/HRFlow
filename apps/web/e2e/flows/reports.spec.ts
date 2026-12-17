@@ -5,6 +5,7 @@ import { DEFAULT_DEPARTMENTS } from '@hrflow/shared';
 import { departmentId } from '../visual/employee-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
+import { listField, pick } from './pick';
 
 const EN_LIGHT = { locale: 'en', theme: 'light', reference: 'prototype' } as const;
 const SALES = DEFAULT_DEPARTMENTS.sales?.en ?? '';
@@ -20,12 +21,12 @@ async function openReports(page: Page): Promise<void> {
 test('the filters are sent to the server', async ({ page }) => {
   await openReports(page);
   const asked = page.waitForRequest((request) => request.url().includes('range=7'));
-  await page.getByLabel('Date range').selectOption('7');
+  await pick(page, listField(page, 'Date range'), /7 days/);
   await asked;
   const filtered = page.waitForRequest((request) =>
     request.url().includes(`departmentId=${departmentId('sales')}`),
   );
-  await page.getByLabel('Department', { exact: true }).selectOption(SALES);
+  await pick(page, listField(page, 'Department'), SALES);
   expect(new URL((await filtered).url()).searchParams.get('range')).toBe('7');
 });
 

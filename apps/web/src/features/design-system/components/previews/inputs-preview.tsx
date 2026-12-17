@@ -44,9 +44,12 @@ export function InputsPreview() {
           </Field>
           <Field label={copy.department}>
             {(control) => (
-              <Select {...control}>
-                <option>{copy.departmentValue}</option>
-              </Select>
+              <Select
+                {...control}
+                value="eng"
+                onValueChange={() => undefined}
+                options={[{ value: 'eng', label: copy.departmentValue }]}
+              />
             )}
           </Field>
           <Field label={copy.reason}>

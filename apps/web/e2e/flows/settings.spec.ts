@@ -35,8 +35,10 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save changes' }).
 test('saves the changed hours, days, radius and allowances', async ({ page }) => {
   const saves = await openSettings(page);
   await page.getByRole('button', { name: 'Saturday' }).click();
-  await page.getByLabel('Start time: hour').selectOption('08');
-  await page.getByLabel('Start time: minute').selectOption('30');
+  const start = page.getByRole('textbox', { name: 'Start time' });
+  await start.fill('8:30');
+  await start.press('Tab');
+  await expect(start).toHaveValue('08:30 AM');
   await page.getByRole('slider').press('ArrowRight');
   await page.getByLabel('Annual (days/yr)').fill('25');
   await page.getByRole('switch', { name: /Carry over/ }).click();
@@ -56,15 +58,27 @@ test('times follow the page language with Western digits', async ({ page }) => {
   await mockApi(page, 'admin');
   await prepareApp(page, { ...EN_LIGHT, locale: 'ar' });
   await page.goto('/admin/settings');
-  const end = page.getByRole('group', { name: 'نهاية الدوام' });
-  await expect(end.getByRole('combobox').nth(0).locator('option:checked')).toHaveText('05');
-  await expect(end.getByRole('combobox').nth(2).locator('option:checked')).toHaveText('م');
+  const end = page.getByRole('textbox', { name: 'نهاية الدوام' });
+  await expect(end).toHaveValue('05:00 م');
+  await page.getByRole('button', { name: 'اختر الوقت: نهاية الدوام' }).click();
+  const [hours, minutes, halves] = await page.getByRole('listbox').all();
+  await expect(hours?.getByRole('option', { selected: true }) ?? end).toHaveText('05');
+  await expect(minutes?.getByRole('option') ?? end).toHaveCount(12);
+  await expect(halves?.getByRole('option', { selected: true }) ?? end).toHaveText('م');
 });
 
 test('refuses an end time before the start and a policy that is not a number', async ({ page }) => {
   const saves = await openSettings(page);
-  await page.getByLabel('End time: hour').selectOption('08');
-  await page.getByLabel('End time: AM or PM').selectOption('AM');
+  await page.getByRole('button', { name: 'Choose time: End time' }).click();
+  const hours = page.getByRole('listbox', { name: 'End time: hour' });
+  await expect(hours).toBeFocused();
+  for (let step = 0; step < 3; step += 1) await hours.press('ArrowDown');
+  await page
+    .getByRole('listbox', { name: 'End time: AM or PM' })
+    .getByRole('option', { name: 'AM' })
+    .click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('textbox', { name: 'End time' })).toHaveValue('08:00 AM');
   await page.getByLabel('Sick (days/yr)').fill('');
   await save(page);
   await expect(page.getByText('The end time must be after the start time.')).toBeVisible();

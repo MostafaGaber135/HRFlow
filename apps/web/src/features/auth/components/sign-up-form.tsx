@@ -18,6 +18,29 @@ import type { useSignUpForm } from '../hooks/use-sign-up-form';
 
 type SignUpFormState = ReturnType<typeof useSignUpForm>;
 
+function TeamSizeField({ state }: { state: SignUpFormState }) {
+  const { t } = useTranslation('auth');
+  return (
+    <Controller
+      control={state.form.control}
+      name="teamSize"
+      render={({ field }) => (
+        <Field className="gap-(--auth-label-gap)" label={t('teamSize')}>
+          {(control) => (
+            <Select
+              {...control}
+              name={field.name}
+              value={field.value}
+              onValueChange={field.onChange}
+              options={TEAM_SIZES.map((size) => ({ value: size, label: formatNumberRange(size) }))}
+            />
+          )}
+        </Field>
+      )}
+    />
+  );
+}
+
 function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
   const { t } = useTranslation('auth');
   const { errors } = state.form.formState;
@@ -34,17 +57,7 @@ function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
         placeholder="••••••••"
         {...state.form.register('password')}
       />
-      <Field className="gap-(--auth-label-gap)" label={t('teamSize')}>
-        {(control) => (
-          <Select {...control} {...state.form.register('teamSize')}>
-            {TEAM_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {formatNumberRange(size)}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
+      <TeamSizeField state={state} />
       <div className="col-span-2">
         <PasswordStrength
           id={rulesId}

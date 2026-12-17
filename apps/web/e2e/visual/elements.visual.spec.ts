@@ -124,7 +124,7 @@ const ELEMENTS: readonly ElementCase[] = [
   {
     name: 'select',
     reference: designPreview('Inputs', (pane) => pane.locator('select.select')),
-    app: replica('inputs', (pane) => pane.locator('select')),
+    app: replica('inputs', (pane) => pane.getByRole('combobox')),
     states: ['default'],
   },
   {

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
 import { InputWithIcon } from '@/components/ui/input';
+import { Combobox } from '@/components/ui/combobox';
 import { Select } from '@/components/ui/select';
 import { useEmployeeFormOptions } from '@/features/employees/api/employees-api';
 import { ALL, type TeamFilters } from '../api/attendance-api';
@@ -22,31 +23,38 @@ interface TeamFiltersBarProps {
 }
 
 function DepartmentSelect({ filters, data, onChange }: Omit<TeamFiltersBarProps, 'onReset'>) {
-  const { t } = useTranslation('team');
+  const { t } = useTranslation(['team', 'common']);
   const { locale } = useLocale();
   const company = data?.scope === 'company';
   const options = useEmployeeFormOptions(company);
   if (!company)
     return (
-      <Select aria-label={t('department')} disabled value="own">
-        <option value="own">{data?.department?.name[locale] ?? '—'}</option>
-      </Select>
+      <Select
+        aria-label={t('department')}
+        disabled
+        value="own"
+        onValueChange={() => undefined}
+        options={[{ value: 'own', label: data?.department?.name[locale] ?? '—' }]}
+      />
     );
   return (
-    <Select
+    <Combobox
       aria-label={t('department')}
+      searchLabel={t('common:searchDepartments')}
+      emptyText={t('common:noMatches')}
       value={filters.departmentId}
-      onChange={(event) => {
-        onChange({ departmentId: event.target.value });
+      onValueChange={(departmentId) => {
+        onChange({ departmentId });
       }}
-    >
-      <option value={ALL}>{t('allDepartments')}</option>
-      {options.data?.departments.map((department) => (
-        <option key={department.id} value={department.id}>
-          {department.name[locale]}
-        </option>
-      ))}
-    </Select>
+      options={[
+        { value: ALL, label: t('allDepartments') },
+        ...(options.data?.departments ?? []).map((department) => ({
+          value: department.id,
+          label: department.name[locale],
+          keywords: [department.name.ar, department.name.en],
+        })),
+      ]}
+    />
   );
 }
 
@@ -62,17 +70,17 @@ function StatusSelect({
     <Select
       aria-label={t('status')}
       value={value}
-      onChange={(event) => {
-        onChange({ status: event.target.value });
+      onValueChange={(status) => {
+        onChange({ status });
       }}
-    >
-      <option value={ALL}>{t('allStatuses')}</option>
-      {STATUS_FILTERS.map((status) => (
-        <option key={status} value={status}>
-          {t(`attendance:status.${status}`)}
-        </option>
-      ))}
-    </Select>
+      options={[
+        { value: ALL, label: t('allStatuses') },
+        ...STATUS_FILTERS.map((status) => ({
+          value: status,
+          label: t(`attendance:status.${status}`),
+        })),
+      ]}
+    />
   );
 }
 

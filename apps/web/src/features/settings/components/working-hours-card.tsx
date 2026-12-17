@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { TimeInput } from '@/components/ui/time-input';
+import { TimePicker } from '@/components/ui/time-picker';
 import { ToggleChip } from '@/components/ui/toggle-chip';
 import { WEEKDAYS } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
@@ -67,7 +67,7 @@ function TimeField({ form, name, label, error }: TimeFieldProps) {
       name={name}
       render={({ field: { value = '', onChange } }) => (
         <Field label={label} error={error}>
-          {(control) => <TimeInput {...control} label={label} value={value} onChange={onChange} />}
+          {(control) => <TimePicker {...control} label={label} value={value} onChange={onChange} />}
         </Field>
       )}
     />

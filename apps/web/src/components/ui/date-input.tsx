@@ -1,7 +1,9 @@
-// Date field in DD/MM/YYYY order in both languages, left to right like the app's other numbers: three native
-// lists (day, month, year), so typing digits and the arrow keys work everywhere. Value is "YYYY-MM-DD" or ''.
+// Date field in DD/MM/YYYY order in both languages, left to right like the app's other numbers: three small lists
+// (day, month, year) that open like the app's other lists; typing digits jumps to a match and the arrow keys move.
+// Value is "YYYY-MM-DD" or ''.
 import type { IsoDate } from '@hrflow/shared';
 import { CalendarDays } from 'lucide-react';
+import { Select as RadixSelect } from 'radix-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -18,14 +20,20 @@ import {
 import type { FieldControlProps } from './field';
 import { Icon } from './icon';
 import { controlClassName } from './input';
+import { LIST_OFFSET, listItemClassName, listPanelClassName } from './select';
 
 const YEARS_BACK = 60;
 const YEARS_AHEAD = 2;
 const BOX_CLASS =
   'flex h-10 items-center gap-1.5 px-3 focus-within:border-primary focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring';
 const PART_CLASS =
-  'cursor-pointer appearance-none rounded-sm border-0 bg-transparent p-0 min-h-6 min-w-6 text-center text-ui text-inherit outline-none focus-visible:bg-primary focus-visible:text-primary-fg';
-const OPTION_CLASS = 'bg-surface text-ink';
+  'cursor-pointer rounded-sm border-0 bg-transparent p-0 min-h-6 min-w-6 text-center text-ui text-inherit tabular-nums outline-none focus-visible:bg-primary focus-visible:text-primary-fg data-placeholder:text-ink-muted disabled:cursor-not-allowed';
+/** A short list of numbers: narrow, centred, scrolling past about eight rows. */
+const LIST_CLASS = 'min-w-18 max-h-[min(288px,var(--radix-select-content-available-height))]';
+const ITEM_CLASS = cn(
+  listItemClassName,
+  'justify-center px-2.5 tabular-nums data-[state=checked]:bg-primary data-[state=checked]:text-primary-fg',
+);
 const pad = (value: number) => String(value).padStart(2, '0');
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => from + index);
@@ -60,27 +68,35 @@ interface PartProps {
 function Part({ id, name, label, value, options, text, onPick, disabled }: PartProps) {
   const { t } = useTranslation();
   return (
-    <select
-      id={id}
-      aria-label={label}
-      value={value ?? ''}
+    <RadixSelect.Root
+      value={value === null ? '' : String(value)}
       disabled={disabled}
-      className={PART_CLASS}
-      onChange={(event) => {
-        if (event.target.value) onPick(name, Number(event.target.value));
+      onValueChange={(picked) => {
+        if (picked) onPick(name, Number(picked));
       }}
     >
-      {value === null ? (
-        <option value="" className={OPTION_CLASS}>
-          {t(`date.empty.${name}`)}
-        </option>
-      ) : null}
-      {options.map((option) => (
-        <option key={option} value={option} className={OPTION_CLASS}>
-          {text(option)}
-        </option>
-      ))}
-    </select>
+      <RadixSelect.Trigger id={id} aria-label={label} className={PART_CLASS}>
+        <RadixSelect.Value placeholder={t(`date.empty.${name}`)}>
+          {value === null ? null : text(value)}
+        </RadixSelect.Value>
+      </RadixSelect.Trigger>
+      <RadixSelect.Portal>
+        <RadixSelect.Content
+          position="popper"
+          sideOffset={LIST_OFFSET}
+          collisionPadding={8}
+          className={cn(listPanelClassName, LIST_CLASS)}
+        >
+          <RadixSelect.Viewport className="p-1.5">
+            {options.map((option) => (
+              <RadixSelect.Item key={option} value={String(option)} className={ITEM_CLASS}>
+                <RadixSelect.ItemText>{text(option)}</RadixSelect.ItemText>
+              </RadixSelect.Item>
+            ))}
+          </RadixSelect.Viewport>
+        </RadixSelect.Content>
+      </RadixSelect.Portal>
+    </RadixSelect.Root>
   );
 }
 

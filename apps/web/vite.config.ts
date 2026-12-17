@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { designReferencePlugin } from './design-reference-plugin.ts';
+import { flagsPlugin } from './flags-plugin.ts';
 import { splashPlugin } from './splash-plugin.ts';
 import { securityHeaders } from './security-headers.ts';
 
@@ -28,7 +29,13 @@ export default defineConfig({
     assetsInlineLimit: (file) => (FONT_FILE.test(file) ? false : undefined),
     rolldownOptions: { output: { codeSplitting: { groups: LIBRARY_CHUNKS } } },
   },
-  plugins: [react(), tailwindcss(), designReferencePlugin(DESIGN_ROOT), splashPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    designReferencePlugin(DESIGN_ROOT),
+    splashPlugin(),
+    flagsPlugin(),
+  ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
