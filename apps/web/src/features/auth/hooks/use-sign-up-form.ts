@@ -36,7 +36,7 @@ export function useSignUpForm() {
     companyName: t('companyNameRequired'),
     fullName: t('fullNameRequired'),
     email: t('emailInvalid'),
-    password: t('passwordTooShort'),
+    password: t('passwordWeak'),
     acceptTerms: t('termsRequired'),
   };
   const showServerError = useServerErrors(form.setError, messages);

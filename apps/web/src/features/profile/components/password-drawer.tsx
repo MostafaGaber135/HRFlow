@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Field } from '@/components/ui/field';
+import { NewPasswordField } from '@/components/ui/new-password-field';
 import { PasswordInput } from '@/components/ui/password-input';
 import { notify } from '@/components/ui/toast';
 import { fieldMessage } from '@/features/auth/field-message';
@@ -25,7 +26,7 @@ function usePasswordForm(onDone: () => void) {
   const change = useChangePassword();
   const messages = {
     currentPassword: t('validation:passwordRequired'),
-    newPassword: t('validation:passwordTooShort'),
+    newPassword: t('validation:passwordWeak'),
   };
   const showServerError = useServerErrors(form.setError, messages);
   const submit = form.handleSubmit((values) => {
@@ -60,19 +61,12 @@ function PasswordFields({ form, messages }: ReturnType<typeof usePasswordForm>) 
           />
         )}
       </Field>
-      <Field
+      <NewPasswordField
         label={t('auth:newPassword')}
-        help={t('auth:passwordHelp')}
         error={fieldMessage(errors.newPassword, messages.newPassword)}
-      >
-        {(control) => (
-          <PasswordInput
-            {...control}
-            {...form.register('newPassword')}
-            autoComplete="new-password"
-          />
-        )}
-      </Field>
+        password={form.watch('newPassword')}
+        {...form.register('newPassword')}
+      />
     </>
   );
 }

@@ -72,7 +72,7 @@ describe('company sign-up', () => {
 
   it('never returns or stores the password in a readable form', async () => {
     const { session, email } = await signUpCompany(testApp);
-    expect(JSON.stringify(session)).not.toMatch(/argon2|passwordHash|integration-test-password/);
+    expect(JSON.stringify(session)).not.toMatch(/argon2|passwordHash|Integration-test-passw0rd/);
     const stored = await testApp.prisma.user.findUniqueOrThrow({ where: { email } });
     expect(stored.passwordHash.startsWith('$argon2id$')).toBe(true);
   });
@@ -99,6 +99,17 @@ describe('company sign-up', () => {
       .send(signUpInput())
       .expect(429);
     expect(blocked.body).toMatchObject({ code: 'RATE_LIMITED' });
+  });
+
+  it('refuses a new password that misses any rule of the checklist', async () => {
+    for (const password of ['Nile-26', 'nile-2026', 'NILE-2026', 'Nile-abcd', 'Nile20266']) {
+      const response = await testApp.http
+        .post('/api/auth/sign-up')
+        .set('X-Forwarded-For', uniqueClientIp())
+        .send({ ...signUpInput(), password })
+        .expect(400);
+      expect(response.body).toMatchObject({ fields: { password: expect.any(String) as string } });
+    }
   });
 
   it('answers invalid input with field codes and never echoes the input', async () => {

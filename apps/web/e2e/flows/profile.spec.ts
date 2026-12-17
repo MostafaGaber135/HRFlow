@@ -157,7 +157,7 @@ test('changing the password asks for the current one', async ({ page }) => {
   await openProfileStep(page, 'password');
   const dialog = page.getByRole('dialog');
   await dialog.locator('input[name=currentPassword]').fill(WRONG_PASSWORD);
-  await dialog.locator('input[name=newPassword]').fill('a-brand-new-password');
+  await dialog.locator('input[name=newPassword]').fill('A-brand-new-passw0rd');
   await dialog.locator('button[type=submit]').click();
   await expect(dialog).toContainText('current password is incorrect');
   await dialog.locator('input[name=currentPassword]').fill('my-current-password');

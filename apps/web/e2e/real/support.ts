@@ -29,7 +29,7 @@ export interface Account {
 
 export function newAccount(name: string): Account {
   const id = crypto.randomUUID();
-  return { email: `${name}.${id}@e2e.test`, password: `pass-${id}` };
+  return { email: `${name}.${id}@e2e.test`, password: `Pass-${id}-9` };
 }
 
 declare global {

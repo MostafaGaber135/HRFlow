@@ -5,7 +5,7 @@ import { CHALLENGE, SAMPLE_CODE, WRONG_CODE } from '../visual/account-fixtures';
 import { openAccountStep, typeCode } from '../visual/account-steps';
 import { mockApi } from '../visual/screen-fixtures';
 
-const NEW_PASSWORD = 'a-brand-new-password';
+const NEW_PASSWORD = 'A-brand-new-passw0rd';
 
 /** Bodies sent to one endpoint; the shared mock still answers. */
 function bodiesOf(page: Page, path: string): unknown[] {
@@ -37,7 +37,18 @@ test('a forgotten password: address, code, new password, sign-in', async ({ page
   await expect(page.getByText(/someone@nile-tech\.example.* has an account/)).toBeVisible();
   expect(asked).toEqual([{ email: 'someone@nile-tech.example', locale: 'en' }]);
   await typeCode(page, SAMPLE_CODE);
+  const rules = page.getByRole('list', { name: 'What the password needs' });
+  await expect(rules.getByRole('listitem')).toHaveCount(5);
   await page.getByLabel('New password').fill('short');
+  await expect(page.getByText('Strength: Weak')).toBeVisible();
+  await expect(rules.getByText('Lowercase (a–z): done')).toBeAttached();
+  await expect(rules.getByText('At least 8 characters: missing')).toBeAttached();
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expect(page.getByText('Meet every rule below.')).toBeVisible();
+  await expect(page.getByLabel('New password')).toHaveAttribute('aria-invalid', 'true');
+  expect(saved).toEqual([]);
+  await page.getByLabel('New password').fill('nile-2026x');
+  await expect(rules.getByText('Uppercase (A–Z): missing')).toBeAttached();
   await page.getByRole('button', { name: 'Save password' }).click();
   expect(saved).toEqual([]);
   await page.getByLabel('New password').fill(NEW_PASSWORD);

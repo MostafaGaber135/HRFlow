@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/hr/empty-state';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { InputWithIcon } from '@/components/ui/input';
-import { PasswordInput } from '@/components/ui/password-input';
+import { NewPasswordField } from '@/components/ui/new-password-field';
 import { isolateLtr, isolateNumbers } from '@/lib/bidi';
 import { AuthLayout } from '../components/auth-layout';
 import { EmailCodeStep } from '../components/email-code-step';
@@ -85,21 +85,14 @@ function PasswordStep({ state }: { state: Flow['passwordForm'] }) {
         void state.submit(event);
       }}
     >
-      <Field
-        className="gap-(--auth-label-gap)"
+      <NewPasswordField
+        fieldClassName="gap-(--auth-label-gap)"
         label={t('newPassword')}
-        help={t('passwordHelp')}
         error={fieldMessage(state.form.formState.errors.password, state.messages.password)}
-      >
-        {(control) => (
-          <PasswordInput
-            {...control}
-            {...state.form.register('password')}
-            icon={Lock}
-            autoComplete="new-password"
-          />
-        )}
-      </Field>
+        password={state.form.watch('password')}
+        icon={Lock}
+        {...state.form.register('password')}
+      />
       <Button type="submit" size="lg" className="h-(--auth-button-h)" disabled={state.pending}>
         {t('savePassword')}
       </Button>

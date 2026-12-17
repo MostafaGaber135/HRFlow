@@ -203,7 +203,7 @@ describe('signing in before the address is confirmed', () => {
 
   it('does not tell whether an address has an account after signing up with it', async () => {
     const { email } = await signUpCompany(testApp);
-    const password = 'the-password-of-a-stranger';
+    const password = 'The-password-of-a-str4nger';
     const answers = [];
     for (const address of [email, uniqueEmail('stranger')]) {
       await testApp.skipResendWait(address);
