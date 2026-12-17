@@ -8,7 +8,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { Avatar } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import {
-  Table,
+  ResponsiveTable,
   TableCell,
   TableHead,
   TableRow,
@@ -66,8 +66,9 @@ function PersonLink({ request }: { request: PendingRequest }) {
 }
 
 function ReasonCell({ request }: { request: PendingRequest }) {
+  const { t } = useTranslation('leave');
   return (
-    <TableCell>
+    <TableCell card="wide" label={t('columnReason')}>
       {/* The box sits at the start of the cell; inside it the text keeps its own direction, so a long Arabic
           reason is cut at its end, not its beginning. */}
       <div className="grid max-w-50 justify-items-start">
@@ -87,7 +88,7 @@ function CommentCell({ decision }: { decision: Decision }) {
   const errorId = useId();
   const { comment, error, setComment } = decision;
   return (
-    <TableCell className="min-w-50">
+    <TableCell card="wide" className="min-w-50">
       <Input
         className="h-8.5"
         value={comment}
@@ -110,15 +111,15 @@ function CommentCell({ decision }: { decision: Decision }) {
 }
 
 function ApprovalRow({ request, lastActed }: { request: PendingRequest; lastActed: LastActed }) {
-  const { t } = useTranslation('attendance');
+  const { t } = useTranslation(['attendance', 'leave']);
   const { locale } = useLocale();
   const decision = useDecision(request, lastActed);
   return (
     <TableRow>
-      <TableCell>
+      <TableCell card="title">
         <PersonLink request={request} />
       </TableCell>
-      <TableCell>
+      <TableCell label={t('leave:columnRequest')}>
         <div className="font-semibold">
           {t('leaveOf', { type: t(`leaveType.${request.type}`) })}
         </div>
@@ -126,10 +127,10 @@ function ApprovalRow({ request, lastActed }: { request: PendingRequest; lastActe
           {formatDateRange(request.from, request.to, locale)}
         </div>
       </TableCell>
-      <TableCell>{request.days}</TableCell>
+      <TableCell label={t('leave:columnDays')}>{request.days}</TableCell>
       <ReasonCell request={request} />
       <CommentCell decision={decision} />
-      <TableCell>
+      <TableCell card="wide">
         <div className="flex items-center gap-2">
           <DecisionButtons decision={decision} size="sm" />
         </div>
@@ -143,7 +144,7 @@ export function ApprovalsTable({ requests }: { requests?: readonly PendingReques
   const lastActed = { id: lastActedId, set: setLastActedId };
   return (
     <TableWrap aria-busy={requests ? undefined : true} className={TABLE_EDGE_INSET}>
-      <Table>
+      <ResponsiveTable>
         <TableHeader />
         <tbody>
           {requests
@@ -154,7 +155,7 @@ export function ApprovalsTable({ requests }: { requests?: readonly PendingReques
                 <TableSkeletonRow key={index} columns={LOADING_BARS} />
               ))}
         </tbody>
-      </Table>
+      </ResponsiveTable>
     </TableWrap>
   );
 }

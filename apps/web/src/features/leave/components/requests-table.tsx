@@ -8,7 +8,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { LEAVE_TYPE_ICON } from '@/components/hr/leave-balance-cards';
 import { Icon } from '@/components/ui/icon';
 import {
-  Table,
+  ResponsiveTable,
   TableCell,
   TableHead,
   TableRow,
@@ -47,9 +47,9 @@ function TableHeader() {
 
 /** The leave type with its icon, and the request's file under it when there is one. */
 function TypeCell({ request }: { request: RequestSummary }) {
-  const { t } = useTranslation('attendance');
+  const { t } = useTranslation(['attendance', 'leave']);
   return (
-    <TableCell>
+    <TableCell label={t('leave:columnType')}>
       <span className="flex items-center gap-2">
         <span className="grid size-7 flex-none place-items-center rounded-segment bg-primary-soft text-primary-soft-fg">
           <Icon icon={LEAVE_TYPE_ICON[request.type]} />
@@ -66,12 +66,13 @@ function TypeCell({ request }: { request: RequestSummary }) {
 }
 
 function RequestRow({ request }: { request: RequestSummary }) {
+  const { t } = useTranslation('leave');
   const { locale } = useLocale();
   const navigate = useNavigate();
   const target = { to: '/requests/$requestId', params: { requestId: request.id } } as const;
   return (
     <TableRow clickable onClick={() => void navigate(target)}>
-      <TableCell>
+      <TableCell card="title">
         <Link
           {...target}
           dir="ltr"
@@ -81,15 +82,17 @@ function RequestRow({ request }: { request: RequestSummary }) {
         </Link>
       </TableCell>
       <TypeCell request={request} />
-      <TableCell className="whitespace-nowrap">
+      <TableCell label={t('columnPeriod')} className="whitespace-nowrap">
         {formatDateRange(request.from, request.to, locale)}
       </TableCell>
-      <TableCell>{request.days}</TableCell>
-      <TableCell>{formatShortDate(new Date(request.createdAt), locale)}</TableCell>
-      <TableCell>
+      <TableCell label={t('columnDays')}>{request.days}</TableCell>
+      <TableCell label={t('columnSubmitted')}>
+        {formatShortDate(new Date(request.createdAt), locale)}
+      </TableCell>
+      <TableCell label={t('columnStatus')}>
         <RequestStatusBadge status={request.status} />
       </TableCell>
-      <TableCell className="text-ink-muted">
+      <TableCell card="end" className="text-ink-muted">
         <Icon icon={ChevronRight} directional />
       </TableCell>
     </TableRow>
@@ -99,7 +102,7 @@ function RequestRow({ request }: { request: RequestSummary }) {
 export function RequestsTable({ requests }: { requests?: readonly RequestSummary[] }) {
   return (
     <TableWrap aria-busy={requests ? undefined : true} className={TABLE_EDGE_INSET}>
-      <Table>
+      <ResponsiveTable>
         <TableHeader />
         <tbody>
           {requests
@@ -108,7 +111,7 @@ export function RequestsTable({ requests }: { requests?: readonly RequestSummary
                 <TableSkeletonRow key={index} columns={LOADING_BARS} />
               ))}
         </tbody>
-      </Table>
+      </ResponsiveTable>
     </TableWrap>
   );
 }

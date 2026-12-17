@@ -50,6 +50,7 @@ export function Table({ className, ...props }: ComponentProps<'table'>) {
 export function TableHead({ className, ...props }: ComponentProps<'th'>) {
   return (
     <th
+      role="columnheader"
       className={cn(
         'whitespace-nowrap bg-muted px-4 py-2.5 text-start text-caption font-semibold text-ink-muted',
         className,
@@ -66,16 +67,38 @@ export function TableRow({
 }: ComponentProps<'tr'> & { clickable?: boolean }) {
   return (
     <tr
+      role="row"
       className={cn('[tbody_&]:hover:*:bg-muted', clickable && 'cursor-pointer', className)}
       {...props}
     />
   );
 }
 
-export function TableCell({ className, ...props }: ComponentProps<'td'>) {
+/** Where a cell goes on a phone card: across the top (title), on its own line (wide) or in the corner (end). */
+export type CardPlace = 'title' | 'wide' | 'end';
+
+interface TableCellProps extends ComponentProps<'td'> {
+  /** The column's name, shown above the value when a ResponsiveTable shows cards. */
+  label?: string;
+  card?: CardPlace;
+}
+
+export function TableCell({ className, label, card, ...props }: TableCellProps) {
   return (
-    <td className={cn('border-t border-border px-4 py-3 align-middle', className)} {...props} />
+    <td
+      role="cell"
+      data-label={label}
+      data-card={card}
+      className={cn('border-t border-border px-4 py-3 align-middle', className)}
+      {...props}
+    />
   );
+}
+
+/** A Table that turns into one card per row under 640px (styles in globals.css); give its cells labels.
+ *  The parts carry explicit roles: browsers drop table meaning from elements that are no longer shown as a table. */
+export function ResponsiveTable(props: ComponentProps<'table'>) {
+  return <Table role="table" data-cards="" {...props} />;
 }
 
 export interface SkeletonColumn {
@@ -89,7 +112,7 @@ export function TableSkeletonRow({ columns }: { columns: SkeletonColumn[] }) {
   return (
     <TableRow>
       {columns.map((column, index) => (
-        <TableCell key={index}>
+        <TableCell key={index} card={column.withAvatar ? 'title' : undefined}>
           {column.withAvatar ? (
             <span className="flex items-center gap-3">
               <Skeleton onTable className="size-9 rounded-full" />

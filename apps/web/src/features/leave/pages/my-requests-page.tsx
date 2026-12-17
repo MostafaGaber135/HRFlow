@@ -58,7 +58,7 @@ export function MyRequestsPage() {
             value={status}
             options={options}
             onValueChange={setStatus}
-            className="max-w-full overflow-x-auto overflow-y-hidden"
+            className="max-w-full max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:*:flex-auto max-sm:*:justify-center"
           />
           {query.data ? (
             <span className="text-body-sm text-ink-muted" aria-live="polite">

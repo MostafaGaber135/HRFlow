@@ -255,3 +255,59 @@ input::-ms-reveal {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ResponsiveTable (components/ui/table.tsx): under 640px each row becomes a card, so no table scrolls
+   sideways on a phone. Cells show their column name (data-label); the "title" cell spans the card and the
+   "end" cell (a row menu) sits in its top corner. Row clicks and menus are the same elements as on wide screens. */
+@media (width < 40rem) {
+  [data-cards] {
+    display: block;
+  }
+  [data-cards] > thead {
+    display: none;
+  }
+  [data-cards] > tbody {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+  }
+  [data-cards] > tbody > tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+  [data-cards] > tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  [data-cards] > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-block-end: 2px;
+    font-size: var(--text-caption);
+    line-height: var(--text-caption--line-height);
+    color: var(--color-ink-muted);
+  }
+  [data-cards] > tbody > tr > td[data-card='title'] {
+    grid-column: 1 / -1;
+    padding-inline-end: 40px;
+  }
+  [data-cards] > tbody > tr > td[data-card='wide'] {
+    grid-column: 1 / -1;
+  }
+  [data-cards] > tbody > tr > td[data-card='end'] {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-end: 8px;
+    width: auto;
+  }
+}
