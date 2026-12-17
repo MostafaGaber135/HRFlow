@@ -117,18 +117,19 @@ const ar: Copy = {
     name,
     paragraphs: ['تم تغيير بريد حسابك، ولن يُستخدم هذا العنوان لتسجيل الدخول بعد الآن.'],
     facts: [{ label: 'العنوان الجديد', value: newEmail }],
-    ignore: 'إذا لم تكن أنت من غيّره، فتواصل مع مدير النظام في شركتك فورًا.',
+    ignore: 'إذا لم تكن أنت من غيّره، فتواصل مع مدير الشركة فورًا.',
     company,
   }),
   invite: ({ name, company, url, validFor }) => ({
     subject: `دعوة من ${company} للانضمام إلى HRFlow`,
     preheader: 'أكّد بريدك واختر كلمة مرور لتفعيل حسابك.',
-    title: `دعتك ${company} إلى HRFlow`,
+    title: `دعوة من ${company} إلى HRFlow`,
     name,
     paragraphs: [
-      `أضافتك ${company} إلى HRFlow لتسجيل الحضور وطلب الإجازات.`,
+      // "فريق" keeps the verb right whatever the company's name is.
+      `أضافك فريق ${company} إلى HRFlow لتسجيل الحضور وطلب الإجازات.`,
       'افتح الرابط، وسنرسل إليك رمزًا لتأكيد بريدك، ثم تختار كلمة المرور الخاصة بك.',
-      `هذه الدعوة صالحة لمدة ${validFor}. إذا انتهت، فاطلب من مدير النظام في شركتك إرسال دعوة جديدة.`,
+      `هذه الدعوة صالحة لمدة ${validFor}. إذا انتهت، فاطلب من مدير الشركة إرسال دعوة جديدة.`,
     ],
     button: { label: 'تفعيل الحساب', url },
     ignore: 'إذا لم تكن تتوقع هذه الدعوة، فتجاهل الرسالة.',
@@ -136,15 +137,15 @@ const ar: Copy = {
   }),
   resetRequested: ({ name, company, url }) => ({
     subject: 'اختر كلمة مرور جديدة لحسابك في HRFlow',
-    preheader: 'طلب مدير النظام في شركتك أن تختار كلمة مرور جديدة.',
+    preheader: 'طلب مدير الشركة أن تختار كلمة مرور جديدة.',
     title: 'اختر كلمة مرور جديدة',
     name,
     paragraphs: [
-      'طلب مدير النظام في شركتك أن تختار كلمة مرور جديدة.',
+      'طلب مدير الشركة أن تختار كلمة مرور جديدة.',
       'افتح الرابط، وسنرسل إليك رمزًا لتأكيد أنك صاحب الحساب. تبقى كلمة مرورك الحالية كما هي حتى تختار غيرها.',
     ],
     button: { label: 'اختيار كلمة مرور جديدة', url },
-    ignore: 'إذا لم تكن تتوقع ذلك، فتجاهل الرسالة أو اسأل مدير النظام.',
+    ignore: 'إذا لم تكن تتوقع ذلك، فتجاهل الرسالة أو اسأل مدير الشركة.',
     company,
   }),
   leaveSubmitted: (data) => ({
@@ -152,7 +153,8 @@ const ar: Copy = {
     preheader: `${data.leaveType} · ${data.period}`,
     title: 'طلب إجازة ينتظر موافقتك',
     name: data.name,
-    paragraphs: [`أرسل ${data.employee} طلب إجازة، وهو في انتظار مراجعتك.`],
+    // No verb agrees with the employee's name, so it reads right for anyone.
+    paragraphs: [`وصل طلب إجازة من ${data.employee}، وهو في انتظار مراجعتك.`],
     facts: arabicLeaveFacts(data),
     button: { label: 'مراجعة الطلب', url: data.url },
     company: data.company,

@@ -32,8 +32,10 @@ export function formatMonth(month: string, locale: Locale): string {
   }).format(new Date(`${month}-01T00:00:00Z`));
 }
 
-export function formatDays(count: number, locale: Locale): string {
+/** `afterPreposition`: Arabic "لمدة يومين", not "لمدة يومان". */
+export function formatDays(count: number, locale: Locale, afterPreposition = false): string {
   if (locale === 'en') return count === 1 ? '1 day' : `${String(count)} days`;
   const rule = new Intl.PluralRules('ar').select(count);
+  if (afterPreposition && rule === 'two') return 'يومين';
   return ARABIC_DAYS[rule]?.(count) ?? `${String(count)} يومًا`;
 }

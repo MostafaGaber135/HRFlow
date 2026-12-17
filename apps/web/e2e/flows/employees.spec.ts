@@ -265,3 +265,23 @@ test('filters by the invited status', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Invited' });
   await expect.poll(() => asked).toContain('?status=invited');
 });
+
+test('hints, without blocking, when the Arabic name has no Arabic letters', async ({ page }) => {
+  await mockApi(page, 'admin');
+  const sent = await recordWrites(page);
+  await page.goto('/admin/employees');
+  await page.getByRole('button', { name: 'Add and invite employee' }).first().click();
+  const drawer = page.getByRole('dialog', { name: 'Add and invite employee' });
+  const nameAr = drawer.getByRole('textbox', { name: 'Full name (Arabic)' });
+  const hint = "This name has no Arabic letters. Check that it's written in Arabic.";
+  await nameAr.fill('Omar Farouk');
+  await expect(drawer.getByText(hint)).toBeVisible();
+  await expect(nameAr).toHaveAccessibleDescription(hint);
+  await expect(nameAr).not.toHaveAttribute('aria-invalid', 'true');
+  await nameAr.fill('عمر فاروق');
+  await expect(drawer.getByText(hint)).toHaveCount(0);
+  await nameAr.fill('Omar Farouk');
+  await drawer.getByRole('textbox', { name: 'Email' }).fill('omar.farouk@nile-tech.example');
+  await drawer.getByRole('button', { name: 'Add and send invite' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+});

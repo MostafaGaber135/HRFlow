@@ -42,6 +42,10 @@ const PHONE_WITH_COUNTRY =
   'Asked for in phase 9b: the mobile field has a country-code picker (Egypt, +20, first) and the example number ' +
   'of the chosen country as its placeholder.';
 
+const ARABIC_AUDIT =
+  'Asked for in phase 9b (Arabic audit): the permission "pp.edit" reads "إضافة الموظفين وتعديل بياناتهم" ' +
+  'instead of the prototype\'s ungrammatical "إضافة وتعديل الموظفين", a longer line.';
+
 const FILE_IN_MY_REQUESTS =
   'Asked for in phase 9b: a request with a file shows it under its leave type, as a link that opens the file ' +
   'viewer, so that row is taller and the type column a little wider.';
@@ -51,6 +55,7 @@ const HOME_BEHIND_PANEL =
   '(en-light).';
 
 export const DIFF_BUDGETS: Record<string, DiffBudget> = {
+  '18-RolesPermissions.ar-light': { maxPercent: 1.4, reason: ARABIC_AUDIT },
   '06-MyRequests.en-dark': { maxPercent: 2.2, reason: FILE_IN_MY_REQUESTS },
   '06-MyRequests.ar-dark': { maxPercent: 2.1, reason: FILE_IN_MY_REQUESTS },
   '17-AddEmployeeDrawer.ar-light': { maxPercent: 1.2, reason: PHONE_WITH_COUNTRY },

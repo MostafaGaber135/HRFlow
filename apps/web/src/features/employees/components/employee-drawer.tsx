@@ -16,6 +16,7 @@ import { fieldMessage } from '@/features/auth/field-message';
 import { useIsSelf } from '../hooks/use-is-self';
 import { initialValues, useEmployeeForm } from '../hooks/use-employee-form';
 import { EmployeesError } from './employees-table';
+import { needsArabicHint } from '@/lib/arabic-name';
 
 const FORM_ID = 'employee-form';
 const FIELD_COUNT = 6;
@@ -113,10 +114,14 @@ interface FieldGroupProps {
 }
 
 function NameFields({ form, messages, errors }: FieldGroupProps) {
-  const { t } = useTranslation('employees');
+  const { t } = useTranslation(['employees', 'common']);
   return (
     <>
-      <Field label={t('nameAr')} error={fieldMessage(errors.nameAr, messages.nameAr)}>
+      <Field
+        label={t('nameAr')}
+        help={needsArabicHint(form.watch('nameAr')) ? t('common:arabicNameHint') : undefined}
+        error={fieldMessage(errors.nameAr, messages.nameAr)}
+      >
         {(control) => (
           <Input {...control} {...form.register('nameAr')} placeholder={t('nameArPlaceholder')} />
         )}

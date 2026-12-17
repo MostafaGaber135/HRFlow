@@ -5,6 +5,7 @@ export const en = {
     codeDigit: 'Digit {{number}} of {{total}}',
     showPassword: 'Show password',
     countryCode: 'Country code',
+    arabicNameHint: "This name has no Arabic letters. Check that it's written in Arabic.",
     appName: 'HRFlow',
     companyName: 'Nile Tech Solutions',
     close: 'Close',
@@ -277,6 +278,10 @@ export const en = {
     cancel: 'Cancel',
     confirmCheckout: 'Confirm check-out',
     balance: 'Balance: {{type}}',
+    balance_annual: 'Balance: Annual',
+    balance_sick: 'Balance: Sick',
+    balance_casual: 'Balance: Casual',
+    balance_unpaid: 'Balance: Unpaid',
     /** The word beside a large number, not a sentence. */
     daysUnit_one: 'day',
     daysUnit_other: 'days',
