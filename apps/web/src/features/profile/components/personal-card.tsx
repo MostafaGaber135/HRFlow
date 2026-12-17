@@ -7,6 +7,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { PhoneField } from '@/components/ui/phone-field';
 import { notify } from '@/components/ui/toast';
 import { fieldMessage } from '@/features/auth/field-message';
 import { useServerErrors } from '@/features/auth/hooks/use-server-errors';
@@ -21,7 +22,8 @@ function usePersonalForm(profile: Profile) {
     values: { nameAr: profile.name.ar, nameEn: profile.name.en, phone: profile.phone ?? '' },
   });
   const save = useSaveProfile();
-  const messages = { nameAr: t('employees:nameRequired'), phone: t('employees:phoneInvalid') };
+  /** The phone's text is empty: PhoneField names the chosen country in its own text. */
+  const messages = { nameAr: t('employees:nameRequired'), phone: '' };
   const showServerError = useServerErrors(form.setError, messages);
   const submit = form.handleSubmit((values) => {
     save.mutate(values, {
@@ -45,11 +47,7 @@ function PersonalFields({ form, messages }: Pick<PersonalForm, 'form' | 'message
       <Field label={t('nameEn')}>
         {(control) => <Input {...control} {...form.register('nameEn')} dir="ltr" />}
       </Field>
-      <Field label={t('mobile')} error={fieldMessage(errors.phone, messages.phone)}>
-        {(control) => (
-          <Input {...control} {...form.register('phone')} type="tel" dir="ltr" autoComplete="tel" />
-        )}
-      </Field>
+      <PhoneField control={form.control} name="phone" label={t('mobile')} />
     </div>
   );
 }

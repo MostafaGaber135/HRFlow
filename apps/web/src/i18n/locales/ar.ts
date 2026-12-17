@@ -6,6 +6,7 @@ export const ar = {
   common: {
     codeDigit: 'الرقم {{number}} من {{total}}',
     showPassword: 'إظهار كلمة المرور',
+    countryCode: 'كود الدولة',
     appName: 'HRFlow',
     companyName: 'شركة النيل للحلول التقنية',
     close: 'إغلاق',
@@ -159,6 +160,7 @@ export const ar = {
     ],
   },
   validation: {
+    phoneInvalid: 'أدخل رقم موبايل صحيحًا في {{country}}، مثل {{example}}.',
     emailInvalid: 'أدخل بريدًا إلكترونيًا صحيحًا.',
     passwordRequired: 'أدخل كلمة المرور.',
     passwordTooShort: '8 أحرف على الأقل',
@@ -708,7 +710,6 @@ export const ar = {
     email: 'البريد الإلكتروني',
     emailPlaceholder: 'name@nile-tech.example',
     mobile: 'رقم الموبايل',
-    mobilePlaceholder: '+20 100 000 0000',
     jobTitle: 'المسمى الوظيفي',
     jobTitlePlaceholder: 'اختياري',
     inviteLanguage: 'لغة الدعوة',
@@ -721,7 +722,6 @@ export const ar = {
     submitAdd: 'إضافة الموظف',
     submitSave: 'حفظ',
     nameRequired: 'أدخل الاسم.',
-    phoneInvalid: 'أدخل رقم موبايل صحيحًا.',
     added: 'تمت إضافة الموظف',
     saved: 'تم حفظ التغييرات',
     deactivated: 'تم تعطيل الحساب',

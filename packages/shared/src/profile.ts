@@ -2,7 +2,8 @@
 import { z } from 'zod';
 import { emailSchema, newPasswordSchema, PASSWORD_MAX_LENGTH } from './auth.js';
 import { bilingualSchema } from './common-schemas.js';
-import { EMPLOYEE_NAME_MAX_LENGTH, phoneSchema } from './employees.js';
+import { EMPLOYEE_NAME_MAX_LENGTH } from './employees.js';
+import { phoneSchema } from './phone.js';
 import { localeSchema } from './locale.js';
 import { notificationPreferencesSchema } from './notification-preferences.js';
 import { isoDateSchema } from './working-days.js';

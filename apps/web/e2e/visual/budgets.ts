@@ -38,11 +38,16 @@ const DARK_SWITCH_OFF =
   'Asked for in phase 9b: in the dark theme the grey "off" track looked like the light-indigo "on" one, so off is ' +
   'now an empty track with an outline and a dimmer knob. Only this small crop changes; the light theme is untouched.';
 
+const PHONE_WITH_COUNTRY =
+  'Asked for in phase 9b: the mobile field has a country-code picker (Egypt, +20, first) and the example number ' +
+  'of the chosen country as its placeholder.';
+
 const HOME_BEHIND_PANEL =
   'The home page behind the panel differs as in 03-EmployeeHome.en-dark; the app is within 1% of the prototype ' +
   '(en-light).';
 
 export const DIFF_BUDGETS: Record<string, DiffBudget> = {
+  '17-AddEmployeeDrawer.ar-light': { maxPercent: 1.2, reason: PHONE_WITH_COUNTRY },
   'element.switch-unchecked.ar-dark': { maxPercent: 33.5, reason: DARK_SWITCH_OFF },
   'element.switch-unchecked.en-dark': { maxPercent: 33.5, reason: DARK_SWITCH_OFF },
   '01-LoginScreen.ar-light': {

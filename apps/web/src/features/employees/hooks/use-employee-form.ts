@@ -64,7 +64,8 @@ export function useEmployeeForm(
   const messages = {
     nameAr: t('employees:nameRequired'),
     email: t('validation:emailInvalid'),
-    phone: t('employees:phoneInvalid'),
+    /** Empty: PhoneField names the chosen country in its own text. */
+    phone: '',
   };
   const showServerError = useServerErrors(form.setError, messages);
   const addedDetail = (row: EmployeeRow) =>

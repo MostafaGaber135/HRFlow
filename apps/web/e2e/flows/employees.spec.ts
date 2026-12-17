@@ -134,7 +134,7 @@ test('editing saves the changed row', async ({ page }) => {
     {
       method: 'PATCH',
       path: `/api/employees/${first.id}`,
-      body: expect.objectContaining({ phone: '+20 100 000 0004' }),
+      body: expect.objectContaining({ phone: '+201000000004' }),
     },
   ]);
 });
