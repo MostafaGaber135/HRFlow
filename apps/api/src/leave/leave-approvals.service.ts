@@ -10,7 +10,12 @@ import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { reviewableBy, visibleTo } from './leave-access.js';
 import { chargeBalance } from './leave-balances.js';
-import { notifyAboutLeave, recordLeaveEvents, type LeaveEventEntry } from './leave-events.js';
+import {
+  markNoticesRead,
+  notifyAboutLeave,
+  recordLeaveEvents,
+  type LeaveEventEntry,
+} from './leave-events.js';
 import { APPROVAL_SELECT, toApproval, toIsoDate } from './leave-mapper.js';
 
 export interface LeaveDecision {
@@ -74,6 +79,8 @@ export class LeaveApprovalsService {
       const year = yearOf(toIsoDate(request.startDate));
       if (approved) await chargeBalance(tx, { userId, leaveType, year, days });
       await this.record(tx, actor, id, decision, now);
+      // Handled: the other reviewers' "waiting for review" notice is no longer news.
+      await markNoticesRead(tx, { requestId: id, at: now, messageKeys: ['leave.submitted'] });
       return notifyAboutLeave(tx, {
         recipientIds: [userId],
         messageKey: approved ? 'leave.approved' : 'leave.rejected',

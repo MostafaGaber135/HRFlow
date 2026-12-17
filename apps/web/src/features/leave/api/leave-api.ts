@@ -12,6 +12,7 @@ import {
   type RequestStatus,
 } from '@hrflow/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { NOTIFICATIONS_KEY } from '@/features/notifications/api/notifications-api';
 import { apiRequest } from '@/lib/api-client';
 
 export type StatusFilter = RequestStatus | 'all';
@@ -41,10 +42,16 @@ export function useMyRequests(status: StatusFilter) {
   });
 }
 
+/** Opening a request reads its notices on the server, so the bell is asked again. */
 export function useLeaveRequest(id: string) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: detailKey(id),
-    queryFn: () => apiRequest(`${REQUESTS}/${id}`, { schema: leaveRequestDetailSchema }),
+    queryFn: async () => {
+      const request = await apiRequest(`${REQUESTS}/${id}`, { schema: leaveRequestDetailSchema });
+      void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
+      return request;
+    },
   });
 }
 
@@ -77,6 +84,7 @@ function useLeaveMutation<Input>(mutationFn: (input: Input) => Promise<LeaveRequ
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: LEAVE_KEY });
       void queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
     },
   });
 }

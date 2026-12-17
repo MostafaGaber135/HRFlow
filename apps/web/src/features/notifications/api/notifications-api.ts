@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 
 const NOTIFICATIONS = '/notifications';
-const NOTIFICATIONS_KEY = ['notifications'] as const;
+/** Other features refresh the bell with this key after the server marked notices read. */
+export const NOTIFICATIONS_KEY = ['notifications'] as const;
 const UNREAD_REFRESH_MS = 60_000;
 
 export function useUnreadCount(): number {
