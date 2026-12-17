@@ -65,3 +65,29 @@ export async function reviewersOf(tx: TenantTransaction, userId: string): Promis
   if (person.managerId) return [person.managerId];
   return holdersOf(tx, 'lv.all', userId);
 }
+
+interface SeenNotices {
+  requestId: string;
+  at: Date;
+  /** Only this person's notices (they opened the request); without it, everyone's. */
+  recipientId?: string;
+  /** Only these kinds, e.g. "waiting for review" once someone decided. */
+  messageKeys?: readonly LeaveNotification['messageKey'][];
+}
+
+/** Marks notices about a request as read, so the bell stops counting what was opened or handled. */
+export async function markNoticesRead(
+  tx: Pick<TenantTransaction, 'notification'>,
+  { requestId, at, recipientId, messageKeys }: SeenNotices,
+): Promise<void> {
+  await tx.notification.updateMany({
+    where: {
+      entityType: LEAVE_ENTITY,
+      entityId: requestId,
+      readAt: null,
+      ...(recipientId ? { recipientId } : {}),
+      ...(messageKeys ? { messageKey: { in: [...messageKeys] } } : {}),
+    },
+    data: { readAt: at },
+  });
+}

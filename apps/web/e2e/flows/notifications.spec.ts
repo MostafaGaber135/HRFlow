@@ -67,3 +67,24 @@ test('clearing leaves the empty state', async ({ page }) => {
   await panelOf(page).getByRole('button', { name: 'Clear' }).click();
   await expect(panelOf(page).getByText("You're all caught up")).toBeVisible();
 });
+
+test('opening a request from the Approvals list asks for the bell count again', async ({
+  page,
+}) => {
+  let unread = 1;
+  await mockApi(page, 'manager');
+  await page.route('**/api/notifications/unread-count', (route) =>
+    route.fulfill({ json: { unread } }),
+  );
+  await prepareApp(page, EN_LIGHT);
+  await page.goto('/approvals');
+  await expect(page.getByRole('button', { name: 'Notifications: 1' })).toBeVisible();
+  // The server marks the request's notices read when it is opened.
+  unread = 0;
+  await page
+    .getByRole('link', { name: /Mahmoud Hassan/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/approvals/${SICK_LEAVE}$`));
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+});

@@ -332,6 +332,25 @@ describe('approvals', () => {
     await created(ahmed);
   });
 
+  it("clear the bell: opening a request reads its notices, deciding it clears the reviewers' ones", async () => {
+    const unread = (who: Person, requestId: string) =>
+      testApp.prisma.notification.count({
+        where: { recipientId: who.id, entityId: requestId, readAt: null },
+      });
+    const ahmed = await employee();
+    const opened = await created(ahmed);
+    expect(await unread(manager, opened.id)).toBe(1);
+    await get(manager, `/requests/${opened.id}`).expect(200);
+    expect(await unread(manager, opened.id)).toBe(0);
+    const decided = await created(ahmed, { from: '2026-12-29', to: '2026-12-29' });
+    expect(await unread(manager, decided.id)).toBe(1);
+    await post(adminA(), `/approvals/${decided.id}/approve`).expect(200);
+    expect(await unread(manager, decided.id)).toBe(0);
+    expect(await unread(ahmed, decided.id)).toBe(1);
+    await get(ahmed, `/requests/${decided.id}`).expect(200);
+    expect(await unread(ahmed, decided.id)).toBe(0);
+  });
+
   it('are refused for your own request, another team, an employee and another company', async () => {
     const own = await created(adminA(), { from: '2026-12-29', to: '2026-12-29' });
     await post(adminA(), `/approvals/${own.id}/approve`).expect(403);

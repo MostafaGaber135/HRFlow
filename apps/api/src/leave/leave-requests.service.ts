@@ -25,6 +25,7 @@ import { loadBalances } from './leave-balances.js';
 import {
   LEAVE_ACTION_PREFIX,
   LEAVE_ENTITY,
+  markNoticesRead,
   notifyAboutLeave,
   recordLeaveEvents,
   reviewersOf,
@@ -102,6 +103,8 @@ export class LeaveRequestsService {
       select: DETAIL_SELECT,
     });
     if (!row) throw new ApiException('NOT_FOUND');
+    // Opening a request is reading its notices.
+    await markNoticesRead(this.tenant.db, { requestId: id, at: new Date(), recipientId: actor.id });
     const history = await this.tenant.db.auditLog.findMany({
       where: {
         entityType: LEAVE_ENTITY,
