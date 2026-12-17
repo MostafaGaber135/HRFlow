@@ -7,6 +7,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { useTheme } from '@/app/providers/theme-provider';
 import { cn } from '@/lib/cn';
 import { Icon } from './icon';
+import { phoneOffset, useToastInsets } from './toast-insets';
 import { IconButton } from './icon-button';
 
 export type ToastTone = 'success' | 'warning' | 'danger' | 'info';
@@ -82,9 +83,13 @@ export const notify = {
   info: (title: string, description?: string) => show('info', title, description),
 };
 
-/** Toasts rise from the bottom inline-start corner, as in the prototype and the Toast guideline. */
+/**
+ * Toasts rise from the bottom inline-start corner of the content area: the prototype's corner, moved
+ * past the sidebar so its user block stays visible; on phones they sit above the bottom navigation.
+ */
 export function Toaster() {
   const { t } = useTranslation();
+  const insets = useToastInsets();
   const { dir } = useLocale();
   const { theme } = useTheme();
   return (
@@ -93,7 +98,8 @@ export function Toaster() {
       theme={theme}
       position={dir === 'rtl' ? 'bottom-right' : 'bottom-left'}
       gap={8}
-      offset={20}
+      offset={{ bottom: insets.bottom, left: insets.left, right: insets.right }}
+      mobileOffset={phoneOffset(insets)}
       containerAriaLabel={t('notifications')}
       toastOptions={{ unstyled: true }}
     />

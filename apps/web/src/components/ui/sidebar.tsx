@@ -70,7 +70,10 @@ interface SidebarUserProps {
 export function SidebarUser({ name, roleName, seed }: SidebarUserProps) {
   const { collapsed } = useContext(SidebarContext);
   return (
-    <div className="mt-2 flex items-center gap-2.5 border-t border-border p-3">
+    <div
+      data-slot="sidebar-user"
+      className="mt-2 flex items-center gap-2.5 border-t border-border p-3"
+    >
       <Avatar name={name} seed={seed} />
       {collapsed ? null : (
         <div className="grid min-w-0 leading-[1.3]">
