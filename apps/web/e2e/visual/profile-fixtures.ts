@@ -53,7 +53,7 @@ function profileOf({ user }: Session, hasAvatar: boolean): Profile {
     hasAvatar,
     notifications: DEFAULT_NOTIFICATION_PREFERENCES,
     employment: {
-      employeeNumber: 'A1B2C3D4',
+      employeeNumber: 'EMP-0007',
       jobTitle: 'Software engineer',
       role: user.role.name,
       department: { ar: 'تطوير البرمجيات', en: 'Engineering' },
