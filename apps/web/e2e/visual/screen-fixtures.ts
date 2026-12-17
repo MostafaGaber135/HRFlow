@@ -15,7 +15,11 @@ import {
   todayAttendance,
 } from './attendance-fixtures';
 import { codeFlowResponse } from './account-fixtures';
-import { SAMPLE_EMPLOYEE_LIST, SAMPLE_FORM_OPTIONS } from './employee-fixtures';
+import {
+  SAMPLE_DEPARTMENT_ROWS,
+  SAMPLE_EMPLOYEE_LIST,
+  SAMPLE_FORM_OPTIONS,
+} from './employee-fixtures';
 import {
   AHMED_FORM_OPTIONS,
   ahmedRequests,
@@ -173,6 +177,7 @@ function administrationResponse(route: Route, path: string, role: RoleKey) {
   if (path === '/api/roles') return json(route, 200, SAMPLE_ROLES);
   if (path === '/api/employees') return json(route, 200, SAMPLE_EMPLOYEE_LIST);
   if (path === '/api/employees/form-options') return json(route, 200, SAMPLE_FORM_OPTIONS);
+  if (path === '/api/departments') return json(route, 200, SAMPLE_DEPARTMENT_ROWS);
   return undefined;
 }
 

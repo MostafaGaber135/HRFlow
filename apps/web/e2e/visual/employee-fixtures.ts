@@ -2,6 +2,7 @@
 // API seed data), with ids chosen so each avatar gets the same colour the prototype gives that person.
 import {
   DEFAULT_DEPARTMENTS,
+  type DepartmentRow,
   type EmployeeFormOptions,
   type EmployeeList,
   type EmployeeRow,
@@ -48,6 +49,11 @@ export const SAMPLE_FORM_OPTIONS: EmployeeFormOptions = {
 };
 
 /** The fixture id of a sample person ('e1' … 'e13'), shared by every mocked list so avatars keep one colour. */
+/** Company settings' department list: the sample departments with how many sample people are in each. */
+export const SAMPLE_DEPARTMENT_ROWS: DepartmentRow[] = SAMPLE_FORM_OPTIONS.departments.map(
+  (department, index) => ({ ...department, employees: [4, 3, 2, 2, 1, 1][index] ?? 0 }),
+);
+
 export function sampleEmployeeId(key: string): string {
   const index = EMPLOYEES.findIndex((person) => person.key === key);
   return idWithTone(index, prototypeTone(key));

@@ -7,6 +7,7 @@ import {
   mailWith,
   newAccount,
   OFFICE,
+  pickSearched,
   signIn,
   signOut,
   signUp,
@@ -36,7 +37,10 @@ async function addEmployee(page: Page, email: string): Promise<void> {
   const drawer = page.getByRole('dialog', { name: 'Add and invite employee' });
   await drawer.getByRole('textbox', { name: 'Full name (Arabic)' }).fill('منى إبراهيم');
   await drawer.getByRole('textbox', { name: 'Email' }).fill(email);
-  await drawer.getByRole('combobox', { name: 'Department' }).selectOption({ label: 'Sales' });
+  await pickSearched(page, 'Department', 'Sales');
+  await expect(drawer.getByRole('combobox', { name: 'Department', exact: true })).toHaveText(
+    'Sales',
+  );
   await drawer.getByRole('button', { name: 'Add and send invite' }).click();
   await expect(page.getByText(/An invite was sent/)).toBeVisible();
 }

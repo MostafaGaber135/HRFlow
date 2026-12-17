@@ -1,5 +1,7 @@
 // Loads the facts of an attendance report for one period and department through the tenant client. Also used by
 // the monthly report job, which runs inside the company's own context.
+import { NO_DEPARTMENT, type DepartmentFilter } from '@hrflow/shared';
+import { departmentWhere } from '../common/department-filter.js';
 import {
   isWorkingDay,
   listDatesInRange,
@@ -23,12 +25,12 @@ export interface ReportPeriod {
 async function loadFacts(
   db: TenantTransaction,
   { from, to, lastFinishedDay, calendar }: ReportPeriod,
-  departmentId: string | undefined,
+  departmentId: DepartmentFilter,
 ): Promise<ReportFacts> {
   // Invited people have not started using HRFlow yet, so their days are not counted.
   const inDepartment = {
     ...{ status: 'active' as const, awaitingPassword: false },
-    ...(departmentId ? { departmentId } : {}),
+    ...departmentWhere(departmentId),
   };
   const range = { gte: asDbDate(from), lte: asDbDate(to) };
   const [people, records, leaves] = await Promise.all([
@@ -60,17 +62,18 @@ async function loadDepartments(db: TenantTransaction) {
   return rows.map(({ id, nameAr, nameEn }) => ({ id, name: { ar: nameAr, en: nameEn } }));
 }
 
-/** Null when `departmentId` is not a department of this company. */
+/** Null when `departmentId` is not a department of this company; "none" is the people without one. */
 export async function loadAttendanceReport(
   db: TenantTransaction,
   period: ReportPeriod,
-  departmentId?: string,
+  departmentId?: DepartmentFilter,
 ): Promise<AttendanceReport | null> {
   const departments = await loadDepartments(db);
   const departmentOf = (id: string | null | undefined) =>
     departments.find((department) => department.id === id) ?? null;
-  const department = departmentOf(departmentId);
-  if (departmentId && !department) return null;
+  const withoutDepartment = departmentId === NO_DEPARTMENT;
+  const department = withoutDepartment ? null : departmentOf(departmentId);
+  if (departmentId && !withoutDepartment && !department) return null;
   const facts = await loadFacts(db, period, departmentId);
   const { lateByDepartment, ...figures } = buildAttendanceReport(facts);
   return {
@@ -78,6 +81,7 @@ export async function loadAttendanceReport(
     to: period.to,
     departments,
     department,
+    withoutDepartment,
     ...figures,
     lateByDepartment: [...lateByDepartment]
       .map(([id, count]) => ({ department: departmentOf(id), count }))

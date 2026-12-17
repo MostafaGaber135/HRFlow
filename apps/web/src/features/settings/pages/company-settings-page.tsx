@@ -1,5 +1,6 @@
 // Screen 19, Company settings: working hours and the office (co.set) and the leave policies (lv.pol). The server
-// sends only the parts this person may manage; one Save button stores them together.
+// sends only the parts this person may manage; one Save button stores them together. Departments (co.set) follow,
+// saved one change at a time.
 import type { CompanySettings } from '@hrflow/shared';
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -10,7 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useCan } from '@/features/authorization/can';
 import { useCompanySettings } from '../api/settings-api';
+import { DepartmentsCard } from '../components/departments-card';
 import { LeavePoliciesCard } from '../components/leave-policies-card';
 import { OfficeCard } from '../components/office-card';
 import { WorkingHoursCard } from '../components/working-hours-card';
@@ -24,28 +27,36 @@ function SettingsHeader({ action }: { action?: ReactNode }) {
 function SettingsFormView({ settings }: { settings: CompanySettings }) {
   const { t } = useTranslation('settings');
   const { form, submit, saving } = useSettingsForm(settings);
+  const canManage = useCan('co.set');
   return (
-    <form noValidate onSubmit={(event) => void submit(event)}>
-      <SettingsHeader
-        action={
-          <Button type="submit" disabled={saving}>
-            <Icon icon={Check} />
-            {t('save')}
-          </Button>
-        }
-      />
-      <div className="grid content-start gap-5 max-phone:gap-3.5 [&>*]:min-w-0">
-        {settings.workplace ? (
-          <>
-            <WorkingHoursCard form={form} />
-            <OfficeCard form={form} />
-          </>
-        ) : null}
-        {settings.leavePolicy ? (
-          <LeavePoliciesCard form={form} maxDays={settings.leavePolicy.carryOverMaxDays} />
-        ) : null}
-      </div>
-    </form>
+    <>
+      <form noValidate onSubmit={(event) => void submit(event)}>
+        <SettingsHeader
+          action={
+            <Button type="submit" disabled={saving}>
+              <Icon icon={Check} />
+              {t('save')}
+            </Button>
+          }
+        />
+        <div className="grid content-start gap-5 max-phone:gap-3.5 [&>*]:min-w-0">
+          {settings.workplace ? (
+            <>
+              <WorkingHoursCard form={form} />
+              <OfficeCard form={form} />
+            </>
+          ) : null}
+          {settings.leavePolicy ? (
+            <LeavePoliciesCard form={form} maxDays={settings.leavePolicy.carryOverMaxDays} />
+          ) : null}
+        </div>
+      </form>
+      {canManage ? (
+        <div className="mt-5 max-phone:mt-3.5">
+          <DepartmentsCard />
+        </div>
+      ) : null}
+    </>
   );
 }
 

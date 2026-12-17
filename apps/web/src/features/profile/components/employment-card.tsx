@@ -7,12 +7,12 @@ import { isolateNumbers, Ltr } from '@/lib/bidi';
 import { formatIsoDate } from '@/lib/calendar-format';
 
 export function EmploymentCard({ employment }: { employment: Profile['employment'] }) {
-  const { t } = useTranslation('profile');
+  const { t } = useTranslation(['profile', 'common']);
   const { locale } = useLocale();
   const facts = [
     { label: t('employeeId'), value: <Ltr>{employment.employeeNumber}</Ltr> },
     { label: t('jobTitle'), value: employment.jobTitle },
-    { label: t('department'), value: employment.department?.[locale] },
+    { label: t('department'), value: employment.department?.[locale] ?? t('common:noDepartment') },
     { label: t('role'), value: employment.role[locale] },
     { label: t('manager'), value: employment.manager?.[locale] },
     { label: t('hireDate'), value: isolateNumbers(formatIsoDate(employment.joinedOn, locale)) },

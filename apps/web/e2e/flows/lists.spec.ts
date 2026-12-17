@@ -63,7 +63,8 @@ test('the searchable department list works from the keyboard', async ({ page }) 
   await page.keyboard.press('Enter');
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await expect(department).toBeFocused();
-  await expect(department).toHaveText(SAMPLE_FORM_OPTIONS.departments[2]?.name.en ?? '');
+  // The first row is "No department", so two steps down is the second department.
+  await expect(department).toHaveText(SAMPLE_FORM_OPTIONS.departments[1]?.name.en ?? '');
   await department.press('Enter');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('listbox')).toHaveCount(0);

@@ -72,7 +72,7 @@ export const updateCompanySettingsSchema = z
   .refine(({ workplace, leavePolicy }) => workplace !== undefined || leavePolicy !== undefined);
 export type UpdateCompanySettings = z.infer<typeof updateCompanySettingsSchema>;
 
-/** A new department, from the inline "Create department" action of an empty department list. */
+/** A new or renamed department: from Company settings, or the inline "Create department" of an empty list. */
 export const DEPARTMENT_NAME_MAX_LENGTH = 80;
 export const departmentInputSchema = z.object({
   nameAr: z.string().trim().min(1).max(DEPARTMENT_NAME_MAX_LENGTH),
@@ -82,3 +82,19 @@ export const departmentInputSchema = z.object({
 export type DepartmentInput = z.infer<typeof departmentInputSchema>;
 export const departmentSchema = z.object({ id: z.uuid(), name: bilingualSchema });
 export type DepartmentSummary = z.infer<typeof departmentSchema>;
+
+/** A row of Company settings' department list: how many people (invited and inactive too) belong to it. */
+export const departmentRowSchema = departmentSchema.extend({ employees: z.number().int().min(0) });
+export type DepartmentRow = z.infer<typeof departmentRowSchema>;
+export const departmentListSchema = z.array(departmentRowSchema);
+
+/**
+ * Deleting a department that people belong to needs `unassign=true`: they are then left without a department.
+ * Without it the request is refused with DEPARTMENT_IN_USE, so nobody is moved by accident.
+ */
+export const departmentDeleteQuerySchema = z.object({
+  unassign: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => value === 'true'),
+});

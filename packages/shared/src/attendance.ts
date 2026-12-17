@@ -2,7 +2,7 @@
 // calendar, the team table, and the pure geofence and worked-time math both sides need.
 import { z } from 'zod';
 import { attendanceStatusSchema } from './domain.js';
-import { bilingualSchema, optionalFilter } from './common-schemas.js';
+import { bilingualSchema, departmentFilterSchema, optionalFilter } from './common-schemas.js';
 import { isoDateSchema } from './working-days.js';
 
 const EARTH_RADIUS_METERS = 6_371_000;
@@ -90,7 +90,7 @@ export const TEAM_STATUS_FILTERS = ['present', 'late', 'absent', 'leave', 'none'
 export const teamAttendanceQuerySchema = z.object({
   date: isoDateSchema.optional(),
   q: z.string().trim().max(ATTENDANCE_SEARCH_MAX_LENGTH).optional(),
-  departmentId: optionalFilter(z.uuid()),
+  departmentId: departmentFilterSchema,
   status: optionalFilter(z.enum(TEAM_STATUS_FILTERS)),
 });
 export type TeamAttendanceQuery = z.input<typeof teamAttendanceQuerySchema>;

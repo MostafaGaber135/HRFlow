@@ -1,6 +1,6 @@
 // The team filters bar: name search, date, department and status, and Reset. For a team (not company) view the
 // department is locked to your own, as in the prototype; the server limits the rows either way.
-import type { TeamAttendance } from '@hrflow/shared';
+import { NO_DEPARTMENT, type TeamAttendance } from '@hrflow/shared';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -34,7 +34,9 @@ function DepartmentSelect({ filters, data, onChange }: Omit<TeamFiltersBarProps,
         disabled
         value="own"
         onValueChange={() => undefined}
-        options={[{ value: 'own', label: data?.department?.name[locale] ?? '—' }]}
+        options={[
+          { value: 'own', label: data?.department?.name[locale] ?? t('common:noDepartment') },
+        ]}
       />
     );
   return (
@@ -48,6 +50,7 @@ function DepartmentSelect({ filters, data, onChange }: Omit<TeamFiltersBarProps,
       }}
       options={[
         { value: ALL, label: t('allDepartments') },
+        { value: NO_DEPARTMENT, label: t('common:noDepartment') },
         ...(options.data?.departments ?? []).map((department) => ({
           value: department.id,
           label: department.name[locale],

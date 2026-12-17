@@ -1,6 +1,11 @@
 // The add/edit drawer from the prototype: Arabic and English names, email, mobile, department and role side
 // by side, hire date and the "Active account" switch; Cancel and "Add and send invite" / Save in the footer.
-import type { EmployeeFormOptions, EmployeeInput, EmployeeRow } from '@hrflow/shared';
+import {
+  NO_DEPARTMENT,
+  type EmployeeFormOptions,
+  type EmployeeInput,
+  type EmployeeRow,
+} from '@hrflow/shared';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -100,9 +105,9 @@ function EmployeeForm({ defaults, employeeId, options, onDone }: EmployeeFormPro
       <NameFields form={form} messages={messages} errors={errors} />
       <ContactFields form={form} messages={messages} errors={errors} />
       <div className="grid grid-cols-2 gap-4">
-        <OrganisationFields form={form} options={options} isSelf={isSelf} />
+        <OrganisationFields form={form} messages={messages} options={options} isSelf={isSelf} />
       </div>
-      <HireAndStatusFields form={form} isSelf={isSelf} isNew={!employeeId} />
+      <HireAndStatusFields form={form} messages={messages} isSelf={isSelf} isNew={!employeeId} />
     </form>
   );
 }
@@ -129,7 +134,7 @@ function NameFields({ form, messages, errors }: FieldGroupProps) {
           <Input {...control} {...form.register('nameAr')} placeholder={t('nameArPlaceholder')} />
         )}
       </Field>
-      <Field label={t('nameEn')}>
+      <Field label={t('nameEn')} error={fieldMessage(errors.nameEn, messages.nameEn)}>
         {(control) => (
           <Input
             {...control}
@@ -163,83 +168,87 @@ function ContactFields({ form, messages, errors }: FieldGroupProps) {
   );
 }
 
-function OrganisationFields({
-  form,
-  options,
-  isSelf,
-}: {
+interface FieldsProps {
   form: Form;
+  messages: Messages;
+}
+
+interface OptionFieldsProps extends FieldsProps {
   options: EmployeeFormOptions | undefined;
-  isSelf: boolean;
-}) {
+}
+
+function OrganisationFields({ isSelf, ...props }: OptionFieldsProps & { isSelf: boolean }) {
   return (
     <>
-      <DepartmentField form={form} options={options} />
-      <RoleField form={form} options={options} isSelf={isSelf} />
+      <DepartmentField {...props} />
+      <RoleField {...props} isSelf={isSelf} />
     </>
   );
 }
 
-/** Searchable; an empty list offers "Create department" to those who manage the company. */
-function DepartmentField({
-  form,
-  options,
-}: {
-  form: Form;
-  options: EmployeeFormOptions | undefined;
-}) {
-  const { t } = useTranslation(['employees', 'common']);
+/** "No department" first, then the departments, which can be searched. */
+function useDepartmentOptions(options: EmployeeFormOptions | undefined) {
+  const { t } = useTranslation('common');
   const { locale } = useLocale();
+  const departments = (options?.departments ?? []).map((department) => ({
+    value: department.id,
+    label: department.name[locale],
+    keywords: [department.name.ar, department.name.en],
+  }));
+  // With no departments at all the list stays empty, so it can offer "Create department".
+  if (departments.length === 0) return departments;
+  return [{ value: NO_DEPARTMENT, label: t('noDepartment') }, ...departments];
+}
+
+/** Optional: "No department" is a choice. An empty list offers "Create department" to those who manage the company. */
+function DepartmentField({ form, messages, options }: OptionFieldsProps) {
+  const { t } = useTranslation(['employees', 'common']);
+  const choices = useDepartmentOptions(options);
   return (
     <Controller
       control={form.control}
       name="departmentId"
-      render={({ field, fieldState }) => (
-        <Field
-          label={t('department')}
-          error={fieldState.error ? t('common:noDepartments') : undefined}
-        >
-          {(control) => (
-            <Combobox
-              {...control}
-              value={field.value}
-              onValueChange={field.onChange}
-              searchLabel={t('common:searchDepartments')}
-              emptyText={
-                options?.departments.length ? t('common:noMatches') : t('common:noDepartments')
-              }
-              emptyAction={<CreateDepartment onCreated={field.onChange} />}
-              placeholder={t('common:noDepartments')}
-              options={(options?.departments ?? []).map((department) => ({
-                value: department.id,
-                label: department.name[locale],
-                keywords: [department.name.ar, department.name.en],
-              }))}
-            />
-          )}
-        </Field>
-      )}
+      render={({ field, fieldState }) => {
+        const pick = (value: string) => {
+          field.onChange(value === NO_DEPARTMENT ? null : value);
+        };
+        return (
+          <Field
+            label={t('department')}
+            error={fieldMessage(fieldState.error, messages.departmentId)}
+          >
+            {(control) => (
+              <Combobox
+                {...control}
+                value={field.value ?? NO_DEPARTMENT}
+                onValueChange={pick}
+                searchLabel={t('common:searchDepartments')}
+                emptyText={choices.length ? t('common:noMatches') : t('common:noDepartments')}
+                emptyAction={<CreateDepartment onCreated={pick} />}
+                placeholder={t('common:noDepartment')}
+                options={choices}
+              />
+            )}
+          </Field>
+        );
+      }}
     />
   );
 }
 
-function RoleField({
-  form,
-  options,
-  isSelf,
-}: {
-  form: Form;
-  options: EmployeeFormOptions | undefined;
-  isSelf: boolean;
-}) {
+function RoleField({ form, messages, options, isSelf }: OptionFieldsProps & { isSelf: boolean }) {
   const { t } = useTranslation('employees');
   const { locale } = useLocale();
   return (
     <Controller
       control={form.control}
       name="roleId"
-      render={({ field }) => (
-        <Field label={t('role')} help={isSelf ? t('ownRoleLocked') : undefined}>
+      render={({ field, fieldState }) => (
+        <Field
+          label={t('role')}
+          help={isSelf ? t('ownRoleLocked') : undefined}
+          error={fieldMessage(fieldState.error, messages.roleId)}
+        >
           {(control) => (
             // Your own role is shown but locked, so the form keeps sending the current one unchanged.
             <Select
@@ -247,6 +256,7 @@ function RoleField({
               disabled={isSelf}
               value={field.value}
               onValueChange={field.onChange}
+              placeholder={t('rolePlaceholder')}
               options={(options?.roles ?? []).map((role) => ({
                 value: role.id,
                 label: role.name[locale],
@@ -259,12 +269,38 @@ function RoleField({
   );
 }
 
-/** Not in the design: the job title on the profile page, and the language of the invite and of the new account. */
-function JobFields({ form, isNew }: { form: Form; isNew: boolean }) {
+function InviteLanguageField({ form, messages }: FieldsProps) {
   const { t } = useTranslation(['employees', 'common']);
   return (
+    <Controller
+      control={form.control}
+      name="locale"
+      render={({ field, fieldState }) => (
+        <Field label={t('inviteLanguage')} error={fieldMessage(fieldState.error, messages.locale)}>
+          {(control) => (
+            <Select
+              {...control}
+              value={field.value ?? 'ar'}
+              onValueChange={field.onChange}
+              options={[
+                { value: 'ar', label: t('common:languageArabic') },
+                { value: 'en', label: t('common:languageEnglish') },
+              ]}
+            />
+          )}
+        </Field>
+      )}
+    />
+  );
+}
+
+/** Not in the design: the job title on the profile page, and the language of the invite and of the new account. */
+function JobFields({ form, messages, isNew }: FieldsProps & { isNew: boolean }) {
+  const { t } = useTranslation(['employees', 'common']);
+  const { errors } = form.formState;
+  return (
     <div className={isNew ? 'grid grid-cols-2 gap-4' : undefined}>
-      <Field label={t('jobTitle')}>
+      <Field label={t('jobTitle')} error={fieldMessage(errors.jobTitle, messages.jobTitle)}>
         {(control) => (
           <Input
             {...control}
@@ -273,39 +309,19 @@ function JobFields({ form, isNew }: { form: Form; isNew: boolean }) {
           />
         )}
       </Field>
-      {isNew ? (
-        <Controller
-          control={form.control}
-          name="locale"
-          render={({ field }) => (
-            <Field label={t('inviteLanguage')}>
-              {(control) => (
-                <Select
-                  {...control}
-                  value={field.value ?? 'ar'}
-                  onValueChange={field.onChange}
-                  options={[
-                    { value: 'ar', label: t('common:languageArabic') },
-                    { value: 'en', label: t('common:languageEnglish') },
-                  ]}
-                />
-              )}
-            </Field>
-          )}
-        />
-      ) : null}
+      {isNew ? <InviteLanguageField form={form} messages={messages} /> : null}
     </div>
   );
 }
 
-function HireDateField({ form }: { form: Form }) {
+function HireDateField({ form, messages }: FieldsProps) {
   const { t } = useTranslation('employees');
   return (
     <Controller
       control={form.control}
       name="joinedOn"
-      render={({ field }) => (
-        <Field label={t('hireDate')}>
+      render={({ field, fieldState }) => (
+        <Field label={t('hireDate')} error={fieldMessage(fieldState.error, messages.joinedOn)}>
           {(control) => (
             <DateInput
               {...control}
@@ -322,18 +338,18 @@ function HireDateField({ form }: { form: Form }) {
 
 function HireAndStatusFields({
   form,
+  messages,
   isSelf,
   isNew,
-}: {
-  form: Form;
+}: FieldsProps & {
   isSelf: boolean;
   isNew: boolean;
 }) {
   const { t } = useTranslation('employees');
   return (
     <>
-      <HireDateField form={form} />
-      <JobFields form={form} isNew={isNew} />
+      <HireDateField form={form} messages={messages} />
+      <JobFields form={form} messages={messages} isNew={isNew} />
       <Controller
         control={form.control}
         name="active"
