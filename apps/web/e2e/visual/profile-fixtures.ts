@@ -29,14 +29,14 @@ export function samplePicture(width = PICTURE_SIZE, height = PICTURE_SIZE): Buff
 const SESSIONS: ActiveSession[] = [
   {
     id: '00000000-0000-4000-8000-0000000000a1',
-    device: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0 Safari/537.36',
+    device: { browser: 'Chrome', system: 'Windows', phone: false },
     current: true,
     startedAt: '2026-12-14T06:40:00.000Z',
     lastUsedAt: '2026-12-14T06:52:00.000Z',
   },
   {
     id: '00000000-0000-4000-8000-0000000000a2',
-    device: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Mobile Safari/604.1',
+    device: { browser: 'Safari', system: 'iPhone', phone: true },
     current: false,
     startedAt: '2026-12-10T08:00:00.000Z',
     lastUsedAt: '2026-12-13T15:20:00.000Z',
@@ -105,6 +105,11 @@ export function profileResponse(
     return json(route, 200, { ...profile, name: { ar: nameAr, en: nameEn }, phone });
   }
   if (path === '/api/auth/sessions') return json(route, 200, { items: SESSIONS });
+  if (path === '/api/auth/step-up')
+    return refusesPassword(route)
+      ? json(route, 422, { error: 'Wrong password.', code: 'WRONG_PASSWORD' })
+      : json(route, 202, CHALLENGE);
   if (path === '/api/auth/sessions/sign-out-others') return json(route, 200, session);
+  if (/^\/api\/auth\/sessions\/[^/]+\/sign-out$/.test(path)) return route.fulfill({ status: 204 });
   return changeResponse(route, path, session);
 }

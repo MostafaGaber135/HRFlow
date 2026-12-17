@@ -8,6 +8,31 @@ const ARABIC_DAYS: Partial<Record<Intl.LDMLPluralRule, (count: number) => string
   few: (count) => `${String(count)} أيام`,
 };
 
+/** "17 December 2026, 21:05 (Africa/Cairo)" in the company's time zone. */
+export function formatMoment(moment: Date, locale: Locale, timeZone: string): string {
+  const text = new Intl.DateTimeFormat(TAG[locale], {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone,
+  }).format(moment);
+  return `${text} (${timeZone})`;
+}
+
+/** "Chrome on Windows", "Chrome على Windows", or "Unknown device" when nothing is recognised. */
+export function formatDevice(
+  device: { browser: string | null; system: string | null },
+  locale: Locale,
+): string {
+  const { browser, system } = device;
+  const arabic = locale === 'ar';
+  if (browser && system) return arabic ? `${browser} على ${system}` : `${browser} on ${system}`;
+  return browser ?? system ?? (arabic ? 'جهاز غير معروف' : 'Unknown device');
+}
+
 export function recipientLocale(saved: string | null, company: string | null): Locale {
   return resolveLocale({ saved, company });
 }

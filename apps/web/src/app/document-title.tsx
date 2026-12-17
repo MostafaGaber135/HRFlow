@@ -10,6 +10,7 @@ const PUBLIC_TITLES = {
   '/signup': 'auth:createCompany',
   '/forgot-password': 'auth:forgotTitle',
   '/accept-invite': 'auth:inviteTitle',
+  '/not-me': 'auth:notMeTitle',
   '/terms': 'legal:termsTitle',
   '/privacy': 'legal:privacyTitle',
 } as const;

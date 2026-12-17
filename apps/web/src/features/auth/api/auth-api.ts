@@ -12,6 +12,7 @@ import {
   type OtpResendInput,
   type PasswordPass,
   type PasswordResetInput,
+  type SignInAlertInput,
   type Session,
   type SignInInput,
   type SignInResult,
@@ -80,6 +81,11 @@ export function confirmPasswordCode(input: OtpCheckInput): Promise<PasswordPass>
 
 export function setPassword(input: PasswordResetInput): Promise<undefined> {
   return apiRequest('/auth/password/reset', { ...send, body: input });
+}
+
+/** "This wasn't me": ends every session and locks the password; answers LINK_INVALID once used or expired. */
+export function disownSignIn(input: SignInAlertInput): Promise<undefined> {
+  return apiRequest('/auth/not-me', { ...send, body: input });
 }
 
 export function fetchCurrentUser() {

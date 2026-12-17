@@ -1,13 +1,26 @@
 // Turns a queued task into one e-mail in one language for one person. Account messages use the language the person
 // had on screen; notifications use the one saved by the person who receives them.
 import { Inject, Injectable } from '@nestjs/common';
-import { notificationParamsSchema, type Locale } from '@hrflow/shared';
+import {
+  describeDevice,
+  notificationParamsSchema,
+  stepUpActionSchema,
+  type Locale,
+} from '@hrflow/shared';
 import { ENVIRONMENT, type Environment } from '../config/environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { OtpChallenge } from '../generated/prisma/client.js';
 import { OtpService } from '../otp/otp.service.js';
 import { mailContent, type MailData, type MailType } from './mail-copy.js';
-import { formatDays, formatMonth, formatPeriod, recipientLocale } from './mail-format.js';
+import {
+  formatDays,
+  formatDevice,
+  formatMoment,
+  formatMonth,
+  formatPeriod,
+  recipientLocale,
+} from './mail-format.js';
+import { digestOf, newOpaqueToken } from '../auth/token-hash.js';
 import { mailFrame } from './mail-frame.js';
 import { renderMail } from './mail-layout.js';
 import { newInviteToken } from '../accounts/invite-links.js';
@@ -23,7 +36,7 @@ const RECIPIENT_SELECT = {
   nameEn: true,
   locale: true,
   status: true,
-  company: { select: { nameAr: true, nameEn: true, defaultLocale: true } },
+  company: { select: { nameAr: true, nameEn: true, defaultLocale: true, timeZone: true } },
 } as const;
 
 interface Names {
@@ -44,6 +57,7 @@ const CODE_MAIL = {
   verify_email: 'verification',
   password_reset: 'passwordReset',
   email_change: 'emailChangeCode',
+  step_up: 'stepUpCode',
 } as const;
 
 /** Long reasons are cut here; the full text is on the request page the button opens. */
@@ -127,6 +141,12 @@ export class MailSender {
     const issued = await this.otp.issueCode(challengeId);
     if (!issued) return 'nobody';
     const { name, invited } = await this.personBehind(pending);
+    if (purpose === 'step_up') {
+      const action = stepUpActionSchema.safeParse(pending.stepUpAction);
+      if (!action.success) return 'nobody';
+      const data = { name, code: issued.code, action: action.data };
+      return delivered(await this.send(email, 'stepUpCode', locale, data));
+    }
     const type = invited ? 'verification' : CODE_MAIL[purpose];
     return delivered(await this.send(email, type, locale, { name, code: issued.code }));
   }
@@ -172,7 +192,48 @@ export class MailSender {
           ...person,
           url: this.links.pageFor('/forgot-password', email),
         });
+      case 'newSignIn':
+        return this.sendSignInAlert(task.alertId ?? '', email, locale, {
+          ...person,
+          timeZone: user.company.timeZone,
+        });
+      case 'sessionsEnded':
+        return this.send(email, 'sessionsEnded', locale, {
+          ...person,
+          device:
+            task.endedDevice === undefined
+              ? null
+              : formatDevice(describeDevice(task.endedDevice), locale),
+          time: formatMoment(new Date(task.at ?? Date.now()), locale, user.company.timeZone),
+          url: this.links.pageFor('/forgot-password', email),
+        });
     }
+  }
+
+  /** Each attempt makes a new token, so only the latest mail's "This wasn't me" link works; only its hash is kept. */
+  private async sendSignInAlert(
+    alertId: string,
+    email: string,
+    locale: Locale,
+    person: { name: string; company: string; timeZone: string },
+  ): Promise<boolean> {
+    const token = newOpaqueToken();
+    const saved = await this.prisma.signInAlert.updateMany({
+      where: { id: alertId, usedAt: null, expiresAt: { gt: new Date() } },
+      data: { tokenHash: digestOf(token) },
+    });
+    if (saved.count === 0) return false;
+    const alert = await this.prisma.signInAlert.findUniqueOrThrow({
+      where: { id: alertId },
+      include: { device: { select: { userAgent: true, firstSeenAt: true } } },
+    });
+    return this.send(email, 'newSignIn', locale, {
+      name: person.name,
+      company: person.company,
+      device: formatDevice(describeDevice(alert.device.userAgent), locale),
+      time: formatMoment(alert.device.firstSeenAt, locale, person.timeZone),
+      url: this.links.page(`/not-me#${token}`),
+    });
   }
 
   /** Each invite e-mail gets a new token, so only the latest invite's link works. */

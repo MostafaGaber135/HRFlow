@@ -1,6 +1,8 @@
-// The devices this person is signed in on, and one button that signs the others out.
-import type { ActiveSession } from '@hrflow/shared';
-import { Monitor, Smartphone } from 'lucide-react';
+// The devices this person is signed in on: browser and system, first sign-in and last use, a Sign out button on
+// every other device and one for all of them. Each sign-out needs the password and a code from the account's mailbox.
+import type { ActiveSession, Device } from '@hrflow/shared';
+import { LogOut, Monitor, Smartphone } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { LoadError } from '@/components/hr/load-error';
@@ -12,47 +14,128 @@ import { notify } from '@/components/ui/toast';
 import { SettingsCard } from '@/features/settings/components/settings-card';
 import { isolateLtr, isolateNumbers } from '@/lib/bidi';
 import { formatShortDateTime } from '@/lib/format';
-import { errorKey } from '@/lib/known-error';
-import { useActiveSessions, useSignOutOthers } from '../api/profile-api';
-import { deviceName, isPhone } from '../device-name';
+import { useActiveSessions, useSignOutDevice, useSignOutOthers } from '../api/profile-api';
+import { StepUpDrawer } from './step-up-drawer';
 
-function SessionRow({ session }: { session: ActiveSession }) {
+/** "Chrome on Windows", "Safari", or "Unknown device" when the browser said nothing we know. */
+export function useDeviceName() {
+  const { t } = useTranslation('profile');
+  return ({ browser, system }: Device): string => {
+    if (browser && system) return t('deviceOn', { browser, system });
+    return browser ?? system ?? t('unknownDevice');
+  };
+}
+
+interface SessionRowProps {
+  session: ActiveSession;
+  onSignOut: (session: ActiveSession) => void;
+}
+
+function SessionRow({ session, onSignOut }: SessionRowProps) {
   const { t } = useTranslation('profile');
   const { locale } = useLocale();
-  const name = deviceName(session.device);
-  const lastUsed = formatShortDateTime(new Date(session.lastUsedAt), locale);
+  const name = useDeviceName()(session.device);
+  const when = (moment: string) => formatShortDateTime(new Date(moment), locale);
   return (
     <li className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-      <Icon icon={isPhone(session.device) ? Smartphone : Monitor} className="text-ink-muted" />
+      <Icon icon={session.device.phone ? Smartphone : Monitor} className="text-ink-muted" />
       <div className="grid min-w-0 flex-1">
-        <b className="text-label">{name ? isolateLtr(name) : t('unknownDevice')}</b>
+        <b className="truncate text-label">{isolateLtr(name)}</b>
         <small className="text-caption font-normal text-ink-muted">
-          {isolateNumbers(t('lastUsed', { time: lastUsed }))}
+          {isolateNumbers(t('firstSignIn', { time: when(session.startedAt) }))}
+          {' · '}
+          {isolateNumbers(t('lastUsed', { time: when(session.lastUsedAt) }))}
         </small>
       </div>
-      {session.current ? <Badge tone="success">{t('thisDevice')}</Badge> : null}
+      {session.current ? (
+        <Badge tone="success">{t('thisDevice')}</Badge>
+      ) : (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t('signOutDeviceNamed', { device: name })}
+          onClick={() => {
+            onSignOut(session);
+          }}
+        >
+          <LogOut aria-hidden="true" className="rtl:-scale-x-100" />
+          {t('signOutDevice')}
+        </Button>
+      )}
     </li>
   );
 }
 
-function SignOutOthers() {
-  const { t } = useTranslation(['profile', 'errors']);
-  const signOut = useSignOutOthers();
-  const run = () => {
-    signOut.mutate(undefined, {
-      onSuccess: () => notify.success(t('othersSignedOut')),
-      onError: (error) => notify.danger(t(`errors:${errorKey(error)}`)),
-    });
-  };
+type Pending = { kind: 'others' } | { kind: 'device'; session: ActiveSession } | null;
+
+function SignOutDrawers({ pending, onClose }: { pending: Pending; onClose: () => void }) {
+  const { t } = useTranslation('profile');
+  const signOutOthers = useSignOutOthers();
+  const signOutDevice = useSignOutDevice();
+  const deviceName = useDeviceName();
+  if (!pending) return null;
+  if (pending.kind === 'others')
+    return (
+      <StepUpDrawer
+        action="sign_out_others"
+        title={t('stepUpTitle.sign_out_others')}
+        onClose={onClose}
+        perform={async (proof) => {
+          await signOutOthers(proof);
+          notify.success(t('othersSignedOut'));
+          onClose();
+        }}
+      />
+    );
+  const { session } = pending;
   return (
-    <Button
-      variant="outline"
-      className="justify-self-start"
-      disabled={signOut.isPending}
-      onClick={run}
-    >
-      {t('signOutOthers')}
-    </Button>
+    <StepUpDrawer
+      action="sign_out_device"
+      title={t('stepUpTitle.sign_out_device', { device: deviceName(session.device) })}
+      onClose={onClose}
+      perform={async (proof) => {
+        await signOutDevice(session.id, proof);
+        notify.success(t('deviceSignedOut'));
+        onClose();
+      }}
+    />
+  );
+}
+
+function SessionItems({ items }: { items: readonly ActiveSession[] }) {
+  const { t } = useTranslation('profile');
+  const [pending, setPending] = useState<Pending>(null);
+  return (
+    <>
+      <ul className="m-0 list-none divide-y divide-border p-0">
+        {items.map((session) => (
+          <SessionRow
+            key={session.id}
+            session={session}
+            onSignOut={(chosen) => {
+              setPending({ kind: 'device', session: chosen });
+            }}
+          />
+        ))}
+      </ul>
+      {items.length > 1 ? (
+        <Button
+          variant="outline"
+          className="justify-self-start"
+          onClick={() => {
+            setPending({ kind: 'others' });
+          }}
+        >
+          {t('signOutOthers')}
+        </Button>
+      ) : null}
+      <SignOutDrawers
+        pending={pending}
+        onClose={() => {
+          setPending(null);
+        }}
+      />
+    </>
   );
 }
 
@@ -69,17 +152,7 @@ function SessionList() {
       />
     );
   if (!query.data) return <Skeleton className="h-12" />;
-  const { items } = query.data;
-  return (
-    <>
-      <ul className="m-0 list-none divide-y divide-border p-0">
-        {items.map((session) => (
-          <SessionRow key={session.id} session={session} />
-        ))}
-      </ul>
-      {items.length > 1 ? <SignOutOthers /> : null}
-    </>
-  );
+  return <SessionItems items={query.data.items} />;
 }
 
 export function SessionsCard() {

@@ -9,7 +9,12 @@ import { renderMail } from './mail-layout.js';
 
 const BASE = 'https://hr.example.test';
 const ARABIC = /[؀-ۿ]/;
-const CODE_TYPES: readonly MailType[] = ['verification', 'passwordReset', 'emailChangeCode'];
+const CODE_TYPES: readonly MailType[] = [
+  'verification',
+  'passwordReset',
+  'emailChangeCode',
+  'stepUpCode',
+];
 const cases = MAIL_TYPES.flatMap((type) => LOCALES.map((locale) => ({ type, locale })));
 const FRAME = {};
 const render = (type: MailType, locale: Locale) =>
@@ -24,8 +29,12 @@ describe.each(cases)('$type in $locale', ({ type, locale }) => {
     expect(mail.html).toContain(`<html lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">`);
     expect(ARABIC.test(mail.subject)).toBe(locale === 'ar');
     if (locale === 'en') expect(everything).not.toMatch(ARABIC);
-    // Outside names, addresses and the brand, an Arabic message has no English words.
-    const words = mail.text.replace(/https?:\S+|\S+@\S+|HRFlow|LR-\d+/g, '');
+    // Outside names, addresses, the brand and product names of browsers, systems and time zones, an Arabic
+    // message has no English words.
+    const words = mail.text.replace(
+      /https?:\S+|\S+@\S+|HRFlow|LR-\d+|Chrome|Safari|Windows|iPhone|Africa\/Cairo/g,
+      '',
+    );
     if (locale === 'ar') expect(words).not.toMatch(/[A-Za-z]{2,}/);
   });
 

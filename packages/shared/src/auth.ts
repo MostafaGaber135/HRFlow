@@ -93,5 +93,10 @@ export const signInResultSchema = z.union([
 export type SignInResult = z.infer<typeof signInResultSchema>;
 
 /** Names of the cookies and header used by the refresh flow (see the API's auth module). */
-export const AUTH_COOKIE_NAMES = { refreshToken: 'hrflow_rt', csrfToken: 'hrflow_csrf' } as const;
+export const AUTH_COOKIE_NAMES = {
+  refreshToken: 'hrflow_rt',
+  csrfToken: 'hrflow_csrf',
+  /** A random id per browser, so a sign-in from a browser never seen before can be told about. */
+  device: 'hrflow_device',
+} as const;
 export const CSRF_HEADER_NAME = 'x-csrf-token';

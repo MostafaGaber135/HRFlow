@@ -88,6 +88,8 @@ export class PasswordResetService {
     if (!pass) throw new ApiException('LINK_INVALID');
     const passwordHash = await this.hasher.hash(password);
     await this.store(pass, passwordHash, locale);
+    // Codes sent before the reset (to sign in, to change something) stop working with the old password.
+    await this.otp.cancelOpen(pass.userId);
     await this.limiter.reset(throttleKeys.signInEmail(pass.user.email));
     const type = pass.purpose === 'invite' ? 'welcome' : 'passwordChanged';
     await this.mails.addQuietly([{ kind: 'account', type, userId: pass.userId, locale }]);
@@ -110,7 +112,7 @@ export class PasswordResetService {
       const { locale: saved } = await tx.user.update({
         where: { id: userId },
         data: {
-          ...{ passwordHash, passwordChangedAt: now },
+          ...{ passwordHash, passwordChangedAt: now, passwordResetRequired: false },
           ...{ awaitingPassword: false, emailVerifiedAt: now },
           ...{ inviteTokenHash: null, inviteExpiresAt: null },
         },

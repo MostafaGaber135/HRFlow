@@ -1,7 +1,7 @@
 # E-mail delivery / إرسال البريد
 
-HRFlow sends 14 kinds of e-mail (codes, invites, password and address changes, leave notices, the monthly report,
-the check-in reminder) in Arabic and English. Every message has an HTML part with inline styles and a plain-text part.
+HRFlow sends 17 kinds of e-mail (codes, invites, password and address changes, new sign-in and signed-out-device
+alerts, leave notices, the monthly report, the check-in reminder) in Arabic and English. Every message has an HTML part with inline styles and a plain-text part.
 
 - [English](#english)
 - [العربية](#العربية)
@@ -106,7 +106,7 @@ Add the records the provider gives you to your DNS, then wait for the console to
 4. Try at least Gmail and Outlook, on the web and on a phone, in light and dark mode.
 5. Watch the provider's dashboard for bounces and complaints during the first days.
 
-Locally, `pnpm mail:preview` writes all 14 kinds in both languages to `apps/api/mail-preview/` without sending, and
+Locally, `pnpm mail:preview` writes all 17 kinds in both languages to `apps/api/mail-preview/` without sending, and
 `pnpm mail:test` checks the queue, the mail server and the running API.
 
 ### 7. When sending fails
@@ -225,7 +225,7 @@ Windows بيرسم المربع من غير حواف مستديرة. `MAIL_LOGO_
 4. جرّب على الأقل Gmail وOutlook، على الويب والموبايل، في الوضع الفاتح والداكن.
 5. تابع لوحة المزوّد للرسائل المرتدة والشكاوى في الأيام الأولى.
 
-محليًا: `pnpm mail:preview` بيكتب الـ 14 نوع باللغتين في `apps/api/mail-preview/` من غير إرسال، و`pnpm mail:test`
+محليًا: `pnpm mail:preview` بيكتب الـ 17 نوع باللغتين في `apps/api/mail-preview/` من غير إرسال، و`pnpm mail:test`
 بيفحص الطابور (queue) وسيرفر البريد والـ API الشغّال.
 
 ### 7. لما الإرسال يفشل

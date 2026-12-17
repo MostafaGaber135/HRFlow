@@ -17,6 +17,8 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   'Holiday',
   'RefreshToken',
   'PasswordToken',
+  'KnownDevice',
+  'SignInAlert',
 ]);
 
 const COMPANY_MODEL = 'Company';

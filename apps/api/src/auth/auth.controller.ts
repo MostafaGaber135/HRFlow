@@ -15,6 +15,7 @@ import {
   AUTH_COOKIE_NAMES,
   otpCheckSchema,
   otpResendSchema,
+  signInAlertSchema,
   signInSchema,
   signUpSchema,
   type OtpChallenge,
@@ -22,6 +23,7 @@ import {
   type OtpResendInput,
   type Session,
   type SessionUser,
+  type SignInAlertInput,
   type SignInInput,
   type SignInResult,
   type SignUpInput,
@@ -34,11 +36,12 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { MailQueue } from '../mail/mail.queue.js';
 import { OtpService } from '../otp/otp.service.js';
 import { RateLimiter } from '../security/rate-limiter.js';
-import { clearAuthCookies, readCookie, setAuthCookies } from './auth-cookies.js';
+import { clearAuthCookies, readCookie, setAuthCookies, setDeviceCookie } from './auth-cookies.js';
 import { AUTH_RATE_RULES, throttleKeys } from './auth-throttle.js';
 import { AnyAuthenticated } from '../authorization/authorization-policy.js';
 import { CurrentUser, type AuthenticatedUser } from './authenticated-user.js';
 import { CsrfGuard, RequireCsrfToken } from './csrf.guard.js';
+import { KnownDevicesService } from './known-devices.service.js';
 import { Public } from './public.decorator.js';
 import { RegistrationService } from './registration.service.js';
 import { SessionUserReader } from './session-user.reader.js';
@@ -61,7 +64,24 @@ export class AuthController {
     private readonly sessions: SessionService,
     private readonly users: SessionUserReader,
     private readonly limiter: RateLimiter,
+    private readonly devices: KnownDevicesService,
   ) {}
+
+  /** The session's cookies, and the device cookie of a browser that is now known for this person. */
+  private async enter(request: Request, response: Response, started: StartedSession) {
+    const { userId, companyId, familyId } = started.refresh;
+    const seen = await this.devices.arrive(
+      { userId, companyId },
+      {
+        deviceToken: readCookie(request, AUTH_COOKIE_NAMES.device),
+        userAgent: deviceOf(request),
+        familyId,
+        locale: localeOf(request, undefined),
+      },
+    );
+    setDeviceCookie(response, seen.token);
+    return respondWithSession(response, started);
+  }
 
   /** Always answers with a challenge; nothing is created before its code comes back. */
   @Public()
@@ -82,7 +102,8 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<Session> {
-    return respondWithSession(
+    return this.enter(
+      request,
       response,
       await this.registrations.confirm(input, clientIpOf(request), deviceOf(request)),
     );
@@ -125,7 +146,24 @@ export class AuthController {
       device: deviceOf(request),
       locale: localeOf(request, input.locale),
     });
-    return 'session' in result ? respondWithSession(response, result) : { verification: result };
+    return 'session' in result ? this.enter(request, response, result) : { verification: result };
+  }
+
+  /** The "This wasn't me" button of the new-sign-in e-mail. Works once; unknown and used links answer alike. */
+  @Public()
+  @Post('not-me')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async notMe(
+    @Body(new ZodValidationPipe(signInAlertSchema)) { token }: SignInAlertInput,
+    @Req() request: Request,
+  ): Promise<void> {
+    const attempt = await this.limiter.hit(
+      throttleKeys.signInAlertIp(clientIpOf(request)),
+      AUTH_RATE_RULES.signInAlertsPerIp,
+    );
+    if (!attempt.allowed)
+      throw new ApiException('RATE_LIMITED', undefined, attempt.retryAfterSeconds);
+    await this.devices.disown(token);
   }
 
   @Public()
