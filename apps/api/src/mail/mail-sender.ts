@@ -175,7 +175,7 @@ export class MailSender {
       data: { inviteTokenHash: tokenHash },
     });
     if (saved.count === 0) return false;
-    const validFor = formatDays(this.environment.INVITE_TTL_DAYS, locale);
+    const validFor = formatDays(this.environment.INVITE_TTL_DAYS, locale, true);
     const url = this.links.page(`/accept-invite#${token}`);
     return this.send(email, 'invite', locale, { ...person, url, validFor });
   }

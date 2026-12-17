@@ -14,6 +14,7 @@ import { useServerErrors } from '@/features/auth/hooks/use-server-errors';
 import { SettingsCard } from '@/features/settings/components/settings-card';
 import { useSaveProfile } from '../api/profile-api';
 import { PictureField } from './picture-field';
+import { needsArabicHint } from '@/lib/arabic-name';
 
 function usePersonalForm(profile: Profile) {
   const { t } = useTranslation(['profile', 'employees']);
@@ -37,11 +38,15 @@ function usePersonalForm(profile: Profile) {
 type PersonalForm = ReturnType<typeof usePersonalForm>;
 
 function PersonalFields({ form, messages }: Pick<PersonalForm, 'form' | 'messages'>) {
-  const { t } = useTranslation('employees');
+  const { t } = useTranslation(['employees', 'common']);
   const { errors } = form.formState;
   return (
     <div className="grid grid-cols-2 gap-4 max-phone:grid-cols-1">
-      <Field label={t('nameAr')} error={fieldMessage(errors.nameAr, messages.nameAr)}>
+      <Field
+        label={t('nameAr')}
+        help={needsArabicHint(form.watch('nameAr')) ? t('common:arabicNameHint') : undefined}
+        error={fieldMessage(errors.nameAr, messages.nameAr)}
+      >
         {(control) => <Input {...control} {...form.register('nameAr')} dir="rtl" />}
       </Field>
       <Field label={t('nameEn')}>

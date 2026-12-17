@@ -53,7 +53,7 @@ export const FRAME: Record<
     product: 'HRFlow · الحضور والإجازات والموافقات',
     automated: 'هذه رسالة آلية، من فضلك لا ترد عليها.',
     support: (address) =>
-      address ? `للمساعدة راسلنا على ${address}` : 'للمساعدة تواصل مع مدير النظام في شركتك.',
+      address ? `للمساعدة راسلنا على ${address}` : 'للمساعدة تواصل مع مدير الشركة.',
     sentFor: (company) => `أُرسلت بخصوص حسابك في ${company}.`,
   },
   en: {

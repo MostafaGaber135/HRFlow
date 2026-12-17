@@ -35,7 +35,7 @@ function BalanceCard({ balance }: { balance: LeaveBalanceSummary }) {
           <Icon icon={LEAVE_TYPE_ICON[balance.type]} />
         </span>
         <span className="text-body-sm font-semibold text-ink-muted max-phone:text-[11px] max-phone:leading-4">
-          {t('balance', { type })}
+          {t('balance', { type, context: balance.type })}
         </span>
       </div>
       <div className="text-[30px] leading-9.5 font-bold tabular-nums max-phone:text-[22px] max-phone:leading-7">
