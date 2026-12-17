@@ -1,5 +1,6 @@
 // Form state for the add/edit drawer, validated by the shared employeeInputSchema. Opening for "add" starts
-// from today's date, the first department and the Employee role; "edit" starts from the row.
+// from today's date, no department and the Employee role; "edit" starts from the row. A submit that the form
+// refuses always says so: every field shows its own message, and a toast points at them.
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   DEFAULT_TIME_ZONE,
@@ -28,7 +29,7 @@ export function initialValues(
       nameEn: employee.name.en,
       email: employee.email,
       phone: employee.phone ?? '',
-      departmentId: employee.department?.id ?? options?.departments[0]?.id ?? '',
+      departmentId: employee.department?.id ?? null,
       roleId: employee.role.id,
       joinedOn: employee.joinedOn,
       jobTitle: employee.jobTitle ?? '',
@@ -39,13 +40,31 @@ export function initialValues(
     nameEn: '',
     email: '',
     phone: '',
-    departmentId: options?.departments[0]?.id ?? '',
+    // Chosen on purpose: a new company may have no departments, and a person may belong to none.
+    departmentId: null,
     roleId: options?.roles.find((role) => role.key === 'employee')?.id ?? '',
     joinedOn: isoDateInTimeZone(new Date(), DEFAULT_TIME_ZONE),
     active: true,
     jobTitle: '',
     // The admin's own language unless they choose the other one for this person.
     locale: inviteLocale,
+  };
+}
+
+/** What each field says when it is refused: Zod's own messages are English-only. */
+function useEmployeeMessages() {
+  const { t } = useTranslation(['employees', 'validation']);
+  return {
+    nameAr: t('employees:nameRequired'),
+    nameEn: t('employees:nameTooLong'),
+    email: t('validation:emailInvalid'),
+    /** Empty: PhoneField names the chosen country in its own text. */
+    phone: '',
+    jobTitle: t('employees:jobTitleTooLong'),
+    departmentId: t('employees:departmentInvalid'),
+    roleId: t('employees:roleRequired'),
+    joinedOn: t('employees:hireDateRequired'),
+    locale: t('employees:inviteLanguageRequired'),
   };
 }
 
@@ -61,17 +80,15 @@ export function useEmployeeForm(
     defaultValues: defaults,
   });
   const save = useSaveEmployee();
-  const messages = {
-    nameAr: t('employees:nameRequired'),
-    email: t('validation:emailInvalid'),
-    /** Empty: PhoneField names the chosen country in its own text. */
-    phone: '',
-  };
+  const messages = useEmployeeMessages();
   const showServerError = useServerErrors(form.setError, messages);
   const addedDetail = (row: EmployeeRow) =>
     row.status === 'invited'
       ? t('employees:inviteSent', { name: row.name[locale] })
       : row.name[locale];
+  const refused = () => {
+    notify.danger(t('employees:fixFields'));
+  };
   const submit = form.handleSubmit((input) => {
     save.mutate(
       { id: employeeId, input },
@@ -84,6 +101,6 @@ export function useEmployeeForm(
         onError: showServerError,
       },
     );
-  });
+  }, refused);
   return { form, submit, pending: save.isPending, messages };
 }

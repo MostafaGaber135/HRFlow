@@ -46,6 +46,7 @@ function TableHeader() {
 }
 
 function PersonLink({ request }: { request: PendingRequest }) {
+  const { t } = useTranslation('common');
   const { locale } = useLocale();
   const name = request.employee.name[locale];
   return (
@@ -58,7 +59,7 @@ function PersonLink({ request }: { request: PendingRequest }) {
       <span className="grid leading-[1.35]">
         <b className="group-hover:underline">{name}</b>
         <small className="text-(length:--text-caption) text-ink-muted">
-          {request.employee.department?.[locale]}
+          {request.employee.department?.[locale] ?? t('noDepartment')}
         </small>
       </span>
     </Link>

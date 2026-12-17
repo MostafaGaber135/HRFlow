@@ -23,6 +23,10 @@ export const API_ERROR_CODES = [
   'NOT_FOUND',
   'ROLE_LOCKED',
   'CANNOT_CHANGE_SELF',
+  /** People still belong to it; deleting it again with unassign=true leaves them without a department. */
+  'DEPARTMENT_IN_USE',
+  /** Another department already has this Arabic or English name. */
+  'DEPARTMENT_NAME_TAKEN',
   'OUTSIDE_OFFICE_ZONE',
   'LOCATION_INACCURATE',
   'ALREADY_CHECKED_IN',

@@ -1,7 +1,7 @@
 // Contracts for the employees screen: the list query and row, the add/edit form, and the filter options.
 // The same Zod schemas validate the drawer in the browser and the request body on the server.
 import { z } from 'zod';
-import { bilingualSchema, optionalFilter } from './common-schemas.js';
+import { bilingualSchema, departmentFilterSchema, optionalFilter } from './common-schemas.js';
 import { emailSchema } from './auth.js';
 import { employeeStatusSchema, roleKeySchema } from './domain.js';
 import { localeSchema } from './locale.js';
@@ -16,7 +16,7 @@ export const EMPLOYEE_PAGE_SIZE = 200;
 
 export const employeeListQuerySchema = z.object({
   q: z.string().trim().max(EMPLOYEE_SEARCH_MAX_LENGTH).optional(),
-  departmentId: optionalFilter(z.uuid()),
+  departmentId: departmentFilterSchema,
   role: optionalFilter(roleKeySchema),
   status: optionalFilter(employeeStatusSchema),
 });
@@ -59,7 +59,8 @@ export const employeeInputSchema = z.object({
   email: emailSchema,
   phone: phoneSchema,
   jobTitle: z.string().trim().max(JOB_TITLE_MAX_LENGTH).optional(),
-  departmentId: z.uuid(),
+  /** Null: no department. A company may have none, and a person may belong to none. */
+  departmentId: z.uuid().nullable(),
   roleId: z.uuid(),
   joinedOn: isoDateSchema,
   active: z.boolean(),

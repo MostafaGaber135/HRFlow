@@ -46,6 +46,7 @@ export function sampleReport(days: number): AttendanceReport {
     to: DEMO_TODAY,
     departments: DEPARTMENTS.map(({ id, name }) => ({ id, name })),
     department: null,
+    withoutDepartment: false,
     attendanceRate,
     absenceRate: oneDecimal((100 - attendanceRate) * ABSENT_SHARE),
     lateArrivals: lateByDepartment.reduce((sum, row) => sum + row.count, 0),

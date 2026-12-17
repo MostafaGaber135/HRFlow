@@ -17,6 +17,7 @@ import { AUTH_RATE_RULES, throttleKeys } from '../auth/auth-throttle.js';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { knownPermissions } from '../auth/known-permissions.js';
 import { PasswordHasher } from '../auth/password-hasher.js';
+import { departmentWhere } from '../common/department-filter.js';
 import { ApiException } from '../common/api-exception.js';
 import { isUniqueViolation } from '../common/prisma-errors.js';
 import { Clock } from '../common/clock.js';
@@ -55,7 +56,7 @@ const STATUS_FILTER: Record<EmployeeStatus, Prisma.UserWhereInput> = {
 function listFilter(query: EmployeeListQuery): Prisma.UserWhereInput {
   return {
     ...searchFilter(query.q),
-    ...(query.departmentId ? { departmentId: query.departmentId } : {}),
+    ...departmentWhere(query.departmentId),
     ...(query.role ? { role: { key: query.role } } : {}),
     ...(query.status ? STATUS_FILTER[query.status] : {}),
   };
@@ -265,12 +266,14 @@ export class EmployeesService {
     return toEmployeeRow(user);
   }
 
-  /** Department and role must be this company's, and the role one the actor may hand out. */
+  /** A department, if any, and the role must be this company's, and the role one the actor may hand out. */
   private async assertReferences(input: EmployeeInput, actor: AuthenticatedUser): Promise<void> {
-    const department = await this.tenant.db.department.findFirst({
-      where: { id: input.departmentId },
-    });
-    if (!department) throw new ApiException('VALIDATION_FAILED', { departmentId: 'invalid' });
+    if (input.departmentId !== null) {
+      const department = await this.tenant.db.department.findFirst({
+        where: { id: input.departmentId },
+      });
+      if (!department) throw new ApiException('VALIDATION_FAILED', { departmentId: 'invalid' });
+    }
     await this.assertCanManageRoleId(input.roleId, actor);
   }
 

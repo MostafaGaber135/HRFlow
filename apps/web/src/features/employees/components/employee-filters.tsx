@@ -1,6 +1,7 @@
 // The filters bar from the prototype: a search box that grows, then department, role and status selects.
-// Each control has an accessible name; "All …" options clear that filter.
-import { EMPLOYEE_STATUSES, type EmployeeFormOptions } from '@hrflow/shared';
+// Each control has an accessible name; "All …" options clear that filter, and "No department" finds the people
+// without one.
+import { EMPLOYEE_STATUSES, NO_DEPARTMENT, type EmployeeFormOptions } from '@hrflow/shared';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -67,14 +68,17 @@ function SearchBox({ value, onChange }: { value: string; onChange: (value: strin
 }
 
 function useChoices(options: EmployeeFormOptions | undefined) {
-  const { t } = useTranslation('employees');
+  const { t } = useTranslation(['employees', 'common']);
   const { locale } = useLocale();
   return {
-    departments: (options?.departments ?? []).map((department) => ({
-      value: department.id,
-      label: department.name[locale],
-      keywords: [department.name.ar, department.name.en],
-    })),
+    departments: [
+      { value: NO_DEPARTMENT, label: t('common:noDepartment') },
+      ...(options?.departments ?? []).map((department) => ({
+        value: department.id,
+        label: department.name[locale],
+        keywords: [department.name.ar, department.name.en],
+      })),
+    ],
     roles: (options?.roles ?? []).map((role) => ({ value: role.key, label: role.name[locale] })),
     statuses: EMPLOYEE_STATUSES.map((status) => ({ value: status, label: t(status) })),
   };

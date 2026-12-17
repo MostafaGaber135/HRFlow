@@ -1,7 +1,7 @@
 // Attendance report contract: the filters, the four headline figures, the daily trend and the late arrivals per
 // department. Rates are shares of every scheduled employee-day; what is neither attended nor absent was leave.
 import { z } from 'zod';
-import { bilingualSchema, optionalFilter } from './common-schemas.js';
+import { bilingualSchema, departmentFilterSchema } from './common-schemas.js';
 import { isoDateSchema } from './working-days.js';
 
 export const REPORT_RANGE_DAYS = ['7', '30', '90'] as const;
@@ -11,7 +11,7 @@ export type ReportFormat = (typeof REPORT_FORMATS)[number];
 
 export const reportQuerySchema = z.object({
   range: z.enum(REPORT_RANGE_DAYS).default(DEFAULT_REPORT_RANGE),
-  departmentId: optionalFilter(z.uuid()),
+  departmentId: departmentFilterSchema,
 });
 export type ReportQuery = z.output<typeof reportQuerySchema>;
 
@@ -29,8 +29,10 @@ export const attendanceReportSchema = z.object({
   to: isoDateSchema,
   /** Every department of the company, for the filter. */
   departments: z.array(departmentSchema),
-  /** The filtered department; null for the whole company. */
+  /** The filtered department; null for the whole company or for the people without a department. */
   department: departmentSchema.nullable(),
+  /** Filtered to the people without a department. */
+  withoutDepartment: z.boolean().default(false),
   /** Null when nobody was scheduled to work in the period. */
   attendanceRate: percentSchema.nullable(),
   absenceRate: percentSchema.nullable(),

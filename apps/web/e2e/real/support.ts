@@ -13,6 +13,7 @@ export const SUBJECTS = {
   invite: /invited you/,
   passwordChanged: /password was changed/,
   emailCode: /Confirm your new/,
+  stepUp: /Code to confirm a change/,
   emailChanged: /email address was changed/,
   leaveSubmitted: /New leave request/,
   leaveApproved: /leave request was approved/,
@@ -117,6 +118,44 @@ export async function mailWith(email: string, subject: RegExp): Promise<Mail> {
   const mail = await find();
   if (!mail) throw new Error('The mail disappeared.');
   return mail;
+}
+
+/** How many mails to this address have `subject`: taken before an action, so its own code can be told apart. */
+export async function countMails(email: string, subject: RegExp): Promise<number> {
+  return (await mailsTo(email)).filter((mail) => subject.test(mail.subject)).length;
+}
+
+/** Types the code of the first mail with `subject` that arrived after `before` of them (newest first). */
+export async function enterNewCode(
+  page: Page,
+  email: string,
+  subject: RegExp,
+  before: number,
+): Promise<void> {
+  await expect
+    .poll(() => countMails(email, subject), { timeout: MAIL_TIMEOUT_MS })
+    .toBeGreaterThan(before);
+  const newest = (await mailsTo(email)).find((mail) => subject.test(mail.subject));
+  const code = CODE.exec(newest?.text ?? '')?.[0];
+  if (!code) throw new Error('The mail has no code.');
+  await page.getByLabel('Digit 1 of 6').click();
+  await page.keyboard.type(code);
+}
+
+/** Step-up: the current password in the open drawer, then the code mailed to the account's address. */
+export async function confirmWithCode(page: Page, email: string, password: string): Promise<void> {
+  const before = await countMails(email, SUBJECTS.stepUp);
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input[name=currentPassword]').fill(password);
+  await dialog.locator('button[type=submit]').click();
+  await enterNewCode(page, email, SUBJECTS.stepUp, before);
+}
+
+/** Picks `option` in the searchable list named `field` (a department, a country). */
+export async function pickSearched(page: Page, field: string, option: string): Promise<void> {
+  await page.getByRole('combobox', { name: field, exact: true }).click();
+  await page.getByRole('combobox', { name: /^Search/ }).fill(option);
+  await page.getByRole('option', { name: option, exact: true }).click();
 }
 
 export async function enterMailedCode(page: Page, email: string, subject: RegExp): Promise<void> {

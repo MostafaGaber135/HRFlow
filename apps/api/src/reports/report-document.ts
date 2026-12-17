@@ -83,7 +83,12 @@ function detailsOf(report: AttendanceReport, companyName: string, locale: Report
   return [
     { label: labels.company, value: companyName },
     { label: labels.period, value: dates.join(' – ') },
-    { label: labels.department, value: report.department?.name[locale] ?? labels.allDepartments },
+    {
+      label: labels.department,
+      value: report.withoutDepartment
+        ? labels.noDepartment
+        : (report.department?.name[locale] ?? labels.allDepartments),
+    },
   ];
 }
 

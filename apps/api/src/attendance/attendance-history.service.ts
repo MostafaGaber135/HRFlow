@@ -7,6 +7,7 @@ import {
   listDatesInRange,
   workedMinutes,
   type AttendanceSummary,
+  type DepartmentFilter,
   type IsoDate,
   type MonthAttendance,
   type TeamAttendance,
@@ -14,6 +15,7 @@ import {
 } from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { Clock } from '../common/clock.js';
+import { departmentWhere } from '../common/department-filter.js';
 import type { AttendanceStatus, Prisma } from '../generated/prisma/client.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { loadApprovedLeaves } from './approved-leaves.js';
@@ -23,7 +25,7 @@ import { asDbDate, isInAnyRange, resolveDayStatus, toIsoDate } from './day-statu
 export interface TeamFilters {
   date?: IsoDate | undefined;
   q?: string | undefined;
-  departmentId?: string | undefined;
+  departmentId?: DepartmentFilter;
   status?: string | undefined;
 }
 
@@ -166,7 +168,7 @@ export class AttendanceHistoryService {
       status: 'active',
       awaitingPassword: false,
       ...(scope === 'team' ? { OR: [{ id: actor.id }, { managerId: actor.id }] } : {}),
-      ...(filters.departmentId ? { departmentId: filters.departmentId } : {}),
+      ...departmentWhere(filters.departmentId),
       AND: [searchFilter(filters.q)],
     };
   }

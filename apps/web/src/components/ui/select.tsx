@@ -90,7 +90,7 @@ function SelectList({ options, empty }: Pick<SelectProps, 'options' | 'empty'>) 
           {options.map((option) => (
             <RadixSelect.Item key={option.value} value={option.value} className={listItemClassName}>
               <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
-              <RadixSelect.ItemIndicator className="absolute end-2.5 inline-flex text-primary">
+              <RadixSelect.ItemIndicator className="absolute inset-e-2.5 inline-flex text-primary">
                 <Check aria-hidden="true" className="size-4" />
               </RadixSelect.ItemIndicator>
             </RadixSelect.Item>

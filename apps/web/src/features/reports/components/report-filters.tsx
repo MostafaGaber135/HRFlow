@@ -1,5 +1,5 @@
 // The report's filters: period, department and the Chart / Table switch.
-import { REPORT_RANGE_DAYS, type AttendanceReport } from '@hrflow/shared';
+import { NO_DEPARTMENT, REPORT_RANGE_DAYS, type AttendanceReport } from '@hrflow/shared';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Card } from '@/components/ui/card';
@@ -63,6 +63,7 @@ function DepartmentSelect({
           }}
           options={[
             { value: ALL_DEPARTMENTS, label: t('allDepartments') },
+            { value: NO_DEPARTMENT, label: t('noDepartment') },
             ...departments.map((department) => ({
               value: department.id,
               label: department.name[locale],
