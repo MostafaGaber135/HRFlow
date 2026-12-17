@@ -31,7 +31,8 @@ afterEach(() => {
 function checkWith(redis: typeof answering, overrides: Partial<Environment> = {}): MailCheck {
   const environment = {
     REDIS_URL: 'redis://:redis-secret@localhost:6379',
-    SMTP_URL: `smtp://127.0.0.1:${String(port)}`,
+    MAIL_MODE: 'mailpit',
+    MAILPIT_SMTP_URL: `smtp://127.0.0.1:${String(port)}`,
     JOBS_ENABLED: true,
     ...overrides,
   } as Environment;
@@ -55,7 +56,7 @@ describe('MailCheck', () => {
       });
     });
     const SMTP_URL = `smtp://user:smtp-secret@127.0.0.1:${String(closed)}`;
-    const problems = await checkWith(answering, { SMTP_URL }).findProblems();
+    const problems = await checkWith(answering, { MAIL_MODE: 'smtp', SMTP_URL }).findProblems();
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/SMTP at 127\.0\.0\.1:\d+.*ECONNREFUSED/);
     expect(problems[0]).not.toContain('smtp-secret');

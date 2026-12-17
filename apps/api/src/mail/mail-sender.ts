@@ -8,6 +8,7 @@ import type { OtpChallenge } from '../generated/prisma/client.js';
 import { OtpService } from '../otp/otp.service.js';
 import { mailContent, type MailData, type MailType } from './mail-copy.js';
 import { formatDays, formatMonth, formatPeriod, recipientLocale } from './mail-format.js';
+import { mailFrame } from './mail-frame.js';
 import { renderMail } from './mail-layout.js';
 import { newInviteToken } from '../accounts/invite-links.js';
 import { MailLinks } from './mail-links.js';
@@ -83,38 +84,51 @@ export class MailSender {
     }
   }
 
+  /** False when the guard refused the address (demo domain during real delivery outside production). */
   private async send<Type extends MailType>(
     to: string,
     type: Type,
     locale: Locale,
     data: MailData[Type],
-  ): Promise<true> {
+  ): Promise<boolean> {
     const mail = renderMail(
       mailContent(type, locale, data),
       locale,
-      this.environment.MAIL_SUPPORT_ADDRESS,
+      mailFrame(this.environment, type),
     );
-    await this.transport.send({ to, ...mail });
-    return true;
+    return (await this.transport.send({ to, ...mail })) === 'sent';
   }
 
+  /** Called by the queue when an attempt to send a code failed, so the code screen can say so. */
+  async recordFailedCode(challengeId: string): Promise<void> {
+    await this.otp.markMail(challengeId, 'failed');
+  }
+
+  /** Sends the code mail and records the outcome. Nobody to send to reads as sent, so it tells nobody anything. */
   private async sendCode(challengeId: string): Promise<boolean> {
+    const outcome = await this.deliverCode(challengeId);
+    await this.otp.markMail(challengeId, outcome === 'refused' ? 'failed' : 'sent');
+    return outcome === 'sent';
+  }
+
+  private async deliverCode(challengeId: string): Promise<'sent' | 'refused' | 'nobody'> {
+    const delivered = (sent: boolean) => (sent ? 'sent' : 'refused');
     const pending = await this.prisma.otpChallenge.findUnique({ where: { id: challengeId } });
-    if (!pending) return false;
+    if (!pending) return 'nobody';
     // A new address that already has an account: its owner is told, and no code is made.
     const { purpose, email, locale, userId } = pending;
     if (purpose === 'sign_up' || purpose === 'email_change') {
       const owner = await this.prisma.user.findUnique({ where: { email } });
       if (owner) {
         const data = { name: nameIn(owner, locale), url: this.links.page('/login') };
-        return this.send(email, 'accountExists', locale, data);
+        return delivered(await this.send(email, 'accountExists', locale, data));
       }
-    } else if (!userId) return false;
+    } else if (!userId) return 'nobody';
     const issued = await this.otp.issueCode(challengeId);
-    if (!issued) return false;
+    if (!issued) return 'nobody';
     const { name, invited } = await this.personBehind(pending);
     const type = invited ? 'verification' : CODE_MAIL[purpose];
-    return this.send(email, type, locale, { name, code: issued.code });
+    return delivered(await this.send(email, type, locale, { name, code: issued.code }));
   }
 
   private async personBehind({

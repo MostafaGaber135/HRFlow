@@ -3,7 +3,9 @@
 import { OTP_LENGTH } from '@hrflow/shared';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MailX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Note } from '@/components/ui/note';
 import { OtpInput } from '@/components/ui/otp-input';
 import { isolateNumbers } from '@/lib/bidi';
 import { cn } from '@/lib/cn';
@@ -81,6 +83,13 @@ export function EmailCodeStep({ onBack, backLabel, ...options }: EmailCodeStepPr
         if (complete) step.check(code);
       }}
     >
+      {step.mailFailed ? (
+        <div role="alert">
+          <Note tone="danger" icon={MailX}>
+            {t('codeMailFailed')}
+          </Note>
+        </div>
+      ) : null}
       <CodeBoxes step={step} />
       <Button
         type="submit"

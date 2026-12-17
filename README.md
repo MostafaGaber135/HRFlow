@@ -144,8 +144,10 @@ and how.
 - **No mail?** `pnpm mail:test` checks the queue, the mail server and the running API one by one and sends a test
   message. The API also says at startup whether mail is ready, and logs each mail it sends without the address.
 - Mail is sent by the process that runs the background jobs, so at least one server needs `JOBS_ENABLED=true`.
-- Production needs `SMTP_URL`, `MAIL_FROM` and `WEB_APP_URL`; the API refuses to start without them.
-  `MAIL_SUPPORT_ADDRESS` is optional: the contact in the footer and the Reply-To.
+- **Real delivery**: set `MAIL_MODE=smtp` with `SMTP_URL`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` and `MAIL_REPLY_TO`
+  (the API refuses to start without them; production requires smtp and `WEB_APP_URL`). Outside production, real
+  delivery refuses demo and test domains. `pnpm mail:send-test <address>` sends one test e-mail per language after a
+  y/N question. Provider, sender domain, SPF/DKIM/DMARC and rotating credentials: [docs/EMAIL.md](docs/EMAIL.md).
 - The terms and the privacy policy (`/terms`, `/privacy`) are drafts. Have them checked before real companies sign up.
 
 ## Conventions

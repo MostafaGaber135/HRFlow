@@ -1,7 +1,6 @@
 // The one frame every e-mail uses: header with logo, title, greeting, content, code or button, and footer. Tables
 // and inline styles, because mail programs ignore style sheets; the <style> part only adds dark mode and phones.
 import { OTP_LIFETIME_MINUTES, type Locale } from '@hrflow/shared';
-import { LOGO_CID } from './logo.js';
 import { FRAME, type MailContent, type RenderedMail } from './mail-content.js';
 
 /** Mail programs cannot load the app's tokens; these are their values (docs/design/tokens.css). */
@@ -47,15 +46,26 @@ const DARK_STYLES = `:root{color-scheme:light dark;supported-color-schemes:light
 @media (prefers-color-scheme:dark){.page{background:${DARK.page}!important}.card{background:${DARK.card}!important;border-color:${DARK.border}!important}.ink{color:${DARK.ink}!important}.muted{color:${DARK.muted}!important}.link{color:${DARK.link}!important}.soft{background:${DARK.soft}!important}.soft-ink{color:${DARK.softInk}!important}.line{border-color:${DARK.border}!important}}
 @media (max-width:480px){.pad{padding:24px 20px!important}.code{font-size:30px!important;letter-spacing:6px!important}}`;
 
+/** What the frame needs besides the content: all absolute, because mail programs have no base address. */
+export interface MailFrame {
+  /** The logo as an https image (APP_PUBLIC_URL/email/logo.png), loaded by the mail program. */
+  logoUrl: string;
+  supportAddress?: string;
+  /** Notification mails link to the switches that turn them off. */
+  settingsUrl?: string;
+}
+
 /** Content of one locale, written as table rows. */
 class HtmlWriter {
   private readonly start: 'right' | 'left';
+  private readonly supportAddress: string | undefined;
 
   constructor(
     private readonly content: MailContent,
     private readonly locale: Locale,
-    private readonly supportAddress: string | undefined,
+    private readonly frame: MailFrame,
   ) {
+    this.supportAddress = frame.supportAddress;
     this.start = locale === 'ar' ? 'right' : 'left';
   }
 
@@ -99,8 +109,13 @@ class HtmlWriter {
       words.support(this.supportAddress),
       words.product,
     ];
-    return lines
-      .map((line) => this.paragraph(escapeHtml(line), { muted: true, size: 12, gap: 4 }))
+    const settings = this.frame.settingsUrl
+      ? [
+          `<a class="link" href="${escapeHtml(this.frame.settingsUrl)}" style="color:${LIGHT.primary}">${escapeHtml(words.settings)}</a>`,
+        ]
+      : [];
+    return [...lines.map(escapeHtml), ...settings]
+      .map((html) => this.paragraph(html, { muted: true, size: 12, gap: 4 }))
       .join('');
   }
 
@@ -129,14 +144,15 @@ class HtmlWriter {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(this.content.preheader)}${PREHEADER_PADDING}</div>
 <table role="presentation" class="page" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="background:${LIGHT.page};font-family:${family}"><tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;font-family:${family}">
-<tr><td style="padding:0 4px 16px;text-align:${this.start}"><img src="cid:${LOGO_CID}" width="40" height="40" alt="HRFlow" style="vertical-align:middle;border:0"><span class="ink" style="padding:0 10px;font-size:18px;font-weight:700;color:${LIGHT.ink};vertical-align:middle">HRFlow</span></td></tr>
+<tr><td style="padding:0 4px 16px;text-align:${this.start}"><img src="${escapeHtml(this.frame.logoUrl)}" width="40" height="40" alt="HRFlow" style="vertical-align:middle;border:0"><span class="ink" style="padding:0 10px;font-size:18px;font-weight:700;color:${LIGHT.ink};vertical-align:middle">HRFlow</span></td></tr>
 <tr><td class="card pad" style="padding:32px;border:1px solid ${LIGHT.border};border-radius:16px;background:${LIGHT.card}">${this.body()}<div class="line" style="margin:24px 0 16px;border-top:1px solid ${LIGHT.border};font-size:0;line-height:0">&nbsp;</div>${this.footer()}</td></tr>
 </table></td></tr></table></body></html>`;
   }
 }
 
-function toText(content: MailContent, locale: Locale, supportAddress: string | undefined): string {
+function toText(content: MailContent, locale: Locale, frame: MailFrame): string {
   const words = FRAME[locale];
+  const { supportAddress, settingsUrl } = frame;
   const blocks = [
     content.title,
     words.greeting(content.name),
@@ -152,19 +168,16 @@ function toText(content: MailContent, locale: Locale, supportAddress: string | u
       words.automated,
       words.support(supportAddress),
       words.product,
+      ...(settingsUrl ? [`${words.settings}: ${settingsUrl}`] : []),
     ].join('\n'),
   ];
   return blocks.filter(Boolean).join('\n\n');
 }
 
-export function renderMail(
-  content: MailContent,
-  locale: Locale,
-  supportAddress?: string,
-): RenderedMail {
+export function renderMail(content: MailContent, locale: Locale, frame: MailFrame): RenderedMail {
   return {
     subject: content.subject,
-    text: toText(content, locale, supportAddress),
-    html: new HtmlWriter(content, locale, supportAddress).document(),
+    text: toText(content, locale, frame),
+    html: new HtmlWriter(content, locale, frame).document(),
   };
 }

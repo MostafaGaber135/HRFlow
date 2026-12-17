@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { describeConnectionError, hostOf } from '../common/connection-error.js';
 import { ENVIRONMENT, type Environment } from '../config/environment.js';
 import { REDIS } from '../security/redis.provider.js';
+import { mailServerUrl } from './mail-guard.js';
 import { MailTransport } from './mail-transport.js';
 
 const START_HINT = 'On your own computer, start it with "pnpm db:up".';
@@ -35,12 +36,15 @@ export class MailCheck implements OnModuleInit {
         'JOBS_ENABLED is false: this server queues e-mails (codes, invites, notices) but does not send them.',
       );
     else if (problems.length === 0)
-      this.logger.log(`Account mail is ready (SMTP ${hostOf(this.environment.SMTP_URL)})`);
+      this.logger.log(
+        `Account mail is ready (${this.environment.MAIL_MODE} at ${hostOf(mailServerUrl(this.environment))})`,
+      );
   }
 
   /** One sentence per service that cannot be reached; empty when mail can be sent. */
   async findProblems(): Promise<string[]> {
-    const { REDIS_URL, SMTP_URL } = this.environment;
+    const { REDIS_URL } = this.environment;
+    const SMTP_URL = mailServerUrl(this.environment);
     const results = await Promise.all([
       this.problemWith(
         this.redis.ping(),

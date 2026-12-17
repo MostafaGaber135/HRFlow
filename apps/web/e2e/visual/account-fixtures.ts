@@ -35,6 +35,7 @@ function json(route: Route, status: number, body: unknown) {
 
 export function codeFlowResponse(route: Route, path: string, session: Session) {
   if (CODE_REQUESTS.includes(path)) return json(route, 202, CHALLENGE);
+  if (path === '/api/auth/code-mail') return json(route, 200, { mail: 'sent' });
   if (path === '/api/auth/password/invite') return inviteResponse(route);
   if (path === '/api/auth/password/reset') return route.fulfill({ status: 204 });
   if (path !== '/api/auth/verify-email' && path !== '/api/auth/password/verify') return undefined;

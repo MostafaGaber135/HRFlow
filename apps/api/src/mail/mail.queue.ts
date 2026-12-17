@@ -27,6 +27,11 @@ export function mailQueuePrefix({ NODE_ENV }: Pick<Environment, 'NODE_ENV'>): st
   return `hrflow:${NODE_ENV}`;
 }
 
+/** Mail servers put the recipient in their errors ("550 <name@domain> rejected"); the log keeps the rest. */
+export function withoutAddresses(text: string): string {
+  return text.replace(/[^\s<>"'(),;:@]+@[^\s<>"'(),;:]+/g, '[address]');
+}
+
 /** What the log may say about a task: ids, never addresses. */
 function describe(task: MailTask | undefined): string {
   if (!task) return 'unknown mail';
@@ -76,8 +81,9 @@ export class MailQueue implements OnApplicationBootstrap, OnApplicationShutdown 
     this.worker.on('failed', (job, error) => {
       const attempt = `attempt ${String(job?.attemptsMade ?? 0)} of ${String(TASK_OPTIONS.attempts)}`;
       this.logger.error(
-        `The ${describe(job?.data)} was not sent (${attempt}): ${describeConnectionError(error)}`,
+        `The ${describe(job?.data)} was not sent (${attempt}): ${withoutAddresses(describeConnectionError(error))}`,
       );
+      if (job?.data.kind === 'otp') void this.recordFailedCode(job.data.challengeId);
     });
   }
 
@@ -102,6 +108,15 @@ export class MailQueue implements OnApplicationBootstrap, OnApplicationShutdown 
     if (task.kind === 'check' || task.kind === 'purge') return;
     if (sent) this.logger.log(`Sent the ${describe(task)}`);
     else this.logger.warn(`No ${describe(task)}: there is nobody to send it to`);
+  }
+
+  /** The person waits for this code: the screen says the mail failed while the queue keeps trying. */
+  private async recordFailedCode(challengeId: string): Promise<void> {
+    try {
+      await this.sender.recordFailedCode(challengeId);
+    } catch (error) {
+      this.logger.error(`Could not record a failed code mail: ${describeConnectionError(error)}`);
+    }
   }
 
   private readonly onError = (error: Error): void => {

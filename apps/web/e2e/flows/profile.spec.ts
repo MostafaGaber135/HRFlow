@@ -187,3 +187,12 @@ test('lists the devices and signs the others out', async ({ page }) => {
   await expect(page.getByText('Other devices were signed out')).toBeVisible();
   expect(changes.map(({ call }) => call)).toEqual(['POST /auth/sessions/sign-out-others']);
 });
+
+test('the link in notice e-mails opens the notification switches', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/profile#notifications');
+  const table = page.locator('table#notifications');
+  await expect(table).toBeInViewport();
+  await expect(table.getByRole('switch').first()).toBeVisible();
+});

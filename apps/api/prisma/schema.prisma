@@ -467,6 +467,10 @@ model OtpChallenge {
   attempts       Int        @default(0)
   expiresAt      DateTime
   consumedAt     DateTime?
+  /// When the mail with the latest code was handed to the mail server; null while it waits or after a resend.
+  mailSentAt     DateTime?
+  /// When sending that mail last failed; the code screen then says so and offers another code.
+  mailFailedAt   DateTime?
   createdAt      DateTime   @default(now())
 
   user         User?                @relation(fields: [userId], references: [id], onDelete: Cascade)

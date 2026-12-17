@@ -42,6 +42,7 @@ export const FRAME: Record<
     automated: string;
     support: (address: string | undefined) => string;
     sentFor: (company: string) => string;
+    settings: string;
   }
 > = {
   ar: {
@@ -55,6 +56,7 @@ export const FRAME: Record<
     support: (address) =>
       address ? `للمساعدة راسلنا على ${address}` : 'للمساعدة تواصل مع مدير الشركة.',
     sentFor: (company) => `أُرسلت بخصوص حسابك في ${company}.`,
+    settings: 'إدارة إشعارات البريد',
   },
   en: {
     greeting: (name) => (name ? `Hello ${name},` : 'Hello,'),
@@ -67,5 +69,6 @@ export const FRAME: Record<
     support: (address) =>
       address ? `Need help? Write to ${address}` : 'Need help? Ask your company admin.',
     sentFor: (company) => `Sent about your account at ${company}.`,
+    settings: 'Manage e-mail notifications',
   },
 };

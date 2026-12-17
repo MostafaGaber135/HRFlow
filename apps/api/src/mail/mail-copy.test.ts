@@ -4,14 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { mailSamples, SAMPLE_CODE } from '../../tools/mail-samples.js';
 import { MAIL_TYPES, mailContent, type MailType } from './mail-copy.js';
 import { MailLinks } from './mail-links.js';
+import { mailFrame, NOTIFICATION_MAIL_TYPES } from './mail-frame.js';
 import { renderMail } from './mail-layout.js';
 
 const BASE = 'https://hr.example.test';
 const ARABIC = /[؀-ۿ]/;
 const CODE_TYPES: readonly MailType[] = ['verification', 'passwordReset', 'emailChangeCode'];
 const cases = MAIL_TYPES.flatMap((type) => LOCALES.map((locale) => ({ type, locale })));
+const FRAME = { logoUrl: `${BASE}/email/logo.png` };
 const render = (type: MailType, locale: Locale) =>
-  renderMail(mailContent(type, locale, mailSamples(locale, BASE)[type]), locale);
+  renderMail(mailContent(type, locale, mailSamples(locale, BASE)[type]), locale, FRAME);
 
 describe.each(cases)('$type in $locale', ({ type, locale }) => {
   const mail = render(type, locale);
@@ -35,10 +37,25 @@ describe.each(cases)('$type in $locale', ({ type, locale }) => {
     expect(mail.text).not.toMatch(/<[a-z]/i);
   });
 
-  it('uses no script, remote picture or foreign link', () => {
-    expect(mail.html).not.toMatch(/<script|javascript:|<link|src="http/i);
+  it('uses no script or foreign link, and no picture but the logo from the configured address', () => {
+    expect(mail.html).not.toMatch(/<script|javascript:|<link/i);
+    expect([...mail.html.matchAll(/src="([^"]+)"/g)].map(([, src]) => src)).toEqual([
+      FRAME.logoUrl,
+    ]);
     for (const [, url] of mail.html.matchAll(/href="([^"]+)"/g))
       expect(new URL(url ?? '').origin).toBe(BASE);
+  });
+
+  it('links notification mails to their switches, and only those', () => {
+    const withSettings = renderMail(
+      mailContent(type, locale, mailSamples(locale, BASE)[type]),
+      locale,
+      mailFrame({ WEB_APP_URL: BASE, APP_PUBLIC_URL: undefined, MAIL_REPLY_TO: undefined }, type),
+    );
+    const link = `${BASE}/profile#notifications`;
+    const expected = NOTIFICATION_MAIL_TYPES.has(type);
+    expect(withSettings.html.includes(`href="${link}"`)).toBe(expected);
+    expect(withSettings.text.includes(link)).toBe(expected);
   });
 
   it('shows a code left to right in both parts, or none at all', () => {
@@ -51,7 +68,11 @@ describe.each(cases)('$type in $locale', ({ type, locale }) => {
 
 it('escapes names that contain markup', () => {
   const name = '<img src=x onerror=alert(1)>';
-  const mail = renderMail(mailContent('verification', 'en', { name, code: SAMPLE_CODE }), 'en');
+  const mail = renderMail(
+    mailContent('verification', 'en', { name, code: SAMPLE_CODE }),
+    'en',
+    FRAME,
+  );
   expect(mail.html).not.toContain('<img src=x');
   expect(mail.html).toContain('&lt;img src=x');
 });

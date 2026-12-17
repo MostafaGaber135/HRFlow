@@ -77,6 +77,8 @@ export const en = {
     codeSentIfAccount: 'If {{email}} has an account, a 6-digit code is on its way.',
     verificationCode: 'Verification code',
     codeHint: 'The code works for 10 minutes. Check the spam folder too.',
+    codeMailFailed:
+      "We couldn't send the e-mail with your code. Check the address, then ask for a new code.",
     confirmCode: 'Confirm the code',
     resendCode: 'Send a new code',
     resendIn: 'New code in {{time}}',

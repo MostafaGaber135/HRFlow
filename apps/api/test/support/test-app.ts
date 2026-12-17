@@ -38,26 +38,36 @@ export interface TestApp {
   allowedOrigin: string;
   /** Every e-mail the app sent, oldest first; nothing reaches a mail server. */
   outbox: MailMessage[];
+  /** Sending to these addresses fails, as a mail server that refuses them would. */
+  failingAddresses: Set<string>;
   /** As if the minute between two codes for this address had passed. */
   skipResendWait: (email: string) => Promise<void>;
   trackCompany: (companyId: string) => void;
   close: () => Promise<void>;
 }
 
+/** Keeps every message in `outbox`; addresses in `failing` are refused, as a mail server might. */
+function fakeTransport(outbox: MailMessage[], failing: Set<string>) {
+  return {
+    verify: () => Promise.resolve(),
+    send: (message: MailMessage) => {
+      if (failing.has(message.to))
+        return Promise.reject(new Error(`550 <${message.to}>: Recipient address rejected`));
+      outbox.push(message);
+      return Promise.resolve('sent');
+    },
+  };
+}
+
 export async function createTestApp(): Promise<TestApp> {
   const outbox: MailMessage[] = [];
+  const failingAddresses = new Set<string>();
   const limits = new MemoryRateLimiterStore();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule, DiscoveryModule] })
     .overrideProvider(RATE_LIMITER_STORE)
     .useValue(limits)
     .overrideProvider(MailTransport)
-    .useValue({
-      verify: () => Promise.resolve(),
-      send: (message: MailMessage) => {
-        outbox.push(message);
-        return Promise.resolve();
-      },
-    })
+    .useValue(fakeTransport(outbox, failingAddresses))
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
   const environment = app.get<Environment>(ENVIRONMENT);
@@ -74,6 +84,7 @@ export async function createTestApp(): Promise<TestApp> {
     environment,
     allowedOrigin: environment.CORS_ALLOWED_ORIGINS[0] ?? '',
     outbox,
+    failingAddresses,
     skipResendWait: async (email) => {
       for (const purpose of OTP_PURPOSES)
         await limits.reset(otpThrottleKeys.resend(purpose, email));

@@ -204,3 +204,29 @@ test('the saved language wins after sign-in, and a new choice is saved at once',
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect.poll(() => saved.at(-1)).toEqual({ locale: 'ar' });
 });
+
+test('says when the e-mail with the code could not be sent, and starts again with a new code', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await mockApi(page);
+  let state = 'pending';
+  const answered: string[] = [];
+  await page.route('**/api/auth/code-mail', async (route) => {
+    answered.push(state);
+    const body = JSON.stringify({ mail: state });
+    await route.fulfill({ status: 200, contentType: 'application/json', body });
+    if (state === 'pending') state = 'failed';
+  });
+  await openAccountStep(page, 'forgot-code');
+  const note = page.getByRole('alert').filter({ hasText: "We couldn't send the e-mail" });
+  await expect(note).toBeHidden();
+  await page.clock.runFor(2_500);
+  await expect(note).toBeVisible();
+  expect(answered.slice(0, 2)).toEqual(['pending', 'failed']);
+  state = 'sent';
+  await page.clock.runFor(61_000);
+  await page.getByRole('button', { name: 'Send a new code' }).click();
+  await expect(note).toBeHidden();
+  expect(answered.at(-1)).toBe('sent');
+});
