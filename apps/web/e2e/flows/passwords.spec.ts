@@ -227,6 +227,6 @@ test('says when the e-mail with the code could not be sent, and starts again wit
   state = 'sent';
   await page.clock.runFor(61_000);
   await page.getByRole('button', { name: 'Send a new code' }).click();
+  await expect.poll(() => answered.at(-1)).toBe('sent');
   await expect(note).toBeHidden();
-  expect(answered.at(-1)).toBe('sent');
 });

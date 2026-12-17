@@ -11,12 +11,13 @@ interface Sent {
   body: string | null;
 }
 
-/** Every change sent to the server, in order, without the language saved on first sign-in. */
+/** Every change sent to the server, in order, without the language saved on first sign-in or the code screen's
+ *  question whether its e-mail went out (a read). */
 function changesOf(page: Page): Sent[] {
   const changes: Sent[] = [];
   page.on('request', (request) => {
     const { pathname } = new URL(request.url());
-    const mine = request.method() !== 'GET' && !/refresh|sign-in/.test(pathname);
+    const mine = request.method() !== 'GET' && !/refresh|sign-in|code-mail/.test(pathname);
     const firstLanguage = request.postData() === '{"locale":"en"}';
     if (pathname.startsWith('/api/') && mine && !firstLanguage)
       changes.push({ call: `${request.method()} ${pathname.slice(4)}`, body: request.postData() });
