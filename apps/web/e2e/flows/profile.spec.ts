@@ -105,6 +105,7 @@ test('language, theme and notifications count at once', async ({ page }) => {
   await expect(page.getByRole('switch', { name: /Leave requests to review/ })).toHaveCount(0);
   await page.getByRole('switch', { name: 'Check-in reminder · Email' }).click();
   await expect.poll(() => changes.length).toBe(1);
+  await expect(page.getByText('Choice saved')).toBeVisible();
   expect(bodyOf(changes[0])).toMatchObject({
     notifications: { attendanceReminder: { inApp: true, email: false } },
   });

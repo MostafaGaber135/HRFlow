@@ -44,6 +44,8 @@ export function Switch({ className, ...props }: ComponentProps<typeof RadixSwitc
       className={cn(
         'relative m-0 h-5.5 w-10 shrink-0 cursor-pointer rounded-full bg-border-strong transition-colors duration-150',
         'data-[state=checked]:bg-primary disabled:cursor-not-allowed disabled:opacity-55',
+        // In the dark theme a grey track beside a light-indigo one reads alike: off is an outlined, empty track.
+        'dark:data-[state=unchecked]:bg-muted dark:data-[state=unchecked]:ring-[1.5px] dark:data-[state=unchecked]:ring-border-strong dark:data-[state=unchecked]:ring-inset',
         focusRing,
         className,
       )}
@@ -53,6 +55,7 @@ export function Switch({ className, ...props }: ComponentProps<typeof RadixSwitc
         className={cn(
           'absolute start-0.5 top-0.5 block size-4.5 rounded-full bg-switch-thumb shadow-sm',
           'transition-[inset-inline-start] duration-150 data-[state=checked]:start-5',
+          'dark:data-[state=unchecked]:bg-ink-muted',
         )}
       />
     </RadixSwitch.Root>
