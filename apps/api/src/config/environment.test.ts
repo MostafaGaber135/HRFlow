@@ -41,14 +41,38 @@ describe('loadEnvironment', () => {
     ...validSource,
     NODE_ENV: 'production',
     CORS_ALLOWED_ORIGINS: 'https://hr.example.com',
+    MAIL_MODE: 'smtp',
     SMTP_URL: 'smtps://mail.example.com:465',
-    MAIL_FROM: 'HRFlow <hr@example.com>',
+    MAIL_FROM_ADDRESS: 'hr@example.com',
+    MAIL_FROM_NAME: 'HRFlow',
+    MAIL_REPLY_TO: 'support@example.com',
     WEB_APP_URL: 'https://hr.example.com',
   };
 
-  it('needs the mail server, sender and web address in production', () => {
-    const { SMTP_URL: _smtp, MAIL_FROM: _from, WEB_APP_URL: _web, ...withoutMail } = production;
-    expect(() => loadEnvironment(withoutMail)).toThrow(/SMTP_URL[^]*MAIL_FROM[^]*WEB_APP_URL/);
+  it('sends to Mailpit unless real delivery is asked for', () => {
+    const environment = loadEnvironment(validSource);
+    expect(environment.MAIL_MODE).toBe('mailpit');
+    expect(environment.MAILPIT_SMTP_URL).toBe('smtp://localhost:1025');
+  });
+
+  it('names every missing mail setting in smtp mode, without their values', () => {
+    const secretUrl = 'smtps://user:smtp-password-1@mail.example.com:465';
+    let message = '';
+    try {
+      loadEnvironment({ ...validSource, MAIL_MODE: 'smtp', SMTP_URL: secretUrl });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toMatch(/MAIL_FROM_ADDRESS[^]*MAIL_FROM_NAME[^]*MAIL_REPLY_TO/);
+    expect(message).not.toContain('SMTP_URL');
+    expect(message).not.toContain('smtp-password-1');
+    expect(() => loadEnvironment({ ...validSource, MAIL_MODE: 'smtp' })).toThrow(/SMTP_URL/);
+  });
+
+  it('needs real delivery and the web address in production', () => {
+    const { WEB_APP_URL: _web, ...withoutWeb } = production;
+    expect(() => loadEnvironment(withoutWeb)).toThrow(/WEB_APP_URL/);
+    expect(() => loadEnvironment({ ...production, MAIL_MODE: 'mailpit' })).toThrow(/MAIL_MODE/);
     expect(loadEnvironment(production).WEB_APP_URL).toBe(production.WEB_APP_URL);
   });
 

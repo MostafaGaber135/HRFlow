@@ -22,3 +22,8 @@ export type OtpCheckInput = z.infer<typeof otpCheckSchema>;
 
 export const otpResendSchema = z.object({ challengeId: z.uuid() });
 export type OtpResendInput = z.infer<typeof otpResendSchema>;
+
+/** Whether the e-mail with the latest code went out: `failed` lets the code screen say so and offer another. */
+export const OTP_MAIL_STATES = ['pending', 'sent', 'failed'] as const;
+export const otpMailStateSchema = z.object({ mail: z.enum(OTP_MAIL_STATES) });
+export type OtpMailState = z.infer<typeof otpMailStateSchema>;

@@ -61,8 +61,10 @@ async function main(): Promise<void> {
     DATABASE_URL: e2eDatabaseUrl(),
     REDIS_URL: redisUrl.href,
     WEB_APP_URL: webUrl,
-    // The tests delete what this sender sent, and nothing else, from the shared Mailpit.
-    MAIL_FROM: 'HRFlow <no-reply@e2e.test>',
+    // Always Mailpit, whatever .env says; the tests delete what this sender sent, and nothing else, from it.
+    MAIL_MODE: 'mailpit',
+    MAIL_FROM_ADDRESS: 'no-reply@e2e.test',
+    MAIL_FROM_NAME: 'HRFlow',
     CORS_ALLOWED_ORIGINS: webUrl,
     UPLOAD_DIR: join(tmpdir(), 'hrflow-e2e-uploads'),
     JOBS_ENABLED: 'true',

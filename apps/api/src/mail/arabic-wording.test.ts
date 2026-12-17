@@ -8,7 +8,7 @@ import { renderMail } from './mail-layout.js';
 
 const texts = MAIL_TYPES.map((type) => {
   const content = mailContent(type, 'ar', mailSamples('ar', 'http://localhost:5173')[type]);
-  return renderMail(content, 'ar').text;
+  return renderMail(content, 'ar', { logoUrl: 'https://hr.example.test/email/logo.png' }).text;
 });
 
 describe('Arabic e-mails', () => {

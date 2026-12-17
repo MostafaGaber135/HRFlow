@@ -20,6 +20,8 @@ import {
   type InviteCodeRequest,
   type InviteDetails,
   type InviteLookup,
+  otpMailStateSchema,
+  type OtpMailState,
 } from '@hrflow/shared';
 import { ApiRequestError, apiRequest, connectTokenSource } from '@/lib/api-client';
 import { useSessionStore } from '../session-store';
@@ -44,6 +46,11 @@ export function verifyEmail(input: OtpCheckInput): Promise<Session> {
 
 export function resendCode(input: OtpResendInput): Promise<OtpChallenge> {
   return apiRequest('/auth/resend-code', { ...send, body: input, schema: otpChallengeSchema });
+}
+
+/** Whether the e-mail with the latest code went out, failed, or still waits in the queue. */
+export function codeMailState(input: OtpResendInput): Promise<OtpMailState> {
+  return apiRequest('/auth/code-mail', { ...send, body: input, schema: otpMailStateSchema });
 }
 
 export function signOut(): Promise<undefined> {

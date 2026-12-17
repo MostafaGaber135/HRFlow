@@ -8,6 +8,8 @@ import { Redis } from 'ioredis';
 import { MailCheck } from '../src/mail/mail-check.js';
 import { MailTransport } from '../src/mail/mail-transport.js';
 import { MAIL_TYPES, mailContent } from '../src/mail/mail-copy.js';
+import { mailFrame } from '../src/mail/mail-frame.js';
+import { mailServerUrl } from '../src/mail/mail-guard.js';
 import { renderMail } from '../src/mail/mail-layout.js';
 import type { MailTask } from '../src/mail/mail-task.js';
 import { MAIL_QUEUE_NAME, mailQueuePrefix } from '../src/mail/mail.queue.js';
@@ -46,7 +48,11 @@ async function sendEveryMail(transport: MailTransport, environment: Environment)
   for (const type of MAIL_TYPES)
     for (const locale of LOCALES) {
       const data = mailSamples(locale, environment.WEB_APP_URL)[type];
-      const mail = renderMail(mailContent(type, locale, data), locale);
+      const mail = renderMail(
+        mailContent(type, locale, data),
+        locale,
+        mailFrame(environment, type),
+      );
       await transport.send({ to: RECIPIENT, ...mail });
     }
   return MAIL_TYPES.length * LOCALES.length;
@@ -58,7 +64,7 @@ async function sendTestMail(transport: MailTransport, environment: Environment):
   for (const locale of LOCALES) {
     const person = locale === 'ar' ? 'رسالة اختبار' : 'test message';
     const data = { name: person, company: 'HRFlow', url };
-    const mail = renderMail(mailContent('welcome', locale, data), locale);
+    const mail = renderMail(mailContent('welcome', locale, data), locale, mailFrame(environment));
     await transport.send({ to: RECIPIENT, ...mail });
   }
   return LOCALES.length;
@@ -76,7 +82,9 @@ async function main(): Promise<void> {
     const problems = await new MailCheck(environment, redis, transport).findProblems();
     if (problems.length > 0) throw new Error(problems.join('\n'));
     console.warn(`OK    queue: Redis at ${hostOf(environment.REDIS_URL)}`);
-    console.warn(`OK    mail server: SMTP at ${hostOf(environment.SMTP_URL)}`);
+    console.warn(
+      `OK    mail server: ${environment.MAIL_MODE} at ${hostOf(mailServerUrl(environment))}`,
+    );
     const send = process.argv.includes('--all') ? sendEveryMail : sendTestMail;
     const count = await send(transport, environment);
     console.warn(

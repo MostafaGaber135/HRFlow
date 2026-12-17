@@ -5,6 +5,7 @@ import {
   type NotificationTopic,
   type PermissionKey,
 } from '@hrflow/shared';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Switch } from '@/components/ui/checkbox';
 import { notify } from '@/components/ui/toast';
@@ -73,6 +74,18 @@ function useNotificationChoices(saved: NotificationPreferences) {
   return { shown, change, saving: save.isPending };
 }
 
+/** E-mailed notices link here ("Manage e-mail notifications": /profile#notifications). */
+const SECTION_ID = 'notifications';
+
+/** The page loads after the browser looked for the anchor, so the table brings itself into view. */
+function useLinkedFromMail() {
+  const ref = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    if (window.location.hash === `#${SECTION_ID}`) ref.current?.scrollIntoView({ block: 'start' });
+  }, []);
+  return ref;
+}
+
 export function NotificationTable({ saved }: { saved: NotificationPreferences }) {
   const { t } = useTranslation('profile');
   const { user } = useSignedInUser();
@@ -80,8 +93,9 @@ export function NotificationTable({ saved }: { saved: NotificationPreferences })
   const topics = NOTIFICATION_TOPICS.filter((topic) =>
     canAny(user.permissions, TOPIC_PERMISSIONS[topic]),
   );
+  const table = useLinkedFromMail();
   return (
-    <table className="w-full border-collapse text-ui">
+    <table ref={table} id={SECTION_ID} className="w-full scroll-mt-6 border-collapse text-ui">
       <thead>
         <tr className="text-caption text-ink-muted">
           <th className="py-2 text-start font-semibold">{t('notifications')}</th>

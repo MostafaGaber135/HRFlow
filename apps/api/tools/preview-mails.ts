@@ -1,9 +1,9 @@
 // `pnpm mail:preview`: writes every e-mail in Arabic and English to apps/api/mail-preview (HTML and plain text)
 // with an index page, so they can be looked at without sending anything.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { LOCALES, type Locale } from '@hrflow/shared';
-import { LOGO_CID, LOGO_PNG_BASE64 } from '../src/mail/logo.js';
+import { LOGO_PATH, mailFrame } from '../src/mail/mail-frame.js';
 import { MAIL_TYPES, mailContent, type MailType } from '../src/mail/mail-copy.js';
 import { escapeHtml, renderMail } from '../src/mail/mail-layout.js';
 import { mailSamples } from './mail-samples.js';
@@ -11,15 +11,19 @@ import { mailSamples } from './mail-samples.js';
 const FOLDER = resolve('mail-preview');
 const WEB_APP_URL = 'http://localhost:5173';
 
-/** Browsers cannot read a message's attachments, so the logo is put into the page. */
+const LOGO_FILE = resolve('../web/public', `.${LOGO_PATH}`);
+const SETTINGS = { WEB_APP_URL, APP_PUBLIC_URL: undefined, MAIL_REPLY_TO: 'support@example.test' };
+const LOGO_URL = mailFrame(SETTINGS).logoUrl;
+
+/** The preview opens from disk, so the logo is put into the page instead of loaded from the web app. */
 const withLogo = (html: string) =>
-  html.replaceAll(`cid:${LOGO_CID}`, `data:image/png;base64,${LOGO_PNG_BASE64}`);
+  html.replaceAll(LOGO_URL, `data:image/png;base64,${readFileSync(LOGO_FILE).toString('base64')}`);
 
 function write(type: MailType, locale: Locale): string {
   const mail = renderMail(
     mailContent(type, locale, mailSamples(locale, WEB_APP_URL)[type]),
     locale,
-    'support@example.test',
+    mailFrame(SETTINGS, type),
   );
   const file = `${type}.${locale}`;
   writeFileSync(join(FOLDER, `${file}.html`), withLogo(mail.html));

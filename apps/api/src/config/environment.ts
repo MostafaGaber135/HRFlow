@@ -21,11 +21,21 @@ const commaSeparatedUrls = z
 /** Marks the values of .env.example that everyone can read. */
 const SAMPLE_SECRET_MARK = 'CHANGE_ME';
 
-const DEFAULT_SMTP_URL = 'smtp://localhost:1025';
-const DEFAULT_MAIL_FROM = 'HRFlow <no-reply@hrflow.local>';
+const DEFAULT_MAILPIT_URL = 'smtp://localhost:1025';
+const DEFAULT_MAIL_FROM_ADDRESS = 'no-reply@hrflow.local';
+const DEFAULT_MAIL_FROM_NAME = 'HRFlow';
 const DEFAULT_WEB_APP_URL = 'http://localhost:5173';
-/** Their development defaults would lose mail or send people to the wrong site in production. */
-const REQUIRED_IN_PRODUCTION = ['SMTP_URL', 'MAIL_FROM', 'WEB_APP_URL'] as const;
+/** Their development defaults would send people to the wrong site in production. */
+const REQUIRED_IN_PRODUCTION = ['WEB_APP_URL'] as const;
+/** Real delivery needs all of these; the API names the missing ones and does not start. */
+const REQUIRED_FOR_SMTP = [
+  'SMTP_URL',
+  'MAIL_FROM_ADDRESS',
+  'MAIL_FROM_NAME',
+  'MAIL_REPLY_TO',
+] as const;
+
+const optionalEmail = z.union([z.literal('').transform(() => undefined), z.email()]).optional();
 
 export const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -45,11 +55,18 @@ export const environmentSchema = z.object({
     .default(DEFAULT_REFRESH_TOKEN_TTL_DAYS),
   CORS_ALLOWED_ORIGINS: commaSeparatedUrls,
   UPLOAD_DIR: z.string().min(1),
-  /** Mail server for invites and password resets. The default is Mailpit from docker-compose.yml. */
-  SMTP_URL: z.url({ protocol: /^smtps?$/ }).default(DEFAULT_SMTP_URL),
-  MAIL_FROM: z.string().min(1).default(DEFAULT_MAIL_FROM),
-  /** Where replies and questions go. Without it the messages point to the company admin. */
-  MAIL_SUPPORT_ADDRESS: z.union([z.literal('').transform(() => undefined), z.email()]).optional(),
+  /** `mailpit` (default): every e-mail goes to Mailpit, nothing leaves the computer. `smtp`: real delivery. */
+  MAIL_MODE: z.enum(['mailpit', 'smtp']).default('mailpit'),
+  /** Mailpit's SMTP address (docker-compose.yml); used only in mailpit mode. */
+  MAILPIT_SMTP_URL: z.url({ protocol: /^smtps?$/ }).default(DEFAULT_MAILPIT_URL),
+  /** The provider's SMTP address with its user and password; used only in smtp mode. Never logged. */
+  SMTP_URL: z
+    .union([z.literal('').transform(() => undefined), z.url({ protocol: /^smtps?$/ })])
+    .optional(),
+  MAIL_FROM_ADDRESS: z.email().default(DEFAULT_MAIL_FROM_ADDRESS),
+  MAIL_FROM_NAME: z.string().trim().min(1).default(DEFAULT_MAIL_FROM_NAME),
+  /** Where replies and questions go; also named in the footer. Without it the messages point to the company admin. */
+  MAIL_REPLY_TO: optionalEmail,
   /** Days an invite link works. The invite e-mail says so; sending a new invite starts the days again. */
   INVITE_TTL_DAYS: z.coerce
     .number()
@@ -59,6 +76,10 @@ export const environmentSchema = z.object({
     .default(DEFAULT_INVITE_TTL_DAYS),
   /** Address of the web app, used in e-mailed links. Never taken from a request's Host header. */
   WEB_APP_URL: z.url({ protocol: /^https?$/ }).default(DEFAULT_WEB_APP_URL),
+  /** Where mail programs load the logo from (APP_PUBLIC_URL/email/logo.png); the web app's address by default. */
+  APP_PUBLIC_URL: z
+    .union([z.literal('').transform(() => undefined), z.url({ protocol: /^https?$/ })])
+    .optional(),
   /** Runs the background jobs in this process. Turn off on servers that should only answer requests. */
   JOBS_ENABLED: z.stringbool().default(true),
   /** Reverse proxies in front of the API; client IPs for rate limits are read through this many hops. */
@@ -77,11 +98,23 @@ function isSafeAddress(address: string): boolean {
   return protocol === 'https:' || hostname === 'localhost';
 }
 
+/** Real delivery without a server, sender or reply address would fail later and quietly; it fails here instead. */
+function smtpProblems(source: NodeJS.ProcessEnv, environment: Environment): string[] {
+  if (environment.MAIL_MODE !== 'smtp') return [];
+  return REQUIRED_FOR_SMTP.filter((name) => !source[name]?.trim()).map(
+    (name) => `${name}: required when MAIL_MODE=smtp`,
+  );
+}
+
 /** What development allows and production must not. Names the variables, never their values. */
 function assertProductionReady(source: NodeJS.ProcessEnv, environment: Environment): void {
   const problems = REQUIRED_IN_PRODUCTION.filter((name) => !source[name]).map(
     (name) => `${name}: required`,
   );
+  if (environment.MAIL_MODE !== 'smtp')
+    problems.push('MAIL_MODE: must be smtp, or no e-mail reaches anyone');
+  if (environment.APP_PUBLIC_URL && !isSafeAddress(environment.APP_PUBLIC_URL))
+    problems.push('APP_PUBLIC_URL: must use https');
   if (environment.JWT_ACCESS_SECRET.includes(SAMPLE_SECRET_MARK))
     problems.push('JWT_ACCESS_SECRET: still the sample value');
   if (!isSafeAddress(environment.WEB_APP_URL)) problems.push('WEB_APP_URL: must use https');
@@ -98,6 +131,9 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): Enviro
   if (!result.success) {
     throw new Error(`Invalid environment configuration:\n${describeIssues(result.error)}`);
   }
+  const mailProblems = smtpProblems(source, result.data);
+  if (mailProblems.length > 0)
+    throw new Error(`Invalid mail configuration:\n  - ${mailProblems.join('\n  - ')}`);
   if (result.data.NODE_ENV === 'production') assertProductionReady(source, result.data);
   return result.data;
 }

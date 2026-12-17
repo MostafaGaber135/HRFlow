@@ -25,6 +25,7 @@ import {
   type SignInInput,
   type SignInResult,
   type SignUpInput,
+  type OtpMailState,
 } from '@hrflow/shared';
 import type { Request, Response } from 'express';
 import { ApiException } from '../common/api-exception.js';
@@ -98,6 +99,16 @@ export class AuthController {
     const challenge = await this.otp.reopen(challengeId, clientIpOf(request));
     await this.mails.add({ kind: 'otp', challengeId });
     return challenge;
+  }
+
+  /** Whether the e-mail with the code went out. Says nothing about the address: unknown ones read as sent. */
+  @Public()
+  @Post('code-mail')
+  @HttpCode(HttpStatus.OK)
+  codeMail(
+    @Body(new ZodValidationPipe(otpResendSchema)) { challengeId }: OtpResendInput,
+  ): Promise<OtpMailState> {
+    return this.otp.mailState(challengeId);
   }
 
   @Public()

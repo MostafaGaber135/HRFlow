@@ -10,6 +10,7 @@ import {
   type Locale,
   type OtpChallenge as OtpChallengeView,
   type OtpCheckInput,
+  type OtpMailState,
 } from '@hrflow/shared';
 import { digestOf } from '../auth/token-hash.js';
 import { ApiException } from '../common/api-exception.js';
@@ -90,7 +91,30 @@ export class OtpService {
     });
     if (!challenge) throw new ApiException('OTP_EXPIRED');
     await this.assertMaySend(challenge.purpose, challenge.email, clientIp);
+    await this.prisma.otpChallenge.update({
+      where: { id: challengeId },
+      data: { mailSentAt: null, mailFailedAt: null },
+    });
     return { challengeId, resendInSeconds: OTP_RESEND_SECONDS };
+  }
+
+  /** Records what happened to the mail with the latest code; a later success clears a failure. */
+  async markMail(challengeId: string, outcome: 'sent' | 'failed'): Promise<void> {
+    const now = new Date();
+    await this.prisma.otpChallenge.updateMany({
+      where: { id: challengeId },
+      data: outcome === 'sent' ? { mailSentAt: now, mailFailedAt: null } : { mailFailedAt: now },
+    });
+  }
+
+  async mailState(challengeId: string): Promise<OtpMailState> {
+    const challenge = await this.prisma.otpChallenge.findUnique({
+      where: { id: challengeId },
+      select: { mailSentAt: true, mailFailedAt: true, consumedAt: true },
+    });
+    if (!challenge || challenge.consumedAt) throw new ApiException('OTP_EXPIRED');
+    if (challenge.mailSentAt) return { mail: 'sent' };
+    return { mail: challenge.mailFailedAt ? 'failed' : 'pending' };
   }
 
   /** Makes a fresh code for a challenge and returns it once, for the mail. Null when it was used meanwhile. */
