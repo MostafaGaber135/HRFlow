@@ -3,6 +3,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -75,6 +76,28 @@ export class EmployeesController {
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<void> {
     return this.employees.sendPasswordLink(id, actor);
+  }
+
+  /** A new invite e-mail; the link in the previous one stops working. */
+  @Post(':id/invite')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions('pp.edit')
+  resendInvite(
+    @Param('id', idPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<void> {
+    return this.employees.resendInvite(id, actor);
+  }
+
+  /** Removes someone who has not accepted their invite yet. */
+  @Delete(':id/invite')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions('pp.edit')
+  cancelInvite(
+    @Param('id', idPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<void> {
+    return this.employees.cancelInvite(id, actor);
   }
 
   @Post(':id/deactivate')

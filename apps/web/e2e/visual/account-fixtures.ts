@@ -10,8 +10,24 @@ export const CHALLENGE: OtpChallenge = {
   resendInSeconds: 60,
 };
 const PASS = 'one-time-pass-from-the-code-step';
+/** Shaped like a real invite token (43 base64url characters); the mocked API knows it. */
+export const INVITE_TOKEN = 'sample-invite-token-sample-invite-token-sam';
+export const INVITED_EMAIL = 'mona.ibrahim@nile-tech.example';
 
-const CODE_REQUESTS = ['/api/auth/sign-up', '/api/auth/password/forgot', '/api/auth/resend-code'];
+const CODE_REQUESTS = [
+  '/api/auth/sign-up',
+  '/api/auth/password/forgot',
+  '/api/auth/password/invite/code',
+  '/api/auth/resend-code',
+];
+
+/** The invite's address, or LINK_INVALID for any other token. */
+function inviteResponse(route: Route) {
+  const { token } = route.request().postDataJSON() as { token: string };
+  if (token !== INVITE_TOKEN)
+    return json(route, 410, { error: 'Link expired.', code: 'LINK_INVALID' });
+  return json(route, 200, { email: INVITED_EMAIL, expiresAt: '2026-12-20T09:00:00.000Z' });
+}
 
 function json(route: Route, status: number, body: unknown) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -19,6 +35,7 @@ function json(route: Route, status: number, body: unknown) {
 
 export function codeFlowResponse(route: Route, path: string, session: Session) {
   if (CODE_REQUESTS.includes(path)) return json(route, 202, CHALLENGE);
+  if (path === '/api/auth/password/invite') return inviteResponse(route);
   if (path === '/api/auth/password/reset') return route.fulfill({ status: 204 });
   if (path !== '/api/auth/verify-email' && path !== '/api/auth/password/verify') return undefined;
   const { code } = route.request().postDataJSON() as { code: string };

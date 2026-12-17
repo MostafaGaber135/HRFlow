@@ -76,13 +76,13 @@ test('opening the drawer before departments and roles have loaded still adds the
     return route.fulfill({ json: SAMPLE_FORM_OPTIONS });
   });
   await page.goto('/admin/employees');
-  await page.getByRole('button', { name: 'Add employee' }).first().click();
-  const drawer = page.getByRole('dialog', { name: 'Add employee' });
-  await expect(drawer.getByRole('button', { name: 'Add employee' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Add and invite employee' }).first().click();
+  const drawer = page.getByRole('dialog', { name: 'Add and invite employee' });
+  await expect(drawer.getByRole('button', { name: 'Add and send invite' })).toBeDisabled();
   finishLoading();
   await drawer.getByRole('textbox', { name: 'Full name (Arabic)' }).fill('منى إبراهيم');
   await drawer.getByRole('textbox', { name: 'Email' }).fill('mona.new@nile-tech.example');
-  await drawer.getByRole('button', { name: 'Add employee' }).click();
+  await drawer.getByRole('button', { name: 'Add and send invite' }).click();
   await expect.poll(() => sent.length).toBe(1);
   const employeeRole = SAMPLE_FORM_OPTIONS.roles.find((role) => role.key === 'employee');
   expect(sent[0]?.body).toMatchObject({ roleId: employeeRole?.id });
@@ -92,10 +92,10 @@ test('adding validates the drawer, then sends the form and confirms', async ({ p
   await mockApi(page, 'admin');
   const sent = await recordWrites(page);
   await page.goto('/admin/employees');
-  await page.getByRole('button', { name: 'Add employee' }).first().click();
-  const drawer = page.getByRole('dialog', { name: 'Add employee' });
+  await page.getByRole('button', { name: 'Add and invite employee' }).first().click();
+  const drawer = page.getByRole('dialog', { name: 'Add and invite employee' });
   await drawer.getByRole('textbox', { name: 'Email' }).fill('not-an-email');
-  await drawer.getByRole('button', { name: 'Add employee' }).click();
+  await drawer.getByRole('button', { name: 'Add and send invite' }).click();
   await expect(drawer.getByText('Enter a name.')).toBeVisible();
   await expect(drawer.getByText('Enter a valid email address.')).toBeVisible();
   expect(sent).toEqual([]);
@@ -103,7 +103,7 @@ test('adding validates the drawer, then sends the form and confirms', async ({ p
   await drawer.getByRole('textbox', { name: 'Full name (Arabic)' }).fill('منى إبراهيم');
   await drawer.getByRole('textbox', { name: 'Email' }).fill('mona.new@nile-tech.example');
   await drawer.getByRole('combobox', { name: 'Department' }).selectOption({ label: 'Sales' });
-  await drawer.getByRole('button', { name: 'Add employee' }).click();
+  await drawer.getByRole('button', { name: 'Add and send invite' }).click();
   await expect(page.getByText('Employee added')).toBeVisible();
   await expect(drawer).toHaveCount(0);
   const body = sent[0]?.body as EmployeeInput;
@@ -195,4 +195,73 @@ test('your own row offers no Deactivate, and the drawer locks your role and acti
     .getByRole('button', { name: 'Actions' })
     .click();
   await expect(page.getByRole('menuitem', { name: 'Deactivate' })).toBeVisible();
+});
+
+/** The list with the last person still invited (link valid) and the one before with an expired invite. */
+async function withInvites(page: Page): Promise<{ invited: EmployeeRow; expired: EmployeeRow }> {
+  const items = SAMPLE_EMPLOYEE_LIST.items.slice(0, 4);
+  const invited = { ...(items[2] as EmployeeRow), status: 'invited' as const };
+  invited.inviteExpiresAt = '2099-12-20T09:00:00.000Z';
+  const expired = { ...(items[3] as EmployeeRow), status: 'invited' as const };
+  expired.inviteExpiresAt = '2020-01-01T09:00:00.000Z';
+  const list = { items: [items[0], items[1], invited, expired], total: 4, companyTotal: 4 };
+  await page.route('**/api/employees', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: list }) : route.fallback(),
+  );
+  return { invited, expired };
+}
+
+test('an invited person shows as invited, with until when the invite works', async ({ page }) => {
+  await mockApi(page, 'admin');
+  const { invited, expired } = await withInvites(page);
+  await page.goto('/admin/employees');
+  const row = page.getByRole('row', { name: new RegExp(invited.name.en) });
+  await expect(row.getByText('Invited', { exact: true })).toBeVisible();
+  await expect(row.getByText('Invite expires 20 Dec 2099')).toBeVisible();
+  const late = page.getByRole('row', { name: new RegExp(expired.name.en) });
+  await expect(late.getByText('Invite expired')).toBeVisible();
+  await expect(
+    page.getByRole('row', { name: new RegExp(first.name.en) }).getByText('Active'),
+  ).toBeVisible();
+});
+
+test('resends or cancels an invite from the row menu', async ({ page }) => {
+  await mockApi(page, 'admin');
+  const { invited } = await withInvites(page);
+  const sent = await recordWrites(page);
+  await page.goto('/admin/employees');
+  const row = page.getByRole('row', { name: new RegExp(invited.name.en) });
+  await row.getByRole('button', { name: 'Actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Reset password' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Resend invite' }).click();
+  await expect(
+    page.getByText('A new invite was sent. The old link no longer works.'),
+  ).toBeVisible();
+  await row.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Cancel invite' }).click();
+  const dialog = page.getByRole('alertdialog', {
+    name: `Cancel the invite for ${invited.name.en}?`,
+  });
+  await dialog.getByRole('button', { name: 'Keep invite' }).click();
+  expect(sent.map(({ method }) => method)).toEqual(['POST']);
+  await row.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Cancel invite' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel invite' }).click();
+  await expect(page.getByText('Invite cancelled')).toBeVisible();
+  const path = `/api/employees/${invited.id}/invite`;
+  expect(sent).toEqual([
+    { method: 'POST', path, body: null },
+    { method: 'DELETE', path, body: null },
+  ]);
+});
+
+test('filters by the invited status', async ({ page }) => {
+  await mockApi(page, 'admin');
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/employees?')) asked.push(new URL(request.url()).search);
+  });
+  await page.goto('/admin/employees');
+  await page.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Invited' });
+  await expect.poll(() => asked).toContain('?status=invited');
 });

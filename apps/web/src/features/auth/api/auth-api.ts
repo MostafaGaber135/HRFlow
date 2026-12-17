@@ -16,6 +16,10 @@ import {
   type SignInInput,
   type SignInResult,
   type SignUpInput,
+  inviteDetailsSchema,
+  type InviteCodeRequest,
+  type InviteDetails,
+  type InviteLookup,
 } from '@hrflow/shared';
 import { ApiRequestError, apiRequest, connectTokenSource } from '@/lib/api-client';
 import { useSessionStore } from '../session-store';
@@ -48,6 +52,19 @@ export function signOut(): Promise<undefined> {
 
 export function requestPasswordCode(input: ForgotPasswordInput): Promise<OtpChallenge> {
   return apiRequest('/auth/password/forgot', { ...send, body: input, schema: otpChallengeSchema });
+}
+
+/** Whose invite a link is; answers LINK_INVALID once it was replaced, used or expired. */
+export function lookUpInvite(input: InviteLookup): Promise<InviteDetails> {
+  return apiRequest('/auth/password/invite', { ...send, body: input, schema: inviteDetailsSchema });
+}
+
+export function requestInviteCode(input: InviteCodeRequest): Promise<OtpChallenge> {
+  return apiRequest('/auth/password/invite/code', {
+    ...send,
+    body: input,
+    schema: otpChallengeSchema,
+  });
 }
 
 export function confirmPasswordCode(input: OtpCheckInput): Promise<PasswordPass> {

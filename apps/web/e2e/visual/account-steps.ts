@@ -1,6 +1,6 @@
 // Walks the account pages to one of their steps, in either language, for pictures, layout and accessibility.
 import { expect, type Page } from '@playwright/test';
-import { SAMPLE_CODE, WRONG_CODE } from './account-fixtures';
+import { INVITE_TOKEN, SAMPLE_CODE, WRONG_CODE } from './account-fixtures';
 
 export const ACCOUNT_STEPS = [
   'forgot-email',
@@ -34,8 +34,11 @@ async function openSignUpCode(page: Page): Promise<void> {
 
 export async function openAccountStep(page: Page, step: AccountStep): Promise<void> {
   if (step === 'sign-up-code') return openSignUpCode(page);
-  const path = step === 'invite-email' ? '/accept-invite' : '/forgot-password';
-  await page.goto(`${path}#${encodeURIComponent(EMAIL)}`);
+  await page.goto(
+    step === 'invite-email'
+      ? `/accept-invite#${INVITE_TOKEN}`
+      : `/forgot-password#${encodeURIComponent(EMAIL)}`,
+  );
   await expect(page.locator('input[name=email]')).toHaveValue(EMAIL);
   if (step.endsWith('email')) return;
   await submit(page);

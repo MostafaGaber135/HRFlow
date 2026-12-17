@@ -57,7 +57,7 @@ it('escapes names that contain markup', () => {
 });
 
 it('builds links from the configured address only and keeps e-mail addresses out of the request', () => {
-  const url = new URL(new MailLinks(BASE).pageFor('/accept-invite', 'a+b@example.test'));
+  const url = new URL(new MailLinks(BASE).pageFor('/forgot-password', 'a+b@example.test'));
   expect(url.origin).toBe(BASE);
   expect(url.search).toBe('');
   expect(decodeURIComponent(url.hash.slice(1))).toBe('a+b@example.test');

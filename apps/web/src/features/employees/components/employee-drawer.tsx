@@ -1,5 +1,5 @@
 // The add/edit drawer from the prototype: Arabic and English names, email, mobile, department and role side
-// by side, hire date and the "Active account" switch; Cancel and Add employee / Save in the footer.
+// by side, hire date and the "Active account" switch; Cancel and "Add and send invite" / Save in the footer.
 import type { EmployeeFormOptions, EmployeeInput, EmployeeRow } from '@hrflow/shared';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';

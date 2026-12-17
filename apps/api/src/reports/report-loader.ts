@@ -25,7 +25,11 @@ async function loadFacts(
   { from, to, lastFinishedDay, calendar }: ReportPeriod,
   departmentId: string | undefined,
 ): Promise<ReportFacts> {
-  const inDepartment = { status: 'active' as const, ...(departmentId ? { departmentId } : {}) };
+  // Invited people have not started using HRFlow yet, so their days are not counted.
+  const inDepartment = {
+    ...{ status: 'active' as const, awaitingPassword: false },
+    ...(departmentId ? { departmentId } : {}),
+  };
   const range = { gte: asDbDate(from), lte: asDbDate(to) };
   const [people, records, leaves] = await Promise.all([
     db.user.findMany({

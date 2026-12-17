@@ -136,7 +136,7 @@ describe('adding and editing', () => {
     const row = created.body as EmployeeRow;
     expect(row).toMatchObject({
       name: { ar: body.nameAr, en: body.nameAr },
-      status: 'active',
+      status: 'invited',
       joinedOn: '2026-12-14',
       phone: '+201100000010',
     });

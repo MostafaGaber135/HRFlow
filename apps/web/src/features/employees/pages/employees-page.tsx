@@ -1,5 +1,5 @@
 // Screen 16, Employees (needs pp.edit for the menu item; the API checks every call): page header with
-// "Add employee", the filters and table card with its states, the add/edit drawer and the deactivate dialog.
+// "Add and invite employee", the filters and table card with its states, the add/edit drawer and the deactivate dialog.
 import type { EmployeeRow } from '@hrflow/shared';
 import { Plus, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -29,6 +29,7 @@ import {
   type RowActions,
 } from '../components/employees-table';
 import { useEmployeeFilters } from '../hooks/use-employee-filters';
+import { CancelInviteDialog, useInviteActions } from '../hooks/use-invite-actions';
 
 function PageHeader({ onAdd }: { onAdd?: () => void }) {
   const { t } = useTranslation('employees');
@@ -76,7 +77,7 @@ function useToggleActive() {
     );
   };
   const onToggleActive = (employee: EmployeeRow) => {
-    if (employee.status === 'active') setConfirming(employee);
+    if (employee.status !== 'inactive') setConfirming(employee);
     else run(employee, true);
   };
   const confirm = () => {
@@ -146,6 +147,20 @@ function EmployeesCardBody({ filters, onAdd, actions }: CardBodyProps) {
   return <EmployeesTable list={employees.data} actions={actions} />;
 }
 
+function useRowActions(
+  onEdit: (employee: EmployeeRow) => void,
+  toggle: ReturnType<typeof useToggleActive>,
+  invites: ReturnType<typeof useInviteActions>,
+): RowActions {
+  return {
+    onEdit,
+    onToggleActive: toggle.onToggleActive,
+    onResetPassword: useResetPassword(),
+    onResendInvite: invites.onResendInvite,
+    onCancelInvite: invites.onCancelInvite,
+  };
+}
+
 export function EmployeesPage() {
   const { t } = useTranslation('employees');
   const canEdit = useCan('pp.edit');
@@ -153,16 +168,13 @@ export function EmployeesPage() {
   const options = useEmployeeFormOptions();
   const [editing, setEditing] = useState<EmployeeRow | null | undefined>(undefined);
   const toggle = useToggleActive();
+  const invites = useInviteActions();
   const onAdd = canEdit
     ? () => {
         setEditing(null);
       }
     : undefined;
-  const actions: RowActions = {
-    onEdit: setEditing,
-    onToggleActive: toggle.onToggleActive,
-    onResetPassword: useResetPassword(),
-  };
+  const actions = useRowActions(setEditing, toggle, invites);
   return (
     <>
       <PageHeader onAdd={onAdd} />
@@ -183,6 +195,7 @@ export function EmployeesPage() {
         }}
       />
       <DeactivateDialog toggle={toggle} />
+      <CancelInviteDialog actions={invites} />
     </>
   );
 }

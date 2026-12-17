@@ -25,7 +25,8 @@ export const ATTENDANCE_STATUSES = [
 export const attendanceStatusSchema = z.enum(ATTENDANCE_STATUSES);
 export type AttendanceStatus = z.infer<typeof attendanceStatusSchema>;
 
-export const EMPLOYEE_STATUSES = ['active', 'inactive'] as const;
+/** "invited": added by an admin and has not accepted the invite yet, so cannot sign in. */
+export const EMPLOYEE_STATUSES = ['active', 'invited', 'inactive'] as const;
 export const employeeStatusSchema = z.enum(EMPLOYEE_STATUSES);
 export type EmployeeStatus = z.infer<typeof employeeStatusSchema>;
 

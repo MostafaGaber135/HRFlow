@@ -59,6 +59,29 @@ async function passFor(email: string): Promise<string> {
   return (answer.body as PasswordPass).token;
 }
 
+const INVITE_LINK = /accept-invite#([A-Za-z0-9_-]{43})/;
+
+/** The token in the latest (or nth) invite mailed to an address. */
+async function inviteToken(email: string, nth = 1): Promise<string> {
+  return vi.waitFor(() => {
+    const links = mailsTo(email).flatMap(({ text }) => INVITE_LINK.exec(text)?.[1] ?? []);
+    expect(links.length).toBeGreaterThanOrEqual(nth);
+    return links[nth - 1] ?? '';
+  }, 5000);
+}
+
+/** What an invited person does: opens the link, asks for a code and exchanges it for a pass. */
+async function invitePassFor(email: string, token?: string): Promise<string> {
+  const link = token ?? (await inviteToken(email));
+  const codes = codesSentTo(testApp, email).length;
+  await testApp.skipResendWait(email);
+  const asked = await post('/api/auth/password/invite/code', { token: link }).expect(202);
+  const code = await codeFor(testApp, email, codes + 1);
+  const { challengeId } = asked.body as OtpChallenge;
+  const answer = await post('/api/auth/password/verify', { challengeId, code }).expect(200);
+  return (answer.body as PasswordPass).token;
+}
+
 /** Lets every mail queued so far be handled: a later one to another address has arrived. */
 async function queueDrained(): Promise<void> {
   await signUpCompany(testApp);
@@ -187,7 +210,8 @@ describe('mails sent by an admin', () => {
     const invite = await mailTo(testApp, input.email, /accept-invite#/);
     expect(invite.html).toContain('منى &lt;b&gt;سعيد&lt;/b&gt;');
     expect(invite.html).not.toContain('<b>سعيد</b>');
-    await reset(await passFor(input.email)).expect(204);
+    expect(invite.text).toContain('هذه الدعوة صالحة لمدة 3 أيام');
+    await reset(await invitePassFor(input.email)).expect(204);
     const session = (await signIn(input.email, NEW_PASSWORD).expect(200)).body as Session;
     expect(session.user).toMatchObject({ id: employee.id, locale: 'ar' });
     const actions = await testApp.prisma.auditLog.findMany({
@@ -222,7 +246,7 @@ describe('mails sent by an admin', () => {
   it('cancels a confirmed code when the address changes and invites the new address', async () => {
     const input = await employeeInput();
     const employee = await add(input);
-    const old = await passFor(input.email);
+    const old = await invitePassFor(input.email);
     const moved = { ...input, email: uniqueEmail('moved') };
     await testApp.http
       .patch(`/api/employees/${employee.id}`)
@@ -231,7 +255,7 @@ describe('mails sent by an admin', () => {
       .expect(200);
     await reset(old).expect(410);
     await mailTo(testApp, moved.email, /accept-invite#/);
-    await reset(await passFor(moved.email)).expect(204);
+    await reset(await invitePassFor(moved.email)).expect(204);
   });
 
   it('asks for a new password on request, or invites again while there is none yet', async () => {
@@ -245,7 +269,7 @@ describe('mails sent by an admin', () => {
     await vi.waitFor(() => {
       expect(invites()).toHaveLength(2);
     });
-    await reset(await passFor(input.email)).expect(204);
+    await reset(await invitePassFor(input.email, await inviteToken(input.email, 2))).expect(204);
     await send();
     const mail = await mailTo(testApp, input.email, /forgot-password#/);
     expect(mail.text).not.toMatch(/^\d{6}$/m);
@@ -264,5 +288,122 @@ describe('mails sent by an admin', () => {
       .post(path(employee.id))
       .set({ Authorization: `Bearer ${other.session.accessToken}` })
       .expect(404);
+  });
+});
+
+describe('invites', () => {
+  const asAdmin = () => ({ Authorization: `Bearer ${company.session.accessToken}` });
+  const lookUp = (token: string) => post('/api/auth/password/invite', { token });
+
+  async function invite(): Promise<{ employee: EmployeeRow; email: string; token: string }> {
+    const options = (
+      await testApp.http.get('/api/employees/form-options').set(asAdmin()).expect(200)
+    ).body as EmployeeFormOptions;
+    const email = uniqueEmail('invite');
+    const input: EmployeeInput = {
+      ...{ nameAr: 'منى سعيد', nameEn: 'Mona Said', email, phone: '', joinedOn: '2026-12-01' },
+      departmentId: options.departments[0]?.id ?? '',
+      roleId: options.roles.find((role) => role.key === 'employee')?.id ?? '',
+      active: true,
+    };
+    const response = await testApp.http.post('/api/employees').set(asAdmin()).send(input);
+    const employee = response.body as EmployeeRow;
+    return { employee, email, token: await inviteToken(email) };
+  }
+  const resend = (id: string) => testApp.http.post(`/api/employees/${id}/invite`).set(asAdmin());
+  const cancel = (id: string) => testApp.http.delete(`/api/employees/${id}/invite`).set(asAdmin());
+
+  it('shows as invited, with an expiry the configured days ahead, until accepted', async () => {
+    const { employee, email, token } = await invite();
+    expect(employee.status).toBe('invited');
+    const days = (Date.parse(employee.inviteExpiresAt ?? '') - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(2.99);
+    expect(days).toBeLessThan(3.01);
+    const found = (await lookUp(token).expect(200)).body as { email: string; expiresAt: string };
+    expect(found).toEqual({ email, expiresAt: employee.inviteExpiresAt });
+    const list = (q: string) =>
+      testApp.http.get(`/api/employees?status=${q}`).set(asAdmin()).expect(200);
+    expect((await list('invited')).body).toMatchObject({ total: 1 });
+    expect((await list('active')).body).toMatchObject({ total: 1 });
+    await reset(await invitePassFor(email, token)).expect(204);
+    expect((await list('invited')).body).toMatchObject({ total: 0 });
+    expect((await list('active')).body).toMatchObject({ total: 2 });
+    await lookUp(token).expect(410);
+  });
+
+  it('cannot sign in or get a reset code before accepting', async () => {
+    const { email } = await invite();
+    await signIn(email, TEST_PASSWORD).expect(401);
+    const codes = codesSentTo(testApp, email).length;
+    await forgot(email).expect(202);
+    await queueDrained();
+    expect(codesSentTo(testApp, email)).toHaveLength(codes);
+  });
+
+  it('ends the older link and its codes when the invite is sent again', async () => {
+    const { employee, email, token } = await invite();
+    const codes = codesSentTo(testApp, email).length;
+    const asked = await post('/api/auth/password/invite/code', { token }).expect(202);
+    const code = await codeFor(testApp, email, codes + 1);
+    await resend(employee.id).expect(204);
+    const fresh = await inviteToken(email, 2);
+    expect(fresh).not.toBe(token);
+    await lookUp(token).expect(410);
+    const { challengeId } = asked.body as OtpChallenge;
+    const late = await post('/api/auth/password/verify', { challengeId, code });
+    expect(late.status).toBeGreaterThanOrEqual(400);
+    await lookUp(fresh).expect(200);
+  });
+
+  it('stops working once it expires', async () => {
+    const { employee, token } = await invite();
+    await testApp.prisma.user.update({
+      where: { id: employee.id },
+      data: { inviteExpiresAt: new Date(Date.now() - 1000) },
+    });
+    await lookUp(token).expect(410);
+    await post('/api/auth/password/invite/code', { token }).expect(410);
+    const row = (await testApp.http.get('/api/employees?status=invited').set(asAdmin())).body as {
+      items: EmployeeRow[];
+    };
+    expect(row.items[0]?.inviteExpiresAt).not.toBeNull();
+  });
+
+  it('answers unknown links like used ones', async () => {
+    await lookUp('x'.repeat(43)).expect(410);
+    await lookUp('too-short').expect(400);
+  });
+
+  it('cancels an invite: the person is removed and the link stops working', async () => {
+    const { employee, token } = await invite();
+    await cancel(employee.id).expect(204);
+    await lookUp(token).expect(410);
+    await testApp.http.get(`/api/employees?status=invited`).set(asAdmin()).expect(200);
+    expect(await testApp.prisma.user.count({ where: { id: employee.id } })).toBe(0);
+    const audit = await testApp.prisma.auditLog.findFirst({
+      where: { entityId: employee.id, action: 'employee.invite_cancelled' },
+    });
+    expect(audit?.actorId).toBe(company.session.user.id);
+  });
+
+  it("only resends or cancels invites of invited people in the caller's company", async () => {
+    const { employee } = await invite();
+    await resend(company.session.user.id).expect(404);
+    await cancel(company.session.user.id).expect(404);
+    const manager = await addPerson(testApp, company, 'manager');
+    const asManager = { Authorization: `Bearer ${manager.token}` };
+    await testApp.http.post(`/api/employees/${employee.id}/invite`).set(asManager).expect(403);
+    await testApp.http.delete(`/api/employees/${employee.id}/invite`).set(asManager).expect(403);
+    const other = { Authorization: `Bearer ${(await signUpCompany(testApp)).session.accessToken}` };
+    await testApp.http.post(`/api/employees/${employee.id}/invite`).set(other).expect(404);
+    await testApp.http.delete(`/api/employees/${employee.id}/invite`).set(other).expect(404);
+    expect(await testApp.prisma.user.count({ where: { id: employee.id } })).toBe(1);
+  });
+
+  it('leaves invited people out of team attendance', async () => {
+    const before = await testApp.http.get('/api/attendance/team').set(asAdmin()).expect(200);
+    await invite();
+    const after = await testApp.http.get('/api/attendance/team').set(asAdmin()).expect(200);
+    expect((after.body as { total: number }).total).toBe((before.body as { total: number }).total);
   });
 });

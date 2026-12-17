@@ -67,6 +67,7 @@ const SAMPLE_EMPLOYEES: EmployeeRow[] = EMPLOYEES.map((person) => {
     },
     role: { id: role.id, key: role.key, name: role.name },
     status: person.active ? 'active' : 'inactive',
+    inviteExpiresAt: null,
     joinedOn: person.joinedOn,
     jobTitle: null,
   };

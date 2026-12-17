@@ -5,6 +5,7 @@ import {
   forgotPasswordSchema,
   passwordResetSchema,
   type OtpChallenge,
+  type ForgotPasswordInput,
   type OtpCheckInput,
   type PasswordResetInput,
 } from '@hrflow/shared';
@@ -16,7 +17,13 @@ import type { z } from 'zod';
 import { useLocale } from '@/app/providers/locale-provider';
 import { notify } from '@/components/ui/toast';
 import { ApiRequestError } from '@/lib/api-client';
-import { confirmPasswordCode, requestPasswordCode, setPassword, signOut } from '../api/auth-api';
+import {
+  confirmPasswordCode,
+  requestInviteCode,
+  requestPasswordCode,
+  setPassword,
+  signOut,
+} from '../api/auth-api';
 import { useSessionStore } from '../session-store';
 import { announceSession } from '../session-tabs';
 import { useServerErrors } from './use-server-errors';
@@ -30,14 +37,26 @@ type Step =
 const emailFormSchema = forgotPasswordSchema.omit({ locale: true });
 const passwordFormSchema = passwordResetSchema.omit({ locale: true });
 
-function useEmailForm(initialEmail: string, onSent: (challenge: OtpChallenge) => void) {
+/** An invite asks with its link's token: the address is the invited one and cannot be changed. */
+function requestCode(inviteToken: string | undefined) {
+  return (input: ForgotPasswordInput) =>
+    inviteToken
+      ? requestInviteCode({ token: inviteToken, locale: input.locale })
+      : requestPasswordCode(input);
+}
+
+function useEmailForm(
+  initialEmail: string,
+  onSent: (challenge: OtpChallenge) => void,
+  inviteToken: string | undefined,
+) {
   const { t } = useTranslation('validation');
   const { locale } = useLocale();
   const form = useForm<z.infer<typeof emailFormSchema>>({
     resolver: zodResolver(emailFormSchema),
     defaultValues: { email: initialEmail },
   });
-  const request = useMutation({ mutationFn: requestPasswordCode, onSuccess: onSent });
+  const request = useMutation({ mutationFn: requestCode(inviteToken), onSuccess: onSent });
   const messages = { email: t('emailInvalid') };
   const showServerError = useServerErrors(form.setError, messages);
   const submit = form.handleSubmit((values) => {
@@ -80,16 +99,20 @@ function usePasswordForm(token: string, onSaved: () => void, onExpired: () => vo
   return { form, submit, pending: save.isPending, messages };
 }
 
-export function usePasswordByCode(initialEmail: string) {
+export function usePasswordByCode(initialEmail: string, inviteToken?: string) {
   const [step, setStep] = useState<Step>({ name: 'email' });
   const queryClient = useQueryClient();
   const clearSession = useSessionStore((state) => state.clearSession);
   const startOver = () => {
     setStep({ name: 'email' });
   };
-  const emailForm = useEmailForm(initialEmail, (challenge) => {
-    setStep({ name: 'code', challenge });
-  });
+  const emailForm = useEmailForm(
+    initialEmail,
+    (challenge) => {
+      setStep({ name: 'code', challenge });
+    },
+    inviteToken,
+  );
   const passwordForm = usePasswordForm(
     step.name === 'password' ? step.token : '',
     () => {

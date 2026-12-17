@@ -161,8 +161,10 @@ export class AttendanceHistoryService {
     scope: TeamAttendance['scope'],
     filters: TeamFilters,
   ): Prisma.UserWhereInput {
+    // Invited people cannot check in yet, so they are not counted.
     return {
       status: 'active',
+      awaitingPassword: false,
       ...(scope === 'team' ? { OR: [{ id: actor.id }, { managerId: actor.id }] } : {}),
       ...(filters.departmentId ? { departmentId: filters.departmentId } : {}),
       AND: [searchFilter(filters.q)],

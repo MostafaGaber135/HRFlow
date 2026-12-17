@@ -11,6 +11,8 @@ export const EMPLOYEE_ROW_SELECT = {
   email: true,
   phone: true,
   status: true,
+  awaitingPassword: true,
+  inviteExpiresAt: true,
   joinedOn: true,
   jobTitle: true,
   department: { select: { id: true, nameAr: true, nameEn: true } },
@@ -24,6 +26,8 @@ export interface StoredEmployee {
   email: string;
   phone: string | null;
   status: 'active' | 'inactive';
+  awaitingPassword: boolean;
+  inviteExpiresAt: Date | null;
   joinedOn: Date;
   jobTitle: string | null;
   department: { id: string; nameAr: string; nameEn: string } | null;
@@ -44,7 +48,8 @@ export function toEmployeeRow(user: StoredEmployee): EmployeeRow {
       key: roleKeySchema.parse(user.role.key),
       name: { ar: user.role.nameAr, en: user.role.nameEn },
     },
-    status: user.status,
+    status: user.status === 'active' && user.awaitingPassword ? 'invited' : user.status,
+    inviteExpiresAt: user.awaitingPassword ? (user.inviteExpiresAt?.toISOString() ?? null) : null,
     joinedOn: user.joinedOn.toISOString().slice(0, ISO_DATE_LENGTH),
     jobTitle: user.jobTitle,
   };

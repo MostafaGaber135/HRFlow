@@ -32,12 +32,12 @@ async function placeOfficeAndRequireReports(page: Page): Promise<void> {
 
 async function addEmployee(page: Page, email: string): Promise<void> {
   await page.goto('/admin/employees');
-  await page.getByRole('button', { name: 'Add employee' }).first().click();
-  const drawer = page.getByRole('dialog', { name: 'Add employee' });
+  await page.getByRole('button', { name: 'Add and invite employee' }).first().click();
+  const drawer = page.getByRole('dialog', { name: 'Add and invite employee' });
   await drawer.getByRole('textbox', { name: 'Full name (Arabic)' }).fill('منى إبراهيم');
   await drawer.getByRole('textbox', { name: 'Email' }).fill(email);
   await drawer.getByRole('combobox', { name: 'Department' }).selectOption({ label: 'Sales' });
-  await drawer.getByRole('button', { name: 'Add employee' }).click();
+  await drawer.getByRole('button', { name: 'Add and send invite' }).click();
   await expect(page.getByText(/An invite was sent/)).toBeVisible();
 }
 

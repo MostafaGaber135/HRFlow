@@ -1,6 +1,6 @@
 // Auth and signed-in routes. /login and /signup send a signed-in user to their first screen; the "app"
 // layout restores the session from the refresh cookie first; each page then needs its menu item's permission.
-import { emailSchema } from '@hrflow/shared';
+import { emailSchema, inviteTokenSchema } from '@hrflow/shared';
 import {
   createRoute,
   redirect,
@@ -74,6 +74,12 @@ function addressIn(hash: string): string {
   }
 }
 
+/** The invite token after "#"; anything else leaves none, and the page says the link does not work. */
+function tokenIn(hash: string): string | undefined {
+  const parsed = inviteTokenSchema.safeParse(hash);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /** Opened from an e-mail, the address after "#" moves out of the address bar into this tab's history entry. */
 function createPasswordRoute<Root extends AnyRoute, const Path extends PasswordPath>(
   rootRoute: Root,
@@ -84,13 +90,19 @@ function createPasswordRoute<Root extends AnyRoute, const Path extends PasswordP
     path,
     beforeLoad: ({ location }) => {
       if (!location.hash) return;
-      const state: PasswordHistoryState = { email: addressIn(location.hash) };
+      const state: PasswordHistoryState =
+        path === '/accept-invite'
+          ? { inviteToken: tokenIn(location.hash) }
+          : { email: addressIn(location.hash) };
       throw redirect({ to: path, replace: true, state: state as object });
     },
     component: function PasswordRoute() {
-      // A second mail opened in the same tab starts over with its own address.
+      // A second mail opened in the same tab starts over with its own address or invite.
       const key = useRouterState({
-        select: ({ location }) => (location.state as PasswordHistoryState).email,
+        select: ({ location }) => {
+          const state = location.state as PasswordHistoryState;
+          return state.inviteToken ?? state.email;
+        },
       });
       return <PasswordByCodePage key={key} path={path} />;
     },
