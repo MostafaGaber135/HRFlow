@@ -5,6 +5,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Combobox } from '@/components/ui/combobox';
 import { Select } from '@/components/ui/select';
 import { ALL_DEPARTMENTS, type ReportFilters } from '../api/reports-api';
 
@@ -30,17 +31,12 @@ function RangeSelect({ filters, onChange }: FilterSelectProps) {
         <Select
           {...control}
           value={filters.range}
-          onChange={(event) => {
-            const range = REPORT_RANGE_DAYS.find((days) => days === event.target.value);
+          onValueChange={(value) => {
+            const range = REPORT_RANGE_DAYS.find((days) => days === value);
             if (range) onChange({ range });
           }}
-        >
-          {REPORT_RANGE_DAYS.map((days) => (
-            <option key={days} value={days}>
-              {t(`lastDays.${days}`)}
-            </option>
-          ))}
-        </Select>
+          options={REPORT_RANGE_DAYS.map((days) => ({ value: days, label: t(`lastDays.${days}`) }))}
+        />
       )}
     </Field>
   );
@@ -51,25 +47,29 @@ function DepartmentSelect({
   departments,
   onChange,
 }: FilterSelectProps & Pick<ReportFiltersProps, 'departments'>) {
-  const { t } = useTranslation('reports');
+  const { t } = useTranslation(['reports', 'common']);
   const { locale } = useLocale();
   return (
     <Field label={t('department')} className={FIELD_CLASS}>
       {(control) => (
-        <Select
+        <Combobox
           {...control}
+          searchLabel={t('common:searchDepartments')}
+          emptyText={t('common:noMatches')}
+          listClassName="min-w-56"
           value={filters.departmentId}
-          onChange={(event) => {
-            onChange({ departmentId: event.target.value });
+          onValueChange={(departmentId) => {
+            onChange({ departmentId });
           }}
-        >
-          <option value={ALL_DEPARTMENTS}>{t('allDepartments')}</option>
-          {departments.map((department) => (
-            <option key={department.id} value={department.id}>
-              {department.name[locale]}
-            </option>
-          ))}
-        </Select>
+          options={[
+            { value: ALL_DEPARTMENTS, label: t('allDepartments') },
+            ...departments.map((department) => ({
+              value: department.id,
+              label: department.name[locale],
+              keywords: [department.name.ar, department.name.en],
+            })),
+          ]}
+        />
       )}
     </Field>
   );

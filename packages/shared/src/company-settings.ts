@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { clockTimeSchema, minutesSinceMidnight } from './attendance-rules.js';
 import { geoPointSchema } from './attendance.js';
+import { bilingualSchema } from './common-schemas.js';
 
 export const GEOFENCE_RADIUS = { min: 50, max: 400, step: 10 } as const;
 export const MAX_GRACE_PERIOD_MINUTES = 60;
@@ -70,3 +71,14 @@ export const updateCompanySettingsSchema = z
   })
   .refine(({ workplace, leavePolicy }) => workplace !== undefined || leavePolicy !== undefined);
 export type UpdateCompanySettings = z.infer<typeof updateCompanySettingsSchema>;
+
+/** A new department, from the inline "Create department" action of an empty department list. */
+export const DEPARTMENT_NAME_MAX_LENGTH = 80;
+export const departmentInputSchema = z.object({
+  nameAr: z.string().trim().min(1).max(DEPARTMENT_NAME_MAX_LENGTH),
+  /** Empty takes the Arabic name, as employee names do. */
+  nameEn: z.string().trim().max(DEPARTMENT_NAME_MAX_LENGTH),
+});
+export type DepartmentInput = z.infer<typeof departmentInputSchema>;
+export const departmentSchema = z.object({ id: z.uuid(), name: bilingualSchema });
+export type DepartmentSummary = z.infer<typeof departmentSchema>;

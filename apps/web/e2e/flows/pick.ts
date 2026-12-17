@@ -1,0 +1,16 @@
+// Choosing from the app's lists (Select, Combobox, the date parts and the time columns): they are not native
+// <select>s, so a test opens the field and clicks the option, as a person would.
+import { expect, type Locator, type Page } from '@playwright/test';
+
+/** A Select or a date part is a combobox; a searchable Combobox opens from a button. */
+export function listField(scope: Page | Locator, name: string | RegExp): Locator {
+  const options = { name, exact: typeof name === 'string' };
+  return scope.getByRole('combobox', options).or(scope.getByRole('button', options)).first();
+}
+
+/** Opens the list of `field` and picks `option`; the list closes again. */
+export async function pick(page: Page, field: Locator, option: string | RegExp): Promise<void> {
+  await field.click();
+  await page.getByRole('option', { name: option, exact: typeof option === 'string' }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+}

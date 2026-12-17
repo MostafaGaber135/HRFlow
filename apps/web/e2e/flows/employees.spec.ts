@@ -4,6 +4,7 @@ import type { EmployeeInput, EmployeeRow } from '@hrflow/shared';
 import { expect, test, type Page } from '@playwright/test';
 import { SAMPLE_EMPLOYEE_LIST, SAMPLE_FORM_OPTIONS } from '../visual/employee-fixtures';
 import { mockApi, sessionUserId } from '../visual/screen-fixtures';
+import { listField, pick } from './pick';
 
 interface Sent {
   method: string;
@@ -57,7 +58,7 @@ test('the list shows every person with the "N of M" footer and filters through t
   await page.goto('/admin/employees');
   await expect(page.getByRole('row')).toHaveCount(SAMPLE_EMPLOYEE_LIST.items.length + 1);
   await expect(page.getByText('13 of 13')).toBeVisible();
-  await page.getByRole('combobox', { name: 'Status' }).selectOption('inactive');
+  await pick(page, listField(page, 'Status'), 'Inactive');
   await page.getByRole('searchbox', { name: 'Search' }).fill('hossam');
   await expect.poll(() => listRequests.at(-1)).toBe('?q=hossam&status=inactive');
 });
@@ -102,7 +103,10 @@ test('adding validates the drawer, then sends the form and confirms', async ({ p
 
   await drawer.getByRole('textbox', { name: 'Full name (Arabic)' }).fill('منى إبراهيم');
   await drawer.getByRole('textbox', { name: 'Email' }).fill('mona.new@nile-tech.example');
-  await drawer.getByRole('combobox', { name: 'Department' }).selectOption({ label: 'Sales' });
+  await listField(drawer, 'Department').click();
+  await page.getByRole('combobox', { name: 'Search departments' }).fill('sal');
+  await page.getByRole('combobox', { name: 'Search departments' }).press('Enter');
+  await expect(listField(drawer, 'Department')).toHaveText('Sales');
   await drawer.getByRole('button', { name: 'Add and send invite' }).click();
   await expect(page.getByText('Employee added')).toBeVisible();
   await expect(drawer).toHaveCount(0);
@@ -180,7 +184,7 @@ test('your own row offers no Deactivate, and the drawer locks your role and acti
   await page.getByRole('menuitem', { name: 'Edit' }).click();
 
   const drawer = page.getByRole('dialog', { name: 'Edit employee' });
-  await expect(drawer.getByRole('combobox', { name: 'Role' })).toBeDisabled();
+  await expect(listField(drawer, 'Role')).toBeDisabled();
   await expect(drawer.getByText('You can’t change your own role.')).toBeVisible();
   await expect(drawer.getByRole('switch')).toBeDisabled();
   await drawer.getByRole('textbox', { name: 'Mobile' }).fill('+20 100 000 0002');
@@ -262,7 +266,7 @@ test('filters by the invited status', async ({ page }) => {
     if (request.url().includes('/api/employees?')) asked.push(new URL(request.url()).search);
   });
   await page.goto('/admin/employees');
-  await page.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Invited' });
+  await pick(page, listField(page, 'Status'), 'Invited');
   await expect.poll(() => asked).toContain('?status=invited');
 });
 

@@ -1,6 +1,11 @@
 // Company settings on a real database: what is saved and audited, which permission opens which part, and that a
 // new allowance reaches balances from this year on.
-import type { CompanySettings, UpdateCompanySettings } from '@hrflow/shared';
+import type {
+  CompanySettings,
+  DepartmentSummary,
+  EmployeeFormOptions,
+  UpdateCompanySettings,
+} from '@hrflow/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Clock } from '../src/common/clock.js';
 import {
@@ -142,5 +147,40 @@ describe('permissions', () => {
     await setRolePermissions(testApp, company, 'manager', ['co.set']);
     await save(manager, { leavePolicy: LEAVE_POLICY }).expect(403);
     await save(manager, { workplace: WORKPLACE }).expect(200);
+  });
+});
+
+describe('adding a department', () => {
+  const add = (who: SignedInPerson, body: object) =>
+    testApp.http.post('/api/departments').set('Authorization', `Bearer ${who.token}`).send(body);
+  const departmentsOf = async (who: SignedInPerson) =>
+    (
+      (
+        await testApp.http
+          .get('/api/employees/form-options')
+          .set('Authorization', `Bearer ${who.token}`)
+          .expect(200)
+      ).body as EmployeeFormOptions
+    ).departments;
+
+  it('is for the company admin, lands in this company only, and is audited', async () => {
+    const admin = adminOf(companyA);
+    const created = await add(admin, { nameAr: 'الجودة', nameEn: '' }).expect(201);
+    const department = created.body as DepartmentSummary;
+    expect(department.name).toEqual({ ar: 'الجودة', en: 'الجودة' });
+    expect((await departmentsOf(admin)).map(({ id }) => id)).toContain(department.id);
+    expect((await departmentsOf(adminOf(companyB))).map(({ id }) => id)).not.toContain(
+      department.id,
+    );
+    const audit = await testApp.prisma.auditLog.findFirst({
+      where: { entityId: department.id, action: 'department.created' },
+    });
+    expect(audit?.companyId).toBe(companyA.session.user.company.id);
+  });
+
+  it('is refused without the company permission and with an empty name', async () => {
+    const employee = await addPerson(testApp, companyA, 'employee');
+    await add(employee, { nameAr: 'المالية', nameEn: 'Finance' }).expect(403);
+    await add(adminOf(companyA), { nameAr: '  ', nameEn: 'Finance' }).expect(400);
   });
 });

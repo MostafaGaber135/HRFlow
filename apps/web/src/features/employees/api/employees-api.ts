@@ -19,7 +19,7 @@ export interface EmployeeFilters {
 export const ALL = 'all';
 export const EMPTY_FILTERS: EmployeeFilters = { q: '', departmentId: ALL, role: ALL, status: ALL };
 
-const EMPLOYEES_KEY = ['employees'] as const;
+export const EMPLOYEES_KEY = ['employees'] as const;
 
 function listPath(filters: EmployeeFilters): string {
   const params = new URLSearchParams();

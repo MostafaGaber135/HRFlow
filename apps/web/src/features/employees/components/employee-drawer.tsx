@@ -10,11 +10,13 @@ import { Drawer } from '@/components/ui/drawer';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { PhoneField } from '@/components/ui/phone-field';
+import { Combobox } from '@/components/ui/combobox';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fieldMessage } from '@/features/auth/field-message';
 import { useIsSelf } from '../hooks/use-is-self';
 import { initialValues, useEmployeeForm } from '../hooks/use-employee-form';
+import { CreateDepartment } from './create-department';
 import { EmployeesError } from './employees-table';
 import { needsArabicHint } from '@/lib/arabic-name';
 import { DateInput } from '@/components/ui/date-input';
@@ -170,23 +172,54 @@ function OrganisationFields({
   options: EmployeeFormOptions | undefined;
   isSelf: boolean;
 }) {
-  const { t } = useTranslation('employees');
-  const { locale } = useLocale();
   return (
     <>
-      <Field label={t('department')}>
-        {(control) => (
-          <Select {...control} {...form.register('departmentId')}>
-            {options?.departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name[locale]}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
+      <DepartmentField form={form} options={options} />
       <RoleField form={form} options={options} isSelf={isSelf} />
     </>
+  );
+}
+
+/** Searchable; an empty list offers "Create department" to those who manage the company. */
+function DepartmentField({
+  form,
+  options,
+}: {
+  form: Form;
+  options: EmployeeFormOptions | undefined;
+}) {
+  const { t } = useTranslation(['employees', 'common']);
+  const { locale } = useLocale();
+  return (
+    <Controller
+      control={form.control}
+      name="departmentId"
+      render={({ field, fieldState }) => (
+        <Field
+          label={t('department')}
+          error={fieldState.error ? t('common:noDepartments') : undefined}
+        >
+          {(control) => (
+            <Combobox
+              {...control}
+              value={field.value}
+              onValueChange={field.onChange}
+              searchLabel={t('common:searchDepartments')}
+              emptyText={
+                options?.departments.length ? t('common:noMatches') : t('common:noDepartments')
+              }
+              emptyAction={<CreateDepartment onCreated={field.onChange} />}
+              placeholder={t('common:noDepartments')}
+              options={(options?.departments ?? []).map((department) => ({
+                value: department.id,
+                label: department.name[locale],
+                keywords: [department.name.ar, department.name.en],
+              }))}
+            />
+          )}
+        </Field>
+      )}
+    />
   );
 }
 
@@ -202,23 +235,27 @@ function RoleField({
   const { t } = useTranslation('employees');
   const { locale } = useLocale();
   return (
-    <Field label={t('role')} help={isSelf ? t('ownRoleLocked') : undefined}>
-      {(control) => (
-        // Your own role is shown but not registered, so the form keeps sending the current one unchanged.
-        <Select
-          {...control}
-          {...(isSelf
-            ? { disabled: true, value: form.getValues('roleId') }
-            : form.register('roleId'))}
-        >
-          {options?.roles.map((role) => (
-            <option key={role.id} value={role.id}>
-              {role.name[locale]}
-            </option>
-          ))}
-        </Select>
+    <Controller
+      control={form.control}
+      name="roleId"
+      render={({ field }) => (
+        <Field label={t('role')} help={isSelf ? t('ownRoleLocked') : undefined}>
+          {(control) => (
+            // Your own role is shown but locked, so the form keeps sending the current one unchanged.
+            <Select
+              {...control}
+              disabled={isSelf}
+              value={field.value}
+              onValueChange={field.onChange}
+              options={(options?.roles ?? []).map((role) => ({
+                value: role.id,
+                label: role.name[locale],
+              }))}
+            />
+          )}
+        </Field>
       )}
-    </Field>
+    />
   );
 }
 
@@ -237,14 +274,25 @@ function JobFields({ form, isNew }: { form: Form; isNew: boolean }) {
         )}
       </Field>
       {isNew ? (
-        <Field label={t('inviteLanguage')}>
-          {(control) => (
-            <Select {...control} {...form.register('locale')}>
-              <option value="ar">{t('common:languageArabic')}</option>
-              <option value="en">{t('common:languageEnglish')}</option>
-            </Select>
+        <Controller
+          control={form.control}
+          name="locale"
+          render={({ field }) => (
+            <Field label={t('inviteLanguage')}>
+              {(control) => (
+                <Select
+                  {...control}
+                  value={field.value ?? 'ar'}
+                  onValueChange={field.onChange}
+                  options={[
+                    { value: 'ar', label: t('common:languageArabic') },
+                    { value: 'en', label: t('common:languageEnglish') },
+                  ]}
+                />
+              )}
+            </Field>
           )}
-        </Field>
+        />
       ) : null}
     </div>
   );

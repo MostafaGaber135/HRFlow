@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { AT_DESK, todayAttendance } from '../visual/attendance-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
+import { listField, pick } from './pick';
 
 interface Sent {
   path: string;
@@ -105,15 +106,15 @@ test('the team table filters by name and status through the API', async ({ page 
   });
   await page.goto('/team');
   await expect(page.getByRole('row')).toHaveCount(8);
-  await expect(page.getByRole('combobox', { name: 'Department' })).toBeDisabled();
+  await expect(listField(page, 'Department')).toBeDisabled();
   await page.getByRole('searchbox', { name: 'Search' }).fill('Sara');
   await expect.poll(() => queries.at(-1)?.get('q')).toBe('Sara');
-  await page.getByRole('combobox', { name: 'Status' }).selectOption('late');
+  await pick(page, listField(page, 'Status'), 'Late');
   await expect.poll(() => queries.at(-1)?.get('status')).toBe('late');
   await page.getByRole('button', { name: 'Reset' }).click();
   // The unfiltered list is still cached, so Reset shows it again without a new request.
   await expect(page.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
-  await expect(page.getByRole('combobox', { name: 'Status' })).toHaveValue('all');
+  await expect(listField(page, 'Status')).toHaveText('All statuses');
   await expect(page.getByRole('row')).toHaveCount(8);
 });
 
