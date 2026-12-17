@@ -380,14 +380,14 @@ describe('attachments', () => {
     return existsSync(folder) ? readdirSync(folder).length : 0;
   };
 
-  it('come back byte for byte, as a download with the Arabic name, to owner and manager', async () => {
+  it('come back byte for byte, as a download with the Arabic name, to owner, manager and admin', async () => {
     const ahmed = await employee();
     const response = await create(ahmed, { type: 'sick' })
       .attach('attachment', PDF, 'تقرير طبي.pdf')
       .expect(201);
     const request = response.body as LeaveRequestDetail;
     expect(request.attachment).toEqual({ name: 'تقرير طبي.pdf', downloadable: true });
-    for (const reader of [ahmed, manager]) {
+    for (const reader of [ahmed, manager, adminA()]) {
       const file = await get(reader, `/requests/${request.id}/attachment`).expect(200);
       expect(file.body).toEqual(PDF);
       expect(file.headers).toMatchObject({
@@ -395,11 +395,13 @@ describe('attachments', () => {
         'x-content-type-options': 'nosniff',
         'cache-control': 'private, no-store',
       });
+      expect(file.headers['content-security-policy']).toContain("default-src 'none'");
       expect(file.headers['content-disposition']).toBe(
         `attachment; filename="attachment"; filename*=UTF-8''${encodeURIComponent('تقرير طبي.pdf')}`,
       );
     }
-    await get(foreignAdmin, `/requests/${request.id}/attachment`).expect(404);
+    for (const stranger of [await employee(), otherManager, foreignAdmin])
+      await get(stranger, `/requests/${request.id}/attachment`).expect(404);
   });
 
   it.each([

@@ -61,6 +61,10 @@ export const leaveFormOptionsSchema = z.object({
 export type LeaveFormOptions = z.infer<typeof leaveFormOptionsSchema>;
 export type LeaveYearBalance = LeaveFormOptions['balances'][number];
 
+/** A request's file: its name, and whether there is a stored file to open (older sample data has names only). */
+export const requestAttachmentSchema = z.object({ name: z.string(), downloadable: z.boolean() });
+export type RequestAttachment = z.infer<typeof requestAttachmentSchema>;
+
 const requestSummarySchema = z.object({
   id: z.uuid(),
   code: z.string(),
@@ -70,6 +74,7 @@ const requestSummarySchema = z.object({
   days: z.number().int().min(0),
   status: requestStatusSchema,
   createdAt: z.iso.datetime(),
+  attachment: requestAttachmentSchema.nullable(),
 });
 
 export const leaveListQuerySchema = z.object({ status: optionalFilter(requestStatusSchema) });
@@ -89,7 +94,6 @@ export const pendingApprovalsSchema = z.object({
     requestSummarySchema.extend({
       employee: leaveEmployeeSchema,
       reason: z.string(),
-      attachmentName: z.string().nullable(),
     }),
   ),
   total: z.number().int().min(0),
@@ -109,7 +113,6 @@ export const leaveRequestDetailSchema = requestSummarySchema.extend({
   lineManager: leavePersonSchema.nullable(),
   reason: z.string(),
   submittedAt: z.iso.datetime().nullable(),
-  attachment: z.object({ name: z.string(), downloadable: z.boolean() }).nullable(),
   decision: z.object({ by: leavePersonSchema.nullable(), at: z.iso.datetime() }).nullable(),
   comments: z.array(
     z.object({

@@ -73,6 +73,9 @@ function summaryOf(request: Sample) {
     status,
     days: countWorkingDays(from, to, LEAVE_CALENDAR),
     createdAt: eventAt(request, 'created') ?? '',
+    attachment: request.attachmentName
+      ? { name: request.attachmentName, downloadable: true }
+      : null,
   };
 }
 
@@ -92,7 +95,6 @@ export function saraApprovals(locale: SampleLocale): PendingApprovals {
       ...summaryOf(request),
       employee: personOf(request.employeeKey),
       reason: request.reason[locale],
-      attachmentName: request.attachmentName,
     }));
   return { items, total: items.length };
 }
@@ -111,9 +113,6 @@ export function requestDetail(
     lineManager: actorOf(MANAGER),
     reason: request.reason[locale],
     submittedAt: eventAt(request, 'submitted') ?? null,
-    attachment: request.attachmentName
-      ? { name: request.attachmentName, downloadable: false }
-      : null,
     decision: decidedAt ? { by: actorOf(MANAGER), at: decidedAt } : null,
     comments: request.comments.map((comment, index) => ({
       id: `00000000-0000-4001-b000-${String(index).padStart(12, '0')}`,

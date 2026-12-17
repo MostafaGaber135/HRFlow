@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/table';
 import { formatDateRange } from '@/lib/calendar-format';
 import { formatShortDate } from '@/lib/format';
+import { AttachmentLink } from './attachment-link';
 import { RequestStatusBadge } from './request-status-badge';
 
 type RequestSummary = LeaveRequestList['items'][number];
@@ -44,8 +45,27 @@ function TableHeader() {
   );
 }
 
-function RequestRow({ request }: { request: RequestSummary }) {
+/** The leave type with its icon, and the request's file under it when there is one. */
+function TypeCell({ request }: { request: RequestSummary }) {
   const { t } = useTranslation('attendance');
+  return (
+    <TableCell>
+      <span className="flex items-center gap-2">
+        <span className="grid size-7 flex-none place-items-center rounded-segment bg-primary-soft text-primary-soft-fg">
+          <Icon icon={LEAVE_TYPE_ICON[request.type]} />
+        </span>
+        <span className="grid justify-items-start">
+          {t(`leaveType.${request.type}`)}
+          {request.attachment ? (
+            <AttachmentLink requestId={request.id} attachment={request.attachment} size="caption" />
+          ) : null}
+        </span>
+      </span>
+    </TableCell>
+  );
+}
+
+function RequestRow({ request }: { request: RequestSummary }) {
   const { locale } = useLocale();
   const navigate = useNavigate();
   const target = { to: '/requests/$requestId', params: { requestId: request.id } } as const;
@@ -60,14 +80,7 @@ function RequestRow({ request }: { request: RequestSummary }) {
           {request.code}
         </Link>
       </TableCell>
-      <TableCell>
-        <span className="flex items-center gap-2">
-          <span className="grid size-7 flex-none place-items-center rounded-segment bg-primary-soft text-primary-soft-fg">
-            <Icon icon={LEAVE_TYPE_ICON[request.type]} />
-          </span>
-          {t(`leaveType.${request.type}`)}
-        </span>
-      </TableCell>
+      <TypeCell request={request} />
       <TableCell className="whitespace-nowrap">
         {formatDateRange(request.from, request.to, locale)}
       </TableCell>

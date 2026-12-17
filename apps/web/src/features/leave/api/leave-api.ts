@@ -12,8 +12,7 @@ import {
   type RequestStatus,
 } from '@hrflow/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiDownload, apiRequest } from '@/lib/api-client';
-import { saveFile } from '@/lib/save-file';
+import { apiRequest } from '@/lib/api-client';
 
 export type StatusFilter = RequestStatus | 'all';
 
@@ -121,8 +120,4 @@ export function useDecideLeave() {
   return useLeaveMutation(({ id, outcome, comment }: LeaveDecision) =>
     postRequest(`${APPROVALS}/${id}/${outcome}`, { comment }),
   );
-}
-
-export async function downloadAttachment(id: string, name: string): Promise<void> {
-  saveFile(await apiDownload(`${REQUESTS}/${id}/attachment`), name);
 }

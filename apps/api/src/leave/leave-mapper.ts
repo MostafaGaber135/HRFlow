@@ -22,20 +22,20 @@ export const SUMMARY_SELECT = {
   workingDays: true,
   status: true,
   createdAt: true,
+  attachmentOriginalName: true,
+  attachmentStorageKey: true,
   leaveType: { select: { key: true } },
 } as const;
 
 export const APPROVAL_SELECT = {
   ...SUMMARY_SELECT,
   reason: true,
-  attachmentOriginalName: true,
   user: { select: { ...PERSON_SELECT, department: { select: DEPARTMENT_SELECT } } },
 } as const;
 
 export const DETAIL_SELECT = {
   ...APPROVAL_SELECT,
   userId: true,
-  attachmentStorageKey: true,
   submittedAt: true,
   decidedAt: true,
   decidedBy: { select: PERSON_SELECT },
@@ -89,6 +89,9 @@ export function toSummary(row: SummaryRow): LeaveRequestSummary {
     days: row.workingDays,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
+    attachment: row.attachmentOriginalName
+      ? { name: row.attachmentOriginalName, downloadable: row.attachmentStorageKey !== null }
+      : null,
   };
 }
 
@@ -97,7 +100,6 @@ export function toApproval(row: ApprovalRow): PendingApproval {
     ...toSummary(row),
     employee: toEmployee(row.user),
     reason: row.reason,
-    attachmentName: row.attachmentOriginalName,
   };
 }
 
@@ -130,9 +132,6 @@ export function toDetail(
     lineManager: row.user.manager ? toPerson(row.user.manager) : null,
     reason: row.reason,
     submittedAt: row.submittedAt?.toISOString() ?? null,
-    attachment: row.attachmentOriginalName
-      ? { name: row.attachmentOriginalName, downloadable: row.attachmentStorageKey !== null }
-      : null,
     decision: row.decidedAt
       ? { by: row.decidedBy ? toPerson(row.decidedBy) : null, at: row.decidedAt.toISOString() }
       : null,

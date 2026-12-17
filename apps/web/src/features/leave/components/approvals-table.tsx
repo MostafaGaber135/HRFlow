@@ -2,12 +2,10 @@
 // opens the full request.
 import { MAX_COMMENT_LENGTH, type PendingApprovals } from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
-import { Paperclip } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Avatar } from '@/components/ui/avatar';
-import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import {
   Table,
@@ -20,6 +18,7 @@ import {
 } from '@/components/ui/table';
 import { formatDateRange } from '@/lib/calendar-format';
 import { useDecision, type Decision, type LastActed } from '../hooks/use-decision';
+import { AttachmentLink } from './attachment-link';
 import { DecisionButtons } from './decision-buttons';
 
 type PendingRequest = PendingApprovals['items'][number];
@@ -76,11 +75,8 @@ function ReasonCell({ request }: { request: PendingRequest }) {
           {request.reason}
         </span>
       </div>
-      {request.attachmentName ? (
-        <span className="inline-flex items-center gap-1 text-caption font-normal text-primary">
-          <Icon icon={Paperclip} />
-          <span dir="ltr">{request.attachmentName}</span>
-        </span>
+      {request.attachment ? (
+        <AttachmentLink requestId={request.id} attachment={request.attachment} size="caption" />
       ) : null}
     </TableCell>
   );

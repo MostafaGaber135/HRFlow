@@ -124,10 +124,22 @@ function attendanceResponse(route: Route, path: string, role: RoleKey, scenario:
 }
 
 const REQUEST_PATH = /^\/api\/leave\/requests\/([0-9a-f-]{36})$/;
+const ATTACHMENT_PATH = /^\/api\/leave\/requests\/[0-9a-f-]{36}\/attachment$/;
+/** The smallest PDF a browser opens: one empty page. */
+export const SAMPLE_PDF = Buffer.from(
+  '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
+);
 
 function leaveResponse(route: Route, path: string, role: RoleKey, locale: SampleLocale) {
   if (route.request().method() !== 'GET') return undefined;
   if (path === '/api/leave/requests/form-options') return json(route, 200, AHMED_FORM_OPTIONS);
+  if (ATTACHMENT_PATH.test(path))
+    return route.fulfill({
+      status: 200,
+      body: SAMPLE_PDF,
+      headers: { 'Content-Type': 'application/pdf', 'X-Content-Type-Options': 'nosniff' },
+    });
   if (path === '/api/leave/requests') {
     const status = new URL(route.request().url()).searchParams.get('status');
     return json(route, 200, ahmedRequests(status));
