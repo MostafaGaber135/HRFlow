@@ -4,6 +4,7 @@ export const en = {
   common: {
     codeDigit: 'Digit {{number}} of {{total}}',
     showPassword: 'Show password',
+    countryCode: 'Country code',
     appName: 'HRFlow',
     companyName: 'Nile Tech Solutions',
     close: 'Close',
@@ -153,6 +154,7 @@ export const en = {
     ],
   },
   validation: {
+    phoneInvalid: 'Enter a valid mobile number for {{country}}, like {{example}}.',
     emailInvalid: 'Enter a valid email address.',
     passwordRequired: 'Enter your password.',
     passwordTooShort: 'At least 8 characters',
@@ -659,7 +661,6 @@ export const en = {
     email: 'Email',
     emailPlaceholder: 'name@nile-tech.example',
     mobile: 'Mobile',
-    mobilePlaceholder: '+20 100 000 0000',
     jobTitle: 'Job title',
     jobTitlePlaceholder: 'Optional',
     inviteLanguage: 'Invite language',
@@ -672,7 +673,6 @@ export const en = {
     submitAdd: 'Add employee',
     submitSave: 'Save',
     nameRequired: 'Enter a name.',
-    phoneInvalid: 'Enter a valid mobile number.',
     added: 'Employee added',
     saved: 'Changes saved',
     deactivated: 'Account deactivated',

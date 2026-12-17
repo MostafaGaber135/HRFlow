@@ -138,7 +138,13 @@ describe('adding and editing', () => {
       name: { ar: body.nameAr, en: body.nameAr },
       status: 'active',
       joinedOn: '2026-12-14',
+      phone: '+201100000010',
     });
+    await addEmployee(adminOf(companyA), {
+      ...body,
+      email: uniqueEmail('p'),
+      phone: '01100000010',
+    }).expect(400);
     const audit = await testApp.prisma.auditLog.findFirstOrThrow({
       where: { entityId: row.id, action: 'employee.created' },
     });

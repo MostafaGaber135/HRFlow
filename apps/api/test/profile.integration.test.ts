@@ -62,7 +62,7 @@ const signIn = (email: string, password: string) =>
 describe('own details', () => {
   it('changes name and phone, and ignores what only an admin may change', async () => {
     const { id: userId, role } = company.session.user;
-    const change = { nameAr: 'منى', nameEn: 'Mona', phone: '+20 100 000 0000' };
+    const change = { nameAr: 'منى', nameEn: 'Mona', phone: '+20 100 000 0001' };
     const response = await testApp.http
       .patch('/api/me')
       .set(own())
@@ -73,12 +73,21 @@ describe('own details', () => {
       id: userId,
       email: company.email,
       name: { ar: 'منى', en: 'Mona' },
+      phone: '+201000000001',
       employment: { jobTitle: null, role: role.name },
     });
     const audit = await testApp.prisma.auditLog.findFirst({
       where: { entityId: userId, action: 'account.profile_updated' },
     });
     expect(audit).not.toBeNull();
+  });
+
+  it('refuses a phone that is not a mobile number in international form', async () => {
+    const patch = (phone: string) =>
+      testApp.http.patch('/api/me').set(own()).send({ nameAr: 'منى', nameEn: '', phone });
+    for (const phone of ['01000000001', '+20 2 2000 0001', '+20 100 123', 'call me'])
+      await patch(phone).expect(400);
+    await patch('').expect(200);
   });
 
   it('saves the language at once and refuses others', async () => {

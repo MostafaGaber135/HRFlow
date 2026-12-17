@@ -52,6 +52,9 @@ test('a new name shows everywhere at once, a wrong phone is refused', async ({ p
   await page.getByLabel('Mobile').fill('12');
   await save.click();
   await expect(page.getByLabel('Mobile')).toHaveAttribute('aria-invalid', 'true');
+  await expect(
+    page.getByText('Enter a valid mobile number for Egypt, like 010 01234567.'),
+  ).toBeVisible();
   expect(changes).toEqual([]);
   await page.getByLabel('Mobile').fill('01100000009');
   await page.locator('input[name=nameEn]').fill('Ahmed M. Salem');
@@ -59,6 +62,40 @@ test('a new name shows everywhere at once, a wrong phone is refused', async ({ p
   await expect(page.getByText('Profile saved')).toBeVisible();
   await expect(page.locator('[data-slot=sidebar]')).toContainText('Ahmed M. Salem');
   expect(changes.map(({ call }) => call)).toEqual(['PATCH /me']);
+  expect(bodyOf(changes[0])).toMatchObject({ phone: '+201100000009' });
+});
+
+test('the phone follows the chosen country and is stored in international form', async ({
+  page,
+}) => {
+  await mockApi(page, 'employee');
+  const changes = changesOf(page);
+  await openProfileStep(page, 'page');
+  const country = page.getByRole('combobox', { name: 'Country code' });
+  await expect(country).toHaveValue('EG');
+  await country.selectOption('SA');
+  await page.getByLabel('Mobile').fill('0101234567');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(
+    page.getByText(/^Enter a valid mobile number for Saudi Arabia, like 05/),
+  ).toBeVisible();
+  await page.getByLabel('Mobile').fill('0500000001');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Profile saved')).toBeVisible();
+  expect(bodyOf(changes[0])).toMatchObject({ phone: '+966500000001' });
+  await page.getByLabel('Mobile').fill('+20 100 000 0001');
+  await expect(country).toHaveValue('EG');
+});
+
+test('the phone error is in Arabic on the Arabic page', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('hrflow.locale', 'ar');
+  });
+  await mockApi(page, 'employee');
+  await openProfileStep(page, 'page');
+  await page.getByLabel('رقم الموبايل').fill('0220000001');
+  await page.getByRole('button', { name: 'حفظ التغييرات' }).click();
+  await expect(page.getByText('أدخل رقم موبايل صحيحًا في مصر، مثل 010 01234567.')).toBeVisible();
 });
 
 test('a picture is cropped here, uploaded, and can be removed', async ({ page }) => {

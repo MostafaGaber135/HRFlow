@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/checkbox';
 import { Drawer } from '@/components/ui/drawer';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { PhoneField } from '@/components/ui/phone-field';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fieldMessage } from '@/features/auth/field-message';
@@ -149,17 +150,7 @@ function ContactFields({ form, messages, errors }: FieldGroupProps) {
           />
         )}
       </Field>
-      <Field label={t('mobile')} error={fieldMessage(errors.phone, messages.phone)}>
-        {(control) => (
-          <Input
-            {...control}
-            {...form.register('phone')}
-            type="tel"
-            dir="ltr"
-            placeholder={t('mobilePlaceholder')}
-          />
-        )}
-      </Field>
+      <PhoneField control={form.control} name="phone" label={t('mobile')} />
     </>
   );
 }

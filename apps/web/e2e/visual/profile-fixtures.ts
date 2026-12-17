@@ -48,7 +48,7 @@ function profileOf({ user }: Session, hasAvatar: boolean): Profile {
     id: user.id,
     email: user.email,
     name: user.name,
-    phone: '01000000005',
+    phone: '+201000000005',
     locale: user.locale,
     hasAvatar,
     notifications: DEFAULT_NOTIFICATION_PREFERENCES,
