@@ -2,6 +2,7 @@
 // Unknown addresses read as sent, so the answer never tells whether an account exists.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { OtpChallenge, OtpMailState } from '@hrflow/shared';
+import { AUTH_RATE_RULES } from '../src/auth/auth-throttle.js';
 import {
   createTestApp,
   signUpInput,
@@ -62,6 +63,17 @@ describe('the code mail state', () => {
     await vi.waitFor(async () => {
       expect(await mailOf(challengeId)).toBe('sent');
     }, WAIT);
+  });
+
+  it('limits how often one address may ask', async () => {
+    const challengeId = await signUp(uniqueEmail('often'));
+    const ip = uniqueClientIp();
+    const ask = () =>
+      testApp.http.post('/api/auth/code-mail').set('X-Forwarded-For', ip).send({ challengeId });
+    for (let attempt = 0; attempt < AUTH_RATE_RULES.codeMailChecksPerIp.limit; attempt += 1)
+      await ask().expect(200);
+    const blocked = await ask().expect(429);
+    expect(blocked.body).toMatchObject({ code: 'RATE_LIMITED' });
   });
 
   it('refuses ids it does not know', async () => {

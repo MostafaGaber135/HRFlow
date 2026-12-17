@@ -107,8 +107,9 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   codeMail(
     @Body(new ZodValidationPipe(otpResendSchema)) { challengeId }: OtpResendInput,
+    @Req() request: Request,
   ): Promise<OtpMailState> {
-    return this.otp.mailState(challengeId);
+    return this.otp.mailState(challengeId, clientIpOf(request));
   }
 
   @Public()
