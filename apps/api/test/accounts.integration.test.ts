@@ -25,7 +25,7 @@ import {
   type TestApp,
 } from './support/test-app.js';
 
-const NEW_PASSWORD = 'a-brand-new-password';
+const NEW_PASSWORD = 'A-brand-new-passw0rd';
 
 let testApp: TestApp;
 let company: SignedInCompany;
@@ -110,14 +110,14 @@ describe('choosing a new password', () => {
       .expect(401);
     const refresh = testApp.http.post('/api/auth/refresh');
     await withRefreshCookies(refresh, company.refreshToken, company.csrfToken).expect(401);
-    const again = await reset(token, 'another-password').expect(410);
+    const again = await reset(token, 'Another-passw0rd').expect(410);
     expect(again.body).toMatchObject({ code: 'LINK_INVALID' });
     await mailTo(testApp, company.email, /password was changed|password changed/i);
   });
 
   it('lets only one of two simultaneous uses through', async () => {
     const token = await passFor(company.email);
-    const answers = await Promise.all([reset(token), reset(token, 'the-other-password')]);
+    const answers = await Promise.all([reset(token), reset(token, 'The-other-passw0rd')]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([204, 410]);
   });
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PASSWORD_MIN_LENGTH, signInSchema, signUpSchema } from './auth.js';
+import { signInSchema, signUpSchema } from './auth.js';
 
 const VALID_SIGN_UP = {
   companyName: 'Nile Tech Solutions',
   fullName: 'Hoda Fathy',
   email: '  Hoda.Fathy@Nile-Tech.example ',
-  password: 'a'.repeat(PASSWORD_MIN_LENGTH),
+  password: 'Nile-2026',
   teamSize: '1-10',
   acceptTerms: true,
   locale: 'en',
@@ -16,12 +16,9 @@ describe('signUpSchema', () => {
     expect(signUpSchema.parse(VALID_SIGN_UP).email).toBe('hoda.fathy@nile-tech.example');
   });
 
-  it('rejects passwords shorter than the design minimum', () => {
-    const result = signUpSchema.safeParse({
-      ...VALID_SIGN_UP,
-      password: 'a'.repeat(PASSWORD_MIN_LENGTH - 1),
-    });
-    expect(result.success).toBe(false);
+  it('rejects passwords that miss any rule of the checklist', () => {
+    for (const password of ['Nile-26', 'nile-2026', 'NILE-2026', 'Nile-abcd', 'Nile20266'])
+      expect(signUpSchema.safeParse({ ...VALID_SIGN_UP, password }).success, password).toBe(false);
   });
 
   it('rejects a password made of spaces', () => {

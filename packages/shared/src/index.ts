@@ -21,6 +21,7 @@ export * from './company-settings.js';
 export * from './notifications.js';
 export * from './notification-preferences.js';
 export * from './otp.js';
+export * from './password-rules.js';
 export * from './phone.js';
 export * from './profile.js';
 export * from './reports.js';

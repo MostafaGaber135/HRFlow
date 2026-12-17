@@ -5,9 +5,8 @@ import { localeSchema } from './locale.js';
 import { otpChallengeSchema } from './otp.js';
 import { bilingualSchema } from './common-schemas.js';
 import { permissionKeySchema } from './permissions.js';
+import { unmetPasswordRules } from './password-rules.js';
 
-/** "8 أحرف على الأقل / At least 8 characters" in the sign-up design. */
-export const PASSWORD_MIN_LENGTH = 8;
 /** Upper bound keeps hashing cost bounded (argon2 work grows with input). */
 export const PASSWORD_MAX_LENGTH = 128;
 const EMAIL_MAX_LENGTH = 254;
@@ -22,9 +21,8 @@ export const emailSchema = z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH)
 
 export const newPasswordSchema = z
   .string()
-  .min(PASSWORD_MIN_LENGTH)
   .max(PASSWORD_MAX_LENGTH)
-  .refine((value) => value.trim().length >= PASSWORD_MIN_LENGTH, { error: 'too_weak' });
+  .refine((value) => unmetPasswordRules(value).length === 0, { error: 'too_weak' });
 
 const personOrCompanyName = z.string().trim().min(NAME_MIN_LENGTH).max(NAME_MAX_LENGTH);
 

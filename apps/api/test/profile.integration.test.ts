@@ -29,7 +29,7 @@ import {
   type TestApp,
 } from './support/test-app.js';
 
-const NEW_PASSWORD = 'a-brand-new-password';
+const NEW_PASSWORD = 'A-brand-new-passw0rd';
 const REFRESH = AUTH_COOKIE_NAMES.refreshToken;
 
 let testApp: TestApp;

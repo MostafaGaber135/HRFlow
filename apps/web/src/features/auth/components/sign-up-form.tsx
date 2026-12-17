@@ -1,5 +1,5 @@
-// Company sign-up card body from the prototype: company name, full name, work email (LTR), password with
-// its "At least 8 characters" help, team size, terms checkbox and the large primary button.
+// Company sign-up card body from the prototype: company name, full name, work email (LTR), password and team
+// size, the password's strength and rule checklist across both columns, terms checkbox and the primary button.
 import { TEAM_SIZES } from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
 import { useId, type ReactNode } from 'react';
@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { PasswordInput } from '@/components/ui/password-input';
+import { NewPasswordField } from '@/components/ui/new-password-field';
+import { PasswordStrength } from '@/components/ui/password-strength';
 import { Select } from '@/components/ui/select';
 import { formatNumberRange } from '@/lib/bidi';
 import { fieldMessage } from '../field-message';
@@ -20,23 +21,19 @@ type SignUpFormState = ReturnType<typeof useSignUpForm>;
 function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
   const { t } = useTranslation('auth');
   const { errors } = state.form.formState;
+  const rulesId = useId();
+  const password = state.form.watch('password');
   return (
-    <div className="grid grid-cols-2 gap-4">
-      <Field
-        className="gap-(--auth-label-gap)"
+    <div className="grid grid-cols-2 gap-x-4 gap-y-(--auth-label-gap)">
+      <NewPasswordField
+        fieldClassName="gap-(--auth-label-gap)"
         label={t('password')}
-        help={t('passwordHelp')}
         error={fieldMessage(errors.password, state.messages.password)}
-      >
-        {(control) => (
-          <PasswordInput
-            {...control}
-            {...state.form.register('password')}
-            autoComplete="new-password"
-            placeholder="••••••••"
-          />
-        )}
-      </Field>
+        password={password}
+        rulesId={rulesId}
+        placeholder="••••••••"
+        {...state.form.register('password')}
+      />
       <Field className="gap-(--auth-label-gap)" label={t('teamSize')}>
         {(control) => (
           <Select {...control} {...state.form.register('teamSize')}>
@@ -48,6 +45,13 @@ function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
           </Select>
         )}
       </Field>
+      <div className="col-span-2">
+        <PasswordStrength
+          id={rulesId}
+          password={password}
+          error={fieldMessage(errors.password, state.messages.password)}
+        />
+      </div>
     </div>
   );
 }

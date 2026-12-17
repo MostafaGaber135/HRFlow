@@ -60,7 +60,7 @@ function usePasswordForm(token: string, onSaved: () => void, onExpired: () => vo
     values: { token, password: '' },
   });
   const save = useMutation({ mutationFn: saveAndSignOut, onSuccess: onSaved });
-  const messages = { password: t('passwordTooShort') };
+  const messages = { password: t('passwordWeak') };
   const showServerError = useServerErrors(form.setError, messages);
   const submit = form.handleSubmit((values) => {
     save.mutate(

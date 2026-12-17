@@ -27,7 +27,7 @@ async function openSignUpCode(page: Page): Promise<void> {
   await page.locator('input[name=companyName]').fill('Nile');
   await page.locator('input[name=fullName]').fill('Mona Ibrahim');
   await page.locator('input[name=email]').fill(EMAIL);
-  await page.locator('input[name=password]').fill('a-long-password');
+  await page.locator('input[name=password]').fill('A-long-passw0rd');
   await submit(page);
   await boxes(page).first().waitFor();
 }
@@ -49,7 +49,7 @@ export async function openAccountStep(page: Page, step: AccountStep): Promise<vo
   await typeCode(page, SAMPLE_CODE);
   await page.locator('input[name=password]').waitFor();
   if (step === 'forgot-password') return;
-  await page.locator('input[name=password]').fill('a-brand-new-password');
+  await page.locator('input[name=password]').fill('A-brand-new-passw0rd');
   await submit(page);
   await page.getByRole('status').first().waitFor();
 }

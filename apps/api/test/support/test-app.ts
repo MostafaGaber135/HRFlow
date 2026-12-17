@@ -26,7 +26,7 @@ import { MemoryRateLimiterStore } from '../../src/security/memory-rate-limiter.s
 import { RATE_LIMITER_STORE } from '../../src/security/rate-limiter.js';
 import { configureApp } from '../../src/security/configure-app.js';
 
-export const TEST_PASSWORD = 'integration-test-password';
+export const TEST_PASSWORD = 'Integration-test-passw0rd';
 
 const OTP_PURPOSES = ['sign_up', 'verify_email', 'password_reset', 'email_change'] as const;
 
