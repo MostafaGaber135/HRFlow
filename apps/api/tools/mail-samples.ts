@@ -3,6 +3,8 @@ import type { Locale } from '@hrflow/shared';
 import type { MailData } from '../src/mail/mail-copy.js';
 
 export const SAMPLE_CODE = '482913';
+const REASON_AR = 'يتزامن مع موعد تسليم المشروع، فاختر أسبوعًا آخر من فضلك.';
+const REASON_EN = 'It overlaps the project hand-over. Please pick another week.';
 /** Shaped like a real invite token (43 characters) but made up. */
 const SAMPLE_INVITE_TOKEN = 'sample-invite-token-sample-invite-token-sam';
 
@@ -36,7 +38,7 @@ export function mailSamples(locale: Locale, webAppUrl: string): MailData {
       url: page('/approvals'),
     },
     leaveApproved: leave,
-    leaveRejected: leave,
+    leaveRejected: { ...leave, reason: arabic ? REASON_AR : REASON_EN },
     monthlyReport: {
       ...person,
       month: arabic ? 'نوفمبر 2026' : 'November 2026',

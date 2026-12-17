@@ -17,7 +17,8 @@ export interface MailData {
   resetRequested: { name: string; company: string; url: string };
   leaveSubmitted: LeaveData & { employee: string };
   leaveApproved: LeaveData;
-  leaveRejected: LeaveData;
+  /** `reason` is the reviewer's comment, already shortened; plain text, the layout escapes it. */
+  leaveRejected: LeaveData & { reason: string };
   monthlyReport: { name: string; company: string; month: string; rate: string; url: string };
   attendanceReminder: { name: string; company: string; deadline: string; url: string };
 }
@@ -171,8 +172,8 @@ const ar: Copy = {
     preheader: `${data.leaveType} · ${data.period}`,
     title: 'لم تتم الموافقة على إجازتك',
     name: data.name,
-    paragraphs: ['رُفض طلب إجازتك. افتح الطلب لترى السبب إن كتبه المراجع.'],
-    facts: arabicLeaveFacts(data),
+    paragraphs: ['رُفض طلب إجازتك، وهذا هو السبب الذي كتبه المراجع.'],
+    facts: [...arabicLeaveFacts(data), { label: 'السبب', value: data.reason }],
     button: { label: 'عرض الطلب', url: data.url },
     company: data.company,
   }),
@@ -327,10 +328,8 @@ const en: Copy = {
     preheader: `${data.leaveType} · ${data.period}`,
     title: 'Your leave was not approved',
     name: data.name,
-    paragraphs: [
-      'Your leave request was rejected. Open it to see the reason, if the reviewer left one.',
-    ],
-    facts: englishLeaveFacts(data),
+    paragraphs: ['Your leave request was rejected. This is the reason the reviewer gave.'],
+    facts: [...englishLeaveFacts(data), { label: 'Reason', value: data.reason }],
     button: { label: 'View the request', url: data.url },
     company: data.company,
   }),

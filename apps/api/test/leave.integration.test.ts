@@ -332,6 +332,25 @@ describe('approvals', () => {
     await created(ahmed);
   });
 
+  it("mail the reason of a rejection, escaped, shortened and in the reader's language", async () => {
+    const ahmed = await employee();
+    await testApp.prisma.user.update({ where: { id: ahmed.id }, data: { locale: 'ar' } });
+    const { email } = await testApp.prisma.user.findUniqueOrThrow({ where: { id: ahmed.id } });
+    const request = await created(ahmed);
+    const reason = `<b>ضغط</b> العمل\nهذا الأسبوع ${'x'.repeat(400)}`;
+    await post(manager, `/approvals/${request.id}/reject`, { comment: reason }).expect(200);
+    const mail = await vi.waitFor(() => {
+      const found = testApp.outbox.find((sent) => sent.to === email && /السبب/.test(sent.text));
+      if (!found) throw new Error('No rejection mail yet');
+      return found;
+    }, 10_000);
+    expect(mail.html).toContain('&lt;b&gt;ضغط&lt;/b&gt; العمل هذا الأسبوع');
+    expect(mail.html).not.toContain('<b>ضغط</b>');
+    expect(mail.text).toContain('<b>ضغط</b> العمل هذا الأسبوع');
+    expect(mail.text).toMatch(/x…/);
+    expect(mail.text).not.toContain('x'.repeat(300));
+  });
+
   it("clear the bell: opening a request reads its notices, deciding it clears the reviewers' ones", async () => {
     const unread = (who: Person, requestId: string) =>
       testApp.prisma.notification.count({
