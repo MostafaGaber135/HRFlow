@@ -75,6 +75,7 @@ test('the team date filter asks for the picked day', async ({ page }) => {
     if (url.pathname === '/api/attendance/team') asked.push(url.searchParams.get('date') ?? '');
   });
   await page.goto('/team');
+  await expect(page.getByRole('combobox', { name: 'Date: year' })).toHaveValue('2026');
   await page.getByRole('combobox', { name: 'Date: day' }).selectOption('10');
   await expect.poll(() => asked).toContain('2026-12-10');
 });

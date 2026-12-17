@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import {
-  Table,
+  ResponsiveTable,
   TableCell,
   TableHead,
   TableRow,
@@ -51,13 +51,14 @@ function StatusCell({ status }: { status: TeamAttendanceRow['status'] }) {
 }
 
 function TeamRow({ row }: { row: TeamAttendanceRow }) {
+  const { t } = useTranslation('team');
   const { locale } = useLocale();
   const name = row.employee.name[locale];
   const time = (instant: string | null) =>
     instant ? formatTime(new Date(instant), locale) : NO_VALUE;
   return (
     <TableRow>
-      <TableCell>
+      <TableCell card="title">
         <span className="flex items-center gap-2.5">
           <Avatar name={name} seed={row.employee.id} size="md" />
           <span className="grid leading-[1.35]">
@@ -68,13 +69,15 @@ function TeamRow({ row }: { row: TeamAttendanceRow }) {
           </span>
         </span>
       </TableCell>
-      <TableCell>{row.employee.department?.name[locale] ?? NO_VALUE}</TableCell>
-      <TableCell>
+      <TableCell label={t('columnDepartment')}>
+        {row.employee.department?.name[locale] ?? NO_VALUE}
+      </TableCell>
+      <TableCell label={t('columnStatus')}>
         <StatusCell status={row.status} />
       </TableCell>
-      <TableCell>{time(row.checkInAt)}</TableCell>
-      <TableCell>{time(row.checkOutAt)}</TableCell>
-      <TableCell>
+      <TableCell label={t('columnCheckIn')}>{time(row.checkInAt)}</TableCell>
+      <TableCell label={t('columnCheckOut')}>{time(row.checkOutAt)}</TableCell>
+      <TableCell label={t('columnHours')}>
         {row.workedMinutes === null ? NO_VALUE : formatDuration(row.workedMinutes, locale)}
       </TableCell>
     </TableRow>
@@ -84,7 +87,7 @@ function TeamRow({ row }: { row: TeamAttendanceRow }) {
 export function TeamSkeleton() {
   return (
     <TableWrap aria-busy="true" className={TABLE_EDGE_INSET}>
-      <Table>
+      <ResponsiveTable>
         <TableHeader />
         <tbody>
           {Array.from({ length: LOADING_ROWS }, (_, index) => (
@@ -100,7 +103,7 @@ export function TeamSkeleton() {
             />
           ))}
         </tbody>
-      </Table>
+      </ResponsiveTable>
     </TableWrap>
   );
 }
@@ -145,14 +148,14 @@ export function TeamTable({ data }: { data: TeamAttendance }) {
   return (
     <>
       <TableWrap className={TABLE_EDGE_INSET}>
-        <Table>
+        <ResponsiveTable>
           <TableHeader />
           <tbody>
             {data.items.map((row) => (
               <TeamRow key={row.employee.id} row={row} />
             ))}
           </tbody>
-        </Table>
+        </ResponsiveTable>
       </TableWrap>
       <div className="flex items-center gap-2 border-t border-border px-5 py-3 text-body-sm text-ink-muted">
         {t('footer', { count: data.items.length, date: formatIsoDate(data.date, locale) })}

@@ -39,7 +39,8 @@ async function openCheckout(page: Page): Promise<void> {
 }
 
 async function waitForTeam(page: Page): Promise<void> {
-  await page.getByRole('row').nth(7).waitFor();
+  // Seven people; counted in the body, because phone cards have no header row.
+  await page.locator('tbody').getByRole('row').nth(6).waitFor();
 }
 
 async function waitForCalendar(page: Page): Promise<void> {

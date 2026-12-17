@@ -26,7 +26,7 @@ import { DropdownMenu } from '@/components/ui/dropdown-menu';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import {
-  Table,
+  ResponsiveTable,
   TableCell,
   TableHead,
   TableRow,
@@ -171,12 +171,13 @@ function StatusCell({ employee }: { employee: EmployeeRow }) {
 }
 
 function EmployeeTableRow({ employee, actions }: { employee: EmployeeRow; actions: RowActions }) {
+  const { t } = useTranslation('employees');
   const { locale } = useLocale();
   const name = employee.name[locale];
   const isAdmin = employee.role.key === 'admin';
   return (
     <TableRow>
-      <TableCell>
+      <TableCell card="title">
         <span className="flex items-center gap-2.5">
           <Avatar name={name} seed={employee.id} />
           <span className="grid leading-[1.35]">
@@ -187,17 +188,21 @@ function EmployeeTableRow({ employee, actions }: { employee: EmployeeRow; action
           </span>
         </span>
       </TableCell>
-      <TableCell>{employee.department?.name[locale] ?? '—'}</TableCell>
-      <TableCell>
+      <TableCell label={t('columnDepartment')}>
+        {employee.department?.name[locale] ?? '—'}
+      </TableCell>
+      <TableCell label={t('columnRole')}>
         <Badge tone={isAdmin ? 'info' : 'neutral'} icon={isAdmin ? ShieldCheck : undefined}>
           {employee.role.name[locale]}
         </Badge>
       </TableCell>
-      <TableCell>
+      <TableCell label={t('columnStatus')}>
         <StatusCell employee={employee} />
       </TableCell>
-      <TableCell>{formatDate(new Date(`${employee.joinedOn}T12:00:00Z`), locale)}</TableCell>
-      <TableCell className="w-14">
+      <TableCell label={t('columnHired')}>
+        {formatDate(new Date(`${employee.joinedOn}T12:00:00Z`), locale)}
+      </TableCell>
+      <TableCell card="end" className="w-14">
         <RowMenu employee={employee} actions={actions} />
       </TableCell>
     </TableRow>
@@ -207,7 +212,7 @@ function EmployeeTableRow({ employee, actions }: { employee: EmployeeRow; action
 export function EmployeesSkeleton() {
   return (
     <TableWrap aria-busy="true" className={TABLE_EDGE_INSET}>
-      <Table>
+      <ResponsiveTable>
         <TableHeader />
         <tbody>
           {Array.from({ length: LOADING_ROWS }, (_, index) => (
@@ -224,7 +229,7 @@ export function EmployeesSkeleton() {
             />
           ))}
         </tbody>
-      </Table>
+      </ResponsiveTable>
     </TableWrap>
   );
 }
@@ -271,14 +276,14 @@ export function EmployeesTable({ list, actions }: { list: EmployeeList; actions:
   return (
     <>
       <TableWrap className={TABLE_EDGE_INSET}>
-        <Table>
+        <ResponsiveTable>
           <TableHeader />
           <tbody>
             {list.items.map((employee) => (
               <EmployeeTableRow key={employee.id} employee={employee} actions={actions} />
             ))}
           </tbody>
-        </Table>
+        </ResponsiveTable>
       </TableWrap>
       <div className="flex items-center gap-2 border-t border-border px-5 py-3 text-body-sm text-ink-muted">
         {t('shownOfTotal', { shown: list.total, total: list.companyTotal })}
