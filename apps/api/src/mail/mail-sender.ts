@@ -45,6 +45,14 @@ const CODE_MAIL = {
   email_change: 'emailChangeCode',
 } as const;
 
+/** Long reasons are cut here; the full text is on the request page the button opens. */
+const REASON_MAX_LENGTH = 300;
+
+function shortened(text: string, maxLength: number): string {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length <= maxLength ? line : `${line.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
 @Injectable()
 export class MailSender {
   private readonly links: MailLinks;
@@ -217,6 +225,21 @@ export class MailSender {
       period: formatPeriod(request.startDate, request.endDate, locale),
       days: formatDays(request.workingDays, locale),
       requestCode: request.code,
+      reason: await this.decisionReason(request),
     };
+  }
+
+  /** The comment the reviewer wrote with their decision, on one line and at most REASON_MAX_LENGTH long. */
+  private async decisionReason(request: {
+    id: string;
+    decidedById: string | null;
+    decidedAt: Date | null;
+  }): Promise<string> {
+    if (!request.decidedById || !request.decidedAt) return '';
+    const comment = await this.prisma.requestComment.findFirst({
+      where: { requestId: request.id, authorId: request.decidedById, createdAt: request.decidedAt },
+      select: { body: true },
+    });
+    return shortened(comment?.body ?? '', REASON_MAX_LENGTH);
   }
 }
