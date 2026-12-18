@@ -69,6 +69,38 @@ Every row marked **needs legal review** is a configurable value in HRFlow, never
 - HRFlow does **not** calculate pay (double pay on holidays, sick pay percentages, the cash value of a balance). It
   records the leave and its legal basis.
 
+## Official holidays
+
+Art. 129 gives paid official holidays "as set by the minister". The list HRFlow uses comes from **Minister of Labour
+decree 294 of 2025**, as reported in the Egyptian press on 18 December 2026. **The decree text in the Official Gazette
+was not read** (the source that might have quoted it refused automated access), so the list is **unverified**.
+
+| Holiday                              | Date                        | In HRFlow                               |
+| ------------------------------------ | --------------------------- | --------------------------------------- |
+| Coptic Christmas                     | 7 January                   | Added by the "official holidays" button |
+| January 25 Revolution and Police Day | 25 January                  | Added by the button                     |
+| Sinai Liberation Day                 | 25 April                    | Added by the button                     |
+| Labour Day                           | 1 May                       | Added by the button                     |
+| June 30 Revolution                   | 30 June                     | Added by the button                     |
+| July 23 Revolution                   | 23 July                     | Added by the button                     |
+| Armed Forces Day                     | 6 October                   | Added by the button                     |
+| Islamic New Year                     | 1 Muharram (moon sighting)  | Entered by HR each year                 |
+| The Prophet's Birthday               | 12 Rabi' al-Awwal           | Entered by HR each year                 |
+| Eid al-Fitr                          | 1 and 2 Shawwal             | Entered by HR each year                 |
+| Eid al-Adha                          | Arafat Day and 2 days after | Entered by HR each year                 |
+| Sham El-Nessim                       | Monday after Coptic Easter  | Entered by HR each year                 |
+
+The minister may move a holiday to the start or end of the week in a given year (for example, Thursday 2 July 2026 for
+30 June). HR then edits that day in the calendar. Holidays in the calendar are skipped in every leave count, never
+counted as absence or lateness, and a check-in on one is marked "Worked on a holiday" for payroll.
+
+## Service before annual leave
+
+Art. 124 gives annual leave once at least six months were spent in the employer's service. HRFlow refuses annual and
+casual requests that start before that date, with a message that names the date and the article, instead of showing a
+silent zero balance. Casual leave follows because Art. 128 takes it from annual leave. A company may lower the six
+months in its leave policy (more generous), never raise them.
+
 ## Needs legal review
 
 1. Art. 124: "over fifty". HRFlow counts from the 50th birthday.
@@ -79,3 +111,9 @@ Every row marked **needs legal review** is a configurable value in HRFlow, never
 6. Law 148/2019 Art. 76: sick-pay figures, read only from a secondary copy.
 7. Art. 128 childbirth day: S1 and the S2 translation differ. HRFlow follows S1.
 8. Art. 54 maternity: how "four months" is counted. HRFlow counts calendar months from the first day.
+9. Art. 129 and decree 294/2025: the list of official holidays, read only from press reports.
+10. Art. 124 and 128: whether casual leave also waits for the six months of service. HRFlow says yes.
+11. Art. 124: whether six months are counted as calendar months from the hire date. HRFlow does so.
+
+The full list of rules and assumptions, with columns for who confirmed each one and when, is in
+[LEAVE-REVIEW-CHECKLIST.md](LEAVE-REVIEW-CHECKLIST.md).

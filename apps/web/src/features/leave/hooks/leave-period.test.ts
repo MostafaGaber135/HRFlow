@@ -3,6 +3,7 @@ import { DEFAULT_LEAVE_POLICY, type LeaveFormOptions } from '@hrflow/shared';
 import { describe, expect, it } from 'vitest';
 import {
   balanceFor,
+  casualUsedFor,
   canPickDay,
   documentRule,
   periodDays,
@@ -85,5 +86,25 @@ describe('rules before sending', () => {
     expect(documentRule('sick', options)).toEqual({ allowed: true, required: true });
     expect(documentRule('exam', options)).toEqual({ allowed: true, required: true });
     expect(documentRule('annual', options)).toEqual({ allowed: false, required: false });
+  });
+});
+
+describe('casualUsedFor', () => {
+  it('counts this leave year’s casual days only for a period that starts in it', () => {
+    expect(casualUsedFor(EMPTY, options)).toBe(6);
+    expect(casualUsedFor({ from: '2026-12-20', to: '2026-12-20' }, options)).toBe(6);
+    // Across the year boundary the next leave year starts with no casual days taken.
+    expect(casualUsedFor({ from: '2027-01-03', to: '2027-01-03' }, options)).toBe(0);
+  });
+  it('refuses casual leave once this year’s days are used, but not in the next year', () => {
+    const full = { ...options, usage: { ...options.usage, casualDaysThisYear: 7 } };
+    expect(periodProblem('casual', { from: '2026-12-20', to: '2026-12-20' }, full)).toBe(
+      'CASUAL_YEAR_LIMIT',
+    );
+    expect(periodProblem('casual', { from: '2027-01-03', to: '2027-01-03' }, full)).toBeNull();
+  });
+  it('skips the company holidays in the day count', () => {
+    // 2027-01-07 (Thursday) is a holiday: Sunday 3 to Thursday 7 January is four working days.
+    expect(periodDays('annual', { from: '2027-01-03', to: '2027-01-07' }, options)).toBe(4);
   });
 });

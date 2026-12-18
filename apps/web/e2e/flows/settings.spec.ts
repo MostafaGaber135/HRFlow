@@ -102,7 +102,7 @@ test('places the office from a precise position only', async ({ page, context })
 
 test('refuses a leave policy below the legal minimum and names the article', async ({ page }) => {
   const saves = await openSettings(page);
-  await expect(page.getByText(/pending legal review/)).toBeVisible();
+  await expect(page.getByText(/^Based on Egyptian Labour Law.*pending legal review/)).toBeVisible();
   await expect(page.getByText('Law 14/2025, Art. 124 · legal minimum: 21')).toBeVisible();
   await page.getByLabel('From the second year').fill('20');
   await page.getByLabel('Settle unused annual leave within (years)').fill('4');

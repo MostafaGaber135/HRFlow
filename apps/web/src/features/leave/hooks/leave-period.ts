@@ -84,6 +84,12 @@ export function balanceFor(
     : undefined;
 }
 
+/** Casual days already taken or asked for in the leave year the period starts in (the form knows this year's). */
+export function casualUsedFor({ from }: PickedPeriod, options: LeaveFormOptions): number {
+  const thisYear = leaveYear(from || options.today, options) === leaveYear(options.today, options);
+  return thisYear ? options.usage.casualDaysThisYear : 0;
+}
+
 /** Whether a file can be attached at all, and whether this type cannot be sent without one. */
 export function documentRule(
   type: LeaveTypeKey,
@@ -102,16 +108,12 @@ export function periodProblem(
   period: LeavePeriod,
   options: LeaveFormOptions,
 ): LeaveProblem | null {
-  const thisYear = leaveYear(period.from, options) === leaveYear(options.today, options);
   return findLeaveProblem(type, period, {
     today: options.today,
     calendar: options.calendar,
     policy: options.policy,
     person: { joinedOn: options.joinedOn, gender: null },
     annualAvailable: balanceFor('annual', period, options)?.remainingDays ?? 0,
-    usage: {
-      ...options.usage,
-      casualDaysThisYear: thisYear ? options.usage.casualDaysThisYear : 0,
-    },
+    usage: { ...options.usage, casualDaysThisYear: casualUsedFor(period, options) },
   });
 }

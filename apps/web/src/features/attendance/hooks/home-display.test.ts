@@ -31,6 +31,7 @@ describe('home display', () => {
       checkInAt: MORNING.toISOString(),
       checkOutAt: null,
       minutesLate: 0,
+      workedOnHoliday: false,
     };
     expect(dayState(record)).toBe('in');
     expect(dayState({ ...record, checkOutAt: MORNING.toISOString() })).toBe('done');

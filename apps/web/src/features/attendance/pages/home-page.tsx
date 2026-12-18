@@ -55,13 +55,24 @@ function HomeHeader({ today, now }: { today: TodayAttendance; now: Date | undefi
 }
 
 function LeaveSection() {
+  const { t } = useTranslation('attendance');
   const overview = useLeaveOverview();
+  const canRequest = useCan('lv.req');
   if (overview.isPending) return <Skeleton className="h-36 w-full" />;
   if (overview.isError) return null;
   return (
     <div className="grid gap-3">
       <LeaveReminders warnings={overview.data.warnings} toSettle={overview.data.toSettle} />
       <LeaveBalanceCards balances={overview.data.balances} />
+      {canRequest ? (
+        // The phone bar has no room for My balances, so it opens from here.
+        <Link
+          to="/leave/balances"
+          className="hidden justify-self-end text-ui-sm font-semibold text-primary hover:underline max-phone:block focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {t('allBalances')}
+        </Link>
+      ) : null}
     </div>
   );
 }

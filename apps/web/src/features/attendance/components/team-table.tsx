@@ -44,10 +44,22 @@ function TableHeader() {
   );
 }
 
-function StatusCell({ status }: { status: TeamAttendanceRow['status'] }) {
+/** Working on a holiday is kept for payroll (Art. 129): it shows next to the status, never as lateness. */
+function StatusCell({ row }: { row: TeamAttendanceRow }) {
   const { t } = useTranslation('team');
-  if (status === 'holiday') return <Badge>{t('holiday')}</Badge>;
-  return <AttendanceBadge status={status} />;
+  const status =
+    row.status === 'holiday' ? (
+      <Badge>{t('holiday')}</Badge>
+    ) : (
+      <AttendanceBadge status={row.status} />
+    );
+  if (!row.workedOnHoliday) return status;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {status}
+      <Badge tone="info">{t('workedOnHoliday')}</Badge>
+    </span>
+  );
 }
 
 function TeamRow({ row }: { row: TeamAttendanceRow }) {
@@ -73,7 +85,7 @@ function TeamRow({ row }: { row: TeamAttendanceRow }) {
         {row.employee.department?.name[locale] ?? NO_VALUE}
       </TableCell>
       <TableCell label={t('columnStatus')}>
-        <StatusCell status={row.status} />
+        <StatusCell row={row} />
       </TableCell>
       <TableCell label={t('columnCheckIn')}>{time(row.checkInAt)}</TableCell>
       <TableCell label={t('columnCheckOut')}>{time(row.checkOutAt)}</TableCell>

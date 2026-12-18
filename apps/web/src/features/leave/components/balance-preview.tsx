@@ -14,15 +14,53 @@ import { formatDateRange } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
 import {
   balanceFor,
+  casualUsedFor,
   countsCalendarDays,
   periodDays,
   type LimitedBalance,
   type PickedPeriod,
 } from '../hooks/leave-period';
+import { BalanceChange, CasualNote } from './balance-change';
 
 interface BalanceRowsProps {
   balance: LimitedBalance;
   days: number;
+}
+
+interface DeductionProps {
+  type: LeaveTypeKey;
+  period: PickedPeriod;
+  options: LeaveFormOptions;
+  days: number;
+}
+
+/** "Annual leave 21 → 19"; casual leave also shows the annual balance it is taken from (Art. 128). */
+function Deduction({ type, period, options, days }: DeductionProps) {
+  const { t } = useTranslation('leave');
+  const annual = balanceFor('annual', period, options);
+  if (!annual) return null;
+  const annualLine = (
+    <BalanceChange
+      label={t('change.annual')}
+      before={annual.remainingDays}
+      after={annual.remainingDays - days}
+    />
+  );
+  if (type !== 'casual')
+    return <div className="mb-2 border-b border-border pb-2">{annualLine}</div>;
+  const used = casualUsedFor(period, options);
+  return (
+    <div className="mb-2 border-b border-border pb-2">
+      <BalanceChange
+        label={t('change.casualThisYear')}
+        before={used}
+        after={used + days}
+        of={options.policy.casual.maxDaysPerYear}
+      />
+      {annualLine}
+      <CasualNote />
+    </div>
+  );
 }
 
 function UnlimitedPreview({ type, days }: { type: LeaveTypeKey; days: number }) {
@@ -129,7 +167,12 @@ function PreviewBody({ type, period, options }: BalancePreviewProps) {
       />
     );
   return balance ? (
-    <BalanceRows balance={balance} days={days} />
+    <>
+      {type === 'annual' || type === 'casual' ? (
+        <Deduction type={type} period={period} options={options} days={days} />
+      ) : null}
+      <BalanceRows balance={balance} days={days} />
+    </>
   ) : (
     <UnlimitedPreview type={type} days={days} />
   );

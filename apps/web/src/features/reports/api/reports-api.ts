@@ -1,6 +1,11 @@
 // Server state for reports: the attendance report for the chosen filters, and its PDF and Excel files, which the
 // server builds and streams.
-import { attendanceReportSchema, type REPORT_RANGE_DAYS, type ReportFormat } from '@hrflow/shared';
+import {
+  attendanceReportSchema,
+  leaveBalanceReportSchema,
+  type REPORT_RANGE_DAYS,
+  type ReportFormat,
+} from '@hrflow/shared';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { AppLocale } from '@/i18n';
 import { apiDownload, apiRequest } from '@/lib/api-client';
@@ -44,6 +49,45 @@ export function useExportReport() {
       params.set('format', format);
       params.set('locale', locale);
       saveFile(await apiDownload(`/reports/attendance/export?${params.toString()}`), fileName);
+    },
+  });
+}
+
+export interface LeaveBalanceFilters {
+  departmentId: string;
+  toSettleOnly: boolean;
+}
+
+function leaveBalanceQueryOf({ departmentId, toSettleOnly }: LeaveBalanceFilters): URLSearchParams {
+  const params = new URLSearchParams({ toSettleOnly: String(toSettleOnly) });
+  if (departmentId !== ALL_DEPARTMENTS) params.set('departmentId', departmentId);
+  return params;
+}
+
+/** Leave balances per employee for this leave year (rp.view; a manager sees their direct reports). */
+export function useLeaveBalanceReport(filters: LeaveBalanceFilters) {
+  return useQuery({
+    queryKey: ['reports', 'leave-balances', filters],
+    queryFn: () =>
+      apiRequest(`/reports/leave-balances?${leaveBalanceQueryOf(filters).toString()}`, {
+        schema: leaveBalanceReportSchema,
+      }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+interface LeaveBalanceExport {
+  filters: LeaveBalanceFilters;
+  locale: AppLocale;
+  fileName: string;
+}
+
+export function useExportLeaveBalances() {
+  return useMutation({
+    mutationFn: async ({ filters, locale, fileName }: LeaveBalanceExport) => {
+      const params = leaveBalanceQueryOf(filters);
+      params.set('locale', locale);
+      saveFile(await apiDownload(`/reports/leave-balances/export?${params.toString()}`), fileName);
     },
   });
 }

@@ -57,9 +57,9 @@ test('an export downloads the file for the filters on screen', async ({ page }) 
 
 test('a failed export says so and downloads nothing', async ({ page }) => {
   await openReports(page);
-  await page.getByRole('button', { name: 'Excel' }).click();
+  await page.getByRole('button', { name: 'Excel', exact: true }).click();
   await expect(page.getByText('File ready')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Excel' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Excel', exact: true })).toBeEnabled();
 });
 
 test('an employee is kept out of reports', async ({ page }) => {

@@ -15,6 +15,7 @@ import { SettingsCard } from './settings-card';
 
 type FieldLabel =
   | 'annualFirstYearDays'
+  | 'annualMinServiceMonths'
   | 'annualDays'
   | 'annualSeniorDays'
   | 'annualDisabilityDays'
@@ -49,7 +50,13 @@ const GROUPS: readonly {
       ['casual.maxDaysPerRequest', 'casualMaxDaysPerRequest'],
     ],
   },
-  { title: 'settlement', fields: [['settleWithinYears', 'settleWithinYears']] },
+  {
+    title: 'settlement',
+    fields: [
+      ['annual.minServiceMonths', 'annualMinServiceMonths'],
+      ['settleWithinYears', 'settleWithinYears'],
+    ],
+  },
   {
     title: 'otherTypes',
     fields: [

@@ -47,6 +47,7 @@ const appPageRoutes = [
   createPageRoute(appLayoutRoute, '/leave/new', pages.NewLeavePage),
   createPageRoute(appLayoutRoute, '/requests', pages.MyRequestsPage),
   createRequestRoute(appLayoutRoute, '/requests'),
+  createPageRoute(appLayoutRoute, '/leave/balances', pages.MyBalancesPage),
   createPageRoute(appLayoutRoute, '/dashboard', pages.DashboardPage),
   createPageRoute(appLayoutRoute, '/approvals', pages.ApprovalsPage),
   createRequestRoute(appLayoutRoute, '/approvals'),

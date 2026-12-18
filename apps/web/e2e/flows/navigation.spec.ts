@@ -36,6 +36,7 @@ test('the phone bar shows Approvals with its count and the rest under More', asy
     'Home',
     'Request leave',
     'My requests',
+    'My balances',
     'Employees',
     'Roles & permissions',
     'Company settings',

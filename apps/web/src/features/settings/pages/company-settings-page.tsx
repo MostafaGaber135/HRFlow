@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCan } from '@/features/authorization/can';
 import { useCompanySettings } from '../api/settings-api';
+import { HolidaysCard } from '@/features/holidays/components/holidays-card';
 import { DepartmentsCard } from '../components/departments-card';
 import { LeavePoliciesCard } from '../components/leave-policies-card';
 import { OfficeCard } from '../components/office-card';
@@ -50,8 +51,9 @@ function SettingsFormView({ settings }: { settings: CompanySettings }) {
         </div>
       </form>
       {canManage ? (
-        <div className="mt-5 max-phone:mt-3.5">
+        <div className="mt-5 grid gap-5 max-phone:mt-3.5 max-phone:gap-3.5 [&>*]:min-w-0">
           <DepartmentsCard />
+          <HolidaysCard initialYear={new Date().getFullYear()} />
         </div>
       ) : null}
     </>

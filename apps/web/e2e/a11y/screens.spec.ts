@@ -19,6 +19,12 @@ const PASSWORD_PAGES: readonly ScreenCase[] = [
   { screen: 'NotFound', path: '/no-such-page' },
 ];
 
+/** Screens added after the design, with no reference picture to compare against. */
+const LATER_PAGES: readonly ScreenCase[] = [
+  { screen: 'MyBalances', path: '/leave/balances', role: 'employee' },
+  { screen: 'ManagerReports', path: '/reports', role: 'manager' },
+];
+
 /** The account button is named after the person; the initials drawn on it are a picture, not a text label. */
 function isInitials(rule: string, html: string): boolean {
   return rule === 'label-content-name-mismatch' && html.includes('aria-haspopup="menu"');
@@ -36,7 +42,7 @@ async function findings(page: Page): Promise<string[]> {
   );
 }
 
-for (const entry of [...SCREENS, ...PASSWORD_PAGES])
+for (const entry of [...SCREENS, ...PASSWORD_PAGES, ...LATER_PAGES])
   for (const mode of MODES)
     test(`${entry.screen} (${mode.locale}-${mode.theme})`, async ({ page }) => {
       await openScreen(page, entry, mode);
@@ -55,7 +61,8 @@ for (const step of PROFILE_STEPS)
 
 test.describe('phone', () => {
   test.use({ viewport: PHONE });
-  for (const entry of SCREENS.filter(({ fill }) => fill?.name !== 'openNotifications'))
+  const phoneScreens = SCREENS.filter(({ fill }) => fill?.name !== 'openNotifications');
+  for (const entry of [...phoneScreens, ...LATER_PAGES])
     test(entry.screen, async ({ page }) => {
       await openScreen(page, entry, { locale: 'ar', theme: 'light', reference: 'png' });
       expect(await findings(page)).toEqual([]);
