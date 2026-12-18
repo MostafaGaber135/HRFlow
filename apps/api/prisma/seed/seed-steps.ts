@@ -1,14 +1,11 @@
 // One function per table group; prisma/seed.ts runs them in order inside a transaction.
 // Each step returns the id maps the next steps need (department code -> id, employee key -> id ...).
 import {
-  DEFAULT_LEAVE_ALLOWANCE_DAYS,
-  LEAVE_TYPE_KEYS,
   DEFAULT_TIME_ZONE,
   PERMISSION_GROUPS,
   countWorkingDays,
   zonedTimeToUtc,
   type Bilingual,
-  type LeaveTypeKey,
   type RoleKey,
   type WorkCalendar,
 } from '@hrflow/shared';
@@ -16,6 +13,7 @@ import {
   createDefaultDepartments,
   createDefaultLeaveTypes,
   createSystemRoles,
+  defaultLeaveSettings,
 } from '../../src/companies/company-provisioning.js';
 import type { Prisma } from '../../src/generated/prisma/client.js';
 import { SAMPLE_FILE_MIME_TYPE, sampleMedicalReport } from './sample-file.js';
@@ -82,6 +80,7 @@ export async function createCompany(tx: Transaction): Promise<string> {
       officeLatitude: COMPANY.officeLatitude,
       officeLongitude: COMPANY.officeLongitude,
       nextLeaveRequestNumber: NEXT_REQUEST_NUMBER,
+      ...defaultLeaveSettings(`${String(DEMO_YEAR)}-01-01`),
       createdAt: asDate(`${String(DEMO_YEAR)}-01-01`),
     },
   });
@@ -157,18 +156,21 @@ export async function createBalances(
   userIds: IdMap,
   leaveTypeIds: IdMap,
 ): Promise<void> {
-  const limitedTypes = LEAVE_TYPE_KEYS.filter((key) => DEFAULT_LEAVE_ALLOWANCE_DAYS[key] !== null);
-  const rows = EMPLOYEES.flatMap((employee) =>
-    limitedTypes.map((type: LeaveTypeKey) => ({
-      companyId,
-      userId: requireId(userIds, employee.key),
-      leaveTypeId: requireId(leaveTypeIds, type),
-      year: DEMO_YEAR,
-      allowanceDays: DEFAULT_LEAVE_ALLOWANCE_DAYS[type] ?? 0,
-      usedDays: USED_LEAVE_DAYS[employee.key]?.[type] ?? DEFAULT_USED_LEAVE_DAYS[type] ?? 0,
-    })),
-  );
+  const rows = EMPLOYEES.map((employee) => ({
+    companyId,
+    userId: requireId(userIds, employee.key),
+    leaveTypeId: requireId(leaveTypeIds, 'annual'),
+    year: DEMO_YEAR,
+    allowanceDays: 0,
+    usedDays: chargedToAnnual(employee.key),
+  }));
   await tx.leaveBalance.createMany({ data: rows });
+}
+
+/** Annual and casual days taken before the sample requests, both charged to the annual row. */
+export function chargedToAnnual(employeeKey: string): number {
+  const used = { ...DEFAULT_USED_LEAVE_DAYS, ...USED_LEAVE_DAYS[employeeKey] };
+  return (used.annual ?? 0) + (used.casual ?? 0);
 }
 
 interface RequestReferences {

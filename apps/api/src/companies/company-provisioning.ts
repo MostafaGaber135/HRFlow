@@ -1,19 +1,32 @@
 // Creates what every new company starts with: the three system roles with the default permission matrix,
-// the design's six departments and the four leave types with the design's allowances. Used by company sign-up and by the seed.
+// the design's six departments, the eight leave types and the leave policy at the legal baseline (Law 14 of 2025,
+// pending legal review). Used by company sign-up and by the seed.
 import {
   DEFAULT_DEPARTMENTS,
-  DEFAULT_LEAVE_ALLOWANCE_DAYS,
+  DEFAULT_LEAVE_POLICY,
   DEFAULT_LEAVE_TYPE_NAMES,
   DEFAULT_ROLE_NAMES,
   DEFAULT_ROLE_PERMISSIONS,
   LEAVE_TYPE_KEYS,
+  LEGAL_BASELINE,
   ROLE_KEYS,
+  leaveYearOf,
+  type IsoDate,
   type LeaveTypeKey,
   type RoleKey,
 } from '@hrflow/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 
 export type Transaction = Prisma.TransactionClient;
+
+/** A new company's leave columns: the legal baseline, with its three-year account starting this leave year. */
+export function defaultLeaveSettings(today: IsoDate) {
+  return {
+    leavePolicy: DEFAULT_LEAVE_POLICY as unknown as Prisma.InputJsonObject,
+    leaveBaselineVersion: LEGAL_BASELINE.version,
+    leaveAccountStartYear: leaveYearOf(today, DEFAULT_LEAVE_POLICY.leaveYearStartMonth),
+  };
+}
 
 export async function createSystemRoles(
   tx: Transaction,
@@ -64,9 +77,6 @@ export async function createDefaultLeaveTypes(
         key,
         nameAr: name.ar,
         nameEn: name.en,
-        yearlyAllowance: DEFAULT_LEAVE_ALLOWANCE_DAYS[key],
-        isPaid: key !== 'unpaid',
-        requiresAttachment: false,
       },
     });
     ids.set(key, leaveType.id);

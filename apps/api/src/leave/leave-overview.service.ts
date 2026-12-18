@@ -1,23 +1,25 @@
-// Your own leave summary for the home screen: this year's annual, sick and casual balances and your four
-// latest requests. Everything is read through the tenant client and filtered to the caller.
+// Your own leave summary for the home screen: this leave year's annual, casual and sick balances, the Art. 125
+// reminders and your four latest requests. Everything is read through the tenant client and filtered to the caller.
 import { Injectable } from '@nestjs/common';
 import {
-  HOME_BALANCE_TYPES,
   RECENT_REQUESTS_LIMIT,
   isoDateInTimeZone,
   leaveTypeKeySchema,
-  yearOf,
-  type LeaveBalanceSummary,
   type LeaveOverview,
   type RecentRequest,
 } from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { Clock } from '../common/clock.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
-import { loadBalances } from './leave-balances.js';
+import {
+  currentLeaveYear,
+  homeBalances,
+  loadLeavePerson,
+  loadLeaveSetup,
+  loadWarnings,
+  loadYearPicture,
+} from './leave-account.js';
 import { toIsoDate } from './leave-mapper.js';
-
-const NO_BALANCE = { totalDays: 0, usedDays: 0, remainingDays: 0 };
 
 @Injectable()
 export class LeaveOverviewService {
@@ -27,22 +29,20 @@ export class LeaveOverviewService {
   ) {}
 
   async overview(actor: AuthenticatedUser): Promise<LeaveOverview> {
-    const company = await this.tenant.db.company.findFirstOrThrow({ select: { timeZone: true } });
-    const year = yearOf(isoDateInTimeZone(this.clock.now(), company.timeZone));
-    const [balances, recent] = await Promise.all([
-      this.balances(actor.id, year),
+    const db = this.tenant.db;
+    const [setup, person] = await Promise.all([loadLeaveSetup(db), loadLeavePerson(db, actor.id)]);
+    const year = currentLeaveYear(setup, isoDateInTimeZone(this.clock.now(), setup.timeZone));
+    const [picture, recent] = await Promise.all([
+      loadYearPicture(db, actor.id, setup, person, year),
       this.recent(actor.id),
     ]);
-    return { year, balances, recent };
-  }
-
-  private async balances(userId: string, year: number): Promise<LeaveBalanceSummary[]> {
-    const balances = await loadBalances(this.tenant.db, userId, [year]);
-    return HOME_BALANCE_TYPES.map((type) => {
-      const found = balances.find((balance) => balance.type === type);
-      const { totalDays, usedDays, remainingDays } = found ?? NO_BALANCE;
-      return { type, totalDays, usedDays, remainingDays };
-    });
+    return {
+      year,
+      balances: homeBalances(picture),
+      warnings: await loadWarnings(db, actor.id, setup, picture),
+      toSettle: picture.account.account.toSettle,
+      recent,
+    };
   }
 
   private async recent(userId: string): Promise<RecentRequest[]> {

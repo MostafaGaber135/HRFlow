@@ -10,6 +10,7 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   'Attendance',
   'LeaveType',
   'LeaveBalance',
+  'LeaveAdjustment',
   'LeaveRequest',
   'RequestComment',
   'AuditLog',

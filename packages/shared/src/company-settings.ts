@@ -1,15 +1,15 @@
 // Company settings contract in two parts with their own permission: working hours and the office (co.set), and
-// the leave policies (lv.pol). A part the reader may not manage is null, and only sent parts are changed.
+// the leave policy (lv.pol), checked against the legal baseline. A part the reader may not manage is null, and
+// only sent parts are changed.
 import { z } from 'zod';
 import { clockTimeSchema, minutesSinceMidnight } from './attendance-rules.js';
 import { geoPointSchema } from './attendance.js';
 import { bilingualSchema } from './common-schemas.js';
+import { leavePolicySchema } from './leave-policy.js';
 
 export const GEOFENCE_RADIUS = { min: 50, max: 400, step: 10 } as const;
 export const MAX_GRACE_PERIOD_MINUTES = 60;
-export const MAX_YEARLY_ALLOWANCE_DAYS = 60;
 export const MAX_ADDRESS_LENGTH = 200;
-export const POLICY_LEAVE_TYPES = ['annual', 'sick', 'casual'] as const;
 
 const WEEKDAYS_PER_WEEK = 7;
 const weekdaySchema = z
@@ -18,7 +18,6 @@ const weekdaySchema = z
   .min(0)
   .max(WEEKDAYS_PER_WEEK - 1);
 const addressSchema = z.string().trim().max(MAX_ADDRESS_LENGTH);
-const allowanceSchema = z.number().int().min(0).max(MAX_YEARLY_ALLOWANCE_DAYS);
 
 const workplaceShape = z.object({
   workingWeekdays: z
@@ -45,29 +44,17 @@ export const workplaceSettingsSchema = workplaceShape.refine(
 );
 export type WorkplaceSettings = z.infer<typeof workplaceSettingsSchema>;
 
-export const leavePolicySettingsSchema = z.object({
-  allowances: z.object({
-    annual: allowanceSchema,
-    sick: allowanceSchema,
-    casual: allowanceSchema,
-  }),
-  carryOverEnabled: z.boolean(),
-  medicalReportRequired: z.boolean(),
-});
-export type LeavePolicySettings = z.infer<typeof leavePolicySettingsSchema>;
-
 export const companySettingsSchema = z.object({
   workplace: workplaceShape.nullable(),
-  leavePolicy: leavePolicySettingsSchema
-    .extend({ carryOverMaxDays: z.number().int().min(0) })
-    .nullable(),
+  /** The leave policy, never below LEGAL_BASELINE; `baselineVersion` says which baseline checked it. */
+  leavePolicy: leavePolicySchema.extend({ baselineVersion: z.string() }).nullable(),
 });
 export type CompanySettings = z.infer<typeof companySettingsSchema>;
 
 export const updateCompanySettingsSchema = z
   .object({
     workplace: workplaceSettingsSchema.optional(),
-    leavePolicy: leavePolicySettingsSchema.optional(),
+    leavePolicy: leavePolicySchema.optional(),
   })
   .refine(({ workplace, leavePolicy }) => workplace !== undefined || leavePolicy !== undefined);
 export type UpdateCompanySettings = z.infer<typeof updateCompanySettingsSchema>;

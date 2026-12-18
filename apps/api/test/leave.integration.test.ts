@@ -106,20 +106,28 @@ afterAll(async () => {
 });
 
 describe('form options', () => {
-  it('gives today, the calendar, this and next year balances and the approver', async () => {
+  it('gives today, the calendar, the policy, this and next leave year and the approver', async () => {
     const ahmed = await employee();
     const body = (await get(ahmed, '/requests/form-options').expect(200)).body as LeaveFormOptions;
     expect(body.today).toBe('2026-12-14');
     expect(body.calendar.workingWeekdays).toEqual([0, 1, 2, 3, 4]);
     expect(body.approver?.id).toBe(manager.id);
-    expect(body.balances.map((row) => [row.type, row.year, row.remainingDays])).toEqual([
-      ['annual', 2026, 21],
-      ['annual', 2027, 21],
-      ['sick', 2026, 15],
-      ['sick', 2027, 15],
-      ['casual', 2026, 6],
-      ['casual', 2027, 6],
-    ]);
+    expect(body.joinedOn).toBe('2026-01-01');
+    expect(body.policy.annual.days).toBe(21);
+    // Hired 1 Jan 2026: 15 days in the first year (Art. 124); the 21 of 2027 add to what is left of 2026.
+    const balance = (type: string, year: number) =>
+      body.balances.find((row) => row.type === type && row.year === year);
+    expect(balance('annual', 2026)).toMatchObject({ totalDays: 15, remainingDays: 15 });
+    expect(balance('annual', 2027)).toMatchObject({ remainingDays: 36 });
+    expect(balance('casual', 2026)).toMatchObject({ totalDays: 7, remainingDays: 7 });
+    expect(balance('sick', 2026)).toMatchObject({ totalDays: null, remainingDays: null });
+    expect(body.usage).toEqual({
+      casualDaysThisYear: 0,
+      childbirthTimes: 0,
+      hajjTimes: 0,
+      maternityTimes: 0,
+    });
+    expect(body.toSettle).toBe(0);
   });
 });
 
@@ -147,7 +155,12 @@ describe('creating a request', () => {
   it.each([
     ['past dates', { from: '2026-12-13', to: '2026-12-15' }, 422, 'LEAVE_IN_PAST'],
     ['a weekend only', { from: '2026-12-25', to: '2026-12-26' }, 422, 'NO_WORKING_DAYS'],
-    ['too many days', { type: 'casual', to: '2026-12-31' }, 422, 'INSUFFICIENT_BALANCE'],
+    ['more than the balance', { to: '2027-01-31' }, 422, 'INSUFFICIENT_BALANCE'],
+    ['casual over two days', { type: 'casual', to: '2026-12-22' }, 422, 'CASUAL_TOO_LONG'],
+    ['sick leave without a report', { type: 'sick' }, 422, 'ATTACHMENT_REQUIRED'],
+    ['exam leave without ten days notice', { type: 'exam' }, 422, 'EXAM_NOTICE'],
+    ['Hajj before five years of service', { type: 'hajj' }, 422, 'HAJJ_SERVICE'],
+    ['two childbirth days', { type: 'childbirth' }, 422, 'CHILDBIRTH_TOO_LONG'],
     ['no reason', { reason: ' ' }, 400, 'VALIDATION_FAILED'],
     ['a reversed range', { to: '2026-12-19' }, 400, 'VALIDATION_FAILED'],
     ['a far year', { from: '2028-12-20', to: '2028-12-20' }, 400, 'VALIDATION_FAILED'],
@@ -183,35 +196,79 @@ describe('creating a request', () => {
     expect(sent.map((notice) => notice.entityId)).toContain(request.id);
   });
 
-  it('enforces the "medical report" switch of the company settings', async () => {
-    const setSwitch = (medicalReportRequired: boolean) =>
-      testApp.http
-        .put('/api/company/settings')
-        .set('Authorization', `Bearer ${adminA().token}`)
-        .send({
-          leavePolicy: {
-            allowances: { annual: 21, sick: 15, casual: 6 },
-            carryOverEnabled: true,
-            carryOverMaxDays: 5,
-            medicalReportRequired,
-          },
-        })
-        .expect(200);
-    await setSwitch(true);
+  it('always needs a report for sick leave: a draft may wait, sending it may not', async () => {
+    await testApp.prisma.company.update({
+      where: { id: companyIdOf(companyA) },
+      data: { attachmentsAllowed: false },
+    });
     const ahmed = await employee();
-    const options = (await get(ahmed, '/requests/form-options').expect(200))
-      .body as LeaveFormOptions;
-    expect(options.attachmentRequiredTypes).toEqual(['sick']);
-    const refused = await create(ahmed, { type: 'sick' }).expect(422);
-    expect(refused.body).toMatchObject({ code: 'ATTACHMENT_REQUIRED' });
-    // A draft may wait without the report, but it cannot be sent without it.
     const draft = await created(ahmed, { type: 'sick', intent: 'draft' });
     const unsent = await post(ahmed, `/requests/${draft.id}/submit`).expect(422);
     expect(unsent.body).toMatchObject({ code: 'ATTACHMENT_REQUIRED' });
-    await create(ahmed, { type: 'sick', to: '2026-12-21' }).expect(201);
-    await create(await employee(), { type: 'annual' }).expect(201);
-    await setSwitch(false);
-    await create(await employee(), { type: 'sick' }).expect(201);
+    // Files are off for the company, yet a type that needs a document still takes one.
+    await create(ahmed, { type: 'sick', to: '2026-12-21' })
+      .attach('attachment', PDF, 'report.pdf')
+      .expect(201);
+    await create(await employee())
+      .attach('attachment', PDF, 'report.pdf')
+      .expect(422);
+    await testApp.prisma.company.update({
+      where: { id: companyIdOf(companyA) },
+      data: { attachmentsAllowed: true },
+    });
+  });
+
+  it('counts casual days against seven a year and charges them to the annual account', async () => {
+    const ahmed = await employee();
+    const casual = async (from: string, to: string) =>
+      (await created(ahmed, { type: 'casual', from, to })).id;
+    const periods: [string, string][] = [
+      ['2026-12-15', '2026-12-16'],
+      ['2026-12-17', '2026-12-20'],
+      ['2026-12-21', '2026-12-22'],
+    ];
+    for (const [from, to] of periods)
+      await post(manager, `/approvals/${await casual(from, to)}/approve`).expect(200);
+    const refused = await create(ahmed, { type: 'casual', from: '2026-12-23', to: '2026-12-24' });
+    expect(refused.status).toBe(422);
+    expect(refused.body).toMatchObject({ code: 'CASUAL_YEAR_LIMIT' });
+    await created(ahmed, { type: 'casual', from: '2026-12-23', to: '2026-12-23' });
+    expect(await usedDays(ahmed, 'annual')).toBe(6);
+    expect(await usedDays(ahmed, 'casual')).toBe(6);
+  });
+
+  it('gives a mother maternity leave once the birth date is known, and never to a man', async () => {
+    const mona = await employee();
+    await testApp.prisma.user.update({ where: { id: mona.id }, data: { gender: 'male' } });
+    const refused = await create(mona, { type: 'maternity', to: '2027-03-31' })
+      .attach('attachment', PDF, 'certificate.pdf')
+      .expect(422);
+    expect(refused.body).toMatchObject({ code: 'MATERNITY_NOT_ELIGIBLE' });
+    await testApp.prisma.user.update({ where: { id: mona.id }, data: { gender: 'female' } });
+    const request = (
+      await create(mona, { type: 'maternity', to: '2027-04-19' })
+        .attach('attachment', PDF, 'certificate.pdf')
+        .expect(201)
+    ).body as LeaveRequestDetail;
+    expect(request.days).toBe(121);
+    const tooLong = await create(await employee(), { type: 'maternity', to: '2027-04-21' })
+      .attach('attachment', PDF, 'certificate.pdf')
+      .expect(422);
+    expect(tooLong.body).toMatchObject({ code: 'MATERNITY_TOO_LONG' });
+  });
+
+  it('gives Hajj leave after five years of service, once', async () => {
+    const pilgrim = await employee();
+    await testApp.prisma.user.update({
+      where: { id: pilgrim.id },
+      data: { joinedOn: new Date('2020-01-01T00:00:00Z') },
+    });
+    const hajj = { type: 'hajj', from: '2027-01-03', to: '2027-02-01' };
+    const first = await created(pilgrim, hajj);
+    expect(first.days).toBe(30);
+    await post(manager, `/approvals/${first.id}/approve`).expect(200);
+    const again = await create(pilgrim, { ...hajj, from: '2027-03-01', to: '2027-03-02' });
+    expect(again.body).toMatchObject({ code: 'HAJJ_LIMIT' });
   });
 });
 
@@ -308,15 +365,23 @@ describe('approvals', () => {
 
   it('never overspend: the second approval is refused and stays pending', async () => {
     const ahmed = await employee();
-    const days = { type: 'casual', from: '2026-12-20', to: '2026-12-23' };
-    const first = await created(ahmed, days);
-    const second = await created(ahmed, { ...days, from: '2026-12-27', to: '2026-12-30' });
+    await testApp.prisma.leaveAdjustment.create({
+      data: {
+        companyId: companyIdOf(companyA),
+        userId: ahmed.id,
+        year: 2026,
+        days: -10,
+        reason: 'Test',
+      },
+    });
+    const first = await created(ahmed, { from: '2026-12-20', to: '2026-12-23' });
+    const second = await created(ahmed, { from: '2026-12-27', to: '2026-12-30' });
     await post(manager, `/approvals/${first.id}/approve`).expect(200);
     const refused = await post(manager, `/approvals/${second.id}/approve`).expect(422);
     expect(refused.body).toMatchObject({ code: 'INSUFFICIENT_BALANCE' });
     const after = await get(manager, `/requests/${second.id}`).expect(200);
     expect(after.body).toMatchObject({ status: 'pending', decision: null });
-    expect(await usedDays(ahmed, 'casual')).toBe(4);
+    expect(await usedDays(ahmed, 'annual')).toBe(4);
   });
 
   it('need a comment to reject, and a rejection leaves the balance alone', async () => {
@@ -371,7 +436,8 @@ describe('approvals', () => {
   });
 
   it('are refused for your own request, another team, an employee and another company', async () => {
-    const own = await created(adminA(), { from: '2026-12-29', to: '2026-12-29' });
+    // The admin joined today, so only a type without a balance is open to them yet.
+    const own = await created(adminA(), { type: 'unpaid', from: '2026-12-29', to: '2026-12-29' });
     await post(adminA(), `/approvals/${own.id}/approve`).expect(403);
     const ahmed = await employee();
     const { id } = await created(ahmed);

@@ -14,10 +14,12 @@ import { PrismaService } from '../database/prisma.service.js';
 import { runWithRequestContext } from '../tenancy/request-context.js';
 import { CheckInReminderJob } from './check-in-reminder.job.js';
 import type { CompanyJob } from './company-job.js';
-import { LeaveCarryOverJob } from './leave-carry-over.job.js';
 import { MonthlyReportJob } from './monthly-report.job.js';
 
 const QUEUE_NAME = 'company-jobs';
+/** Jobs that no longer exist; their timers are removed at start. "leave-carry-over" gave way to the three-year
+ *  leave account (Law 14 of 2025, Art. 125). */
+const RETIRED_JOBS = ['leave-carry-over'];
 const WORKER_CONCURRENCY = 4;
 /** Finished and failed tasks are removed: their names are reused, and failures are in the log. */
 const TASK_OPTIONS = {
@@ -44,14 +46,14 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
     private readonly prisma: PrismaService,
     reminder: CheckInReminderJob,
     monthlyReport: MonthlyReportJob,
-    carryOver: LeaveCarryOverJob,
   ) {
-    this.jobs = [reminder, monthlyReport, carryOver];
+    this.jobs = [reminder, monthlyReport];
   }
 
   async onApplicationBootstrap(): Promise<void> {
     if (!this.environment.JOBS_ENABLED) return;
     const queue = this.start();
+    for (const name of RETIRED_JOBS) await queue.removeJobScheduler(name);
     for (const { name, everyMilliseconds } of this.jobs)
       await queue.upsertJobScheduler(
         name,

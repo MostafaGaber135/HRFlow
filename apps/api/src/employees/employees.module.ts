@@ -4,12 +4,13 @@ import { Module } from '@nestjs/common';
 import { PasswordHasher } from '../auth/password-hasher.js';
 import { MailModule } from '../mail/mail.module.js';
 import { EmployeeInvites } from './employee-invites.js';
+import { EmployeeSensitiveService } from './employee-sensitive.service.js';
 import { EmployeesController } from './employees.controller.js';
 import { EmployeesService } from './employees.service.js';
 
 @Module({
   imports: [MailModule],
   controllers: [EmployeesController],
-  providers: [EmployeesService, EmployeeInvites, PasswordHasher],
+  providers: [EmployeesService, EmployeeInvites, EmployeeSensitiveService, PasswordHasher],
 })
 export class EmployeesModule {}

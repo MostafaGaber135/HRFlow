@@ -2,11 +2,10 @@
 // transaction with their audit rows; a part the caller may not manage is hidden and refused.
 import { Injectable } from '@nestjs/common';
 import {
-  POLICY_LEAVE_TYPES,
-  isoDateInTimeZone,
-  yearOf,
+  LEGAL_BASELINE,
+  normalizeLeavePolicy,
   type CompanySettings,
-  type LeavePolicySettings,
+  type LeavePolicy,
   type UpdateCompanySettings,
   type WorkplaceSettings,
 } from '@hrflow/shared';
@@ -18,7 +17,6 @@ import { holdersOf } from '../notifications/notification-recipients.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 
-type PolicyLeaveType = (typeof POLICY_LEAVE_TYPES)[number];
 type StoredLeavePolicy = NonNullable<CompanySettings['leavePolicy']>;
 
 const WORKPLACE_SELECT = {
@@ -32,9 +30,6 @@ const WORKPLACE_SELECT = {
   officeLongitude: true,
   geofenceRadiusMeters: true,
 } as const;
-
-/** The design asks for a medical report on sick leave only. */
-const MEDICAL_REPORT_TYPE = 'sick';
 
 async function readWorkplace(db: TenantTransaction): Promise<WorkplaceSettings> {
   const company = await db.company.findFirstOrThrow({ select: WORKPLACE_SELECT });
@@ -53,23 +48,14 @@ async function readWorkplace(db: TenantTransaction): Promise<WorkplaceSettings> 
   };
 }
 
+/** The stored policy, with any value below the legal baseline lifted to it (leave-policy.ts). */
 async function readLeavePolicy(db: TenantTransaction): Promise<StoredLeavePolicy> {
-  const [company, types] = await Promise.all([
-    db.company.findFirstOrThrow({ select: { carryOverEnabled: true, carryOverMaxDays: true } }),
-    db.leaveType.findMany({
-      where: { key: { in: [...POLICY_LEAVE_TYPES] } },
-      select: { key: true, yearlyAllowance: true, requiresAttachment: true },
-    }),
-  ]);
-  const typeOf = (key: PolicyLeaveType) => types.find((type) => type.key === key);
+  const company = await db.company.findFirstOrThrow({
+    select: { leavePolicy: true, leaveBaselineVersion: true },
+  });
   return {
-    allowances: {
-      annual: typeOf('annual')?.yearlyAllowance ?? 0,
-      sick: typeOf('sick')?.yearlyAllowance ?? 0,
-      casual: typeOf('casual')?.yearlyAllowance ?? 0,
-    },
-    ...company,
-    medicalReportRequired: typeOf(MEDICAL_REPORT_TYPE)?.requiresAttachment ?? false,
+    ...normalizeLeavePolicy(company.leavePolicy),
+    baselineVersion: company.leaveBaselineVersion,
   };
 }
 
@@ -124,53 +110,37 @@ export class CompanySettingsService {
     await this.audit(tx, actor, 'company.workplace_updated', before, next);
   }
 
+  /** The schema already refused anything below the legal minimum; the policy applies from the next calculation on. */
   private async saveLeavePolicy(
     tx: TenantTransaction,
     actor: AuthenticatedUser,
-    next: LeavePolicySettings,
+    next: LeavePolicy,
   ): Promise<void> {
     const before = await readLeavePolicy(tx);
-    await tx.company.updateMany({ data: { carryOverEnabled: next.carryOverEnabled } });
-    await tx.leaveType.updateMany({
-      where: { key: MEDICAL_REPORT_TYPE },
-      data: { requiresAttachment: next.medicalReportRequired },
+    const policy = normalizeLeavePolicy(next);
+    const unchanged =
+      JSON.stringify(policy) === JSON.stringify(normalizeLeavePolicy(before)) &&
+      before.baselineVersion === LEGAL_BASELINE.version;
+    if (unchanged) return;
+    await tx.company.updateMany({
+      data: { leavePolicy: policy, leaveBaselineVersion: LEGAL_BASELINE.version },
     });
-    for (const type of POLICY_LEAVE_TYPES) {
-      if (before.allowances[type] === next.allowances[type]) continue;
-      await this.changeAllowance(tx, type, next.allowances[type]);
-      await this.notifyPolicyManagers(tx, actor, type, next.allowances[type]);
-    }
-    await this.audit(tx, actor, 'company.leave_policy_updated', before, next);
-  }
-
-  /** A new allowance counts from the current year on; past years keep the days they had. */
-  private async changeAllowance(
-    tx: TenantTransaction,
-    type: PolicyLeaveType,
-    days: number,
-  ): Promise<void> {
-    const { timeZone } = await tx.company.findFirstOrThrow({ select: { timeZone: true } });
-    const year = yearOf(isoDateInTimeZone(this.clock.now(), timeZone));
-    await tx.leaveType.updateMany({ where: { key: type }, data: { yearlyAllowance: days } });
-    await tx.leaveBalance.updateMany({
-      where: { leaveType: { key: type }, year: { gte: year } },
-      data: { allowanceDays: days },
-    });
+    const after = { ...policy, baselineVersion: LEGAL_BASELINE.version };
+    await this.audit(tx, actor, 'company.leave_policy_updated', before, after);
+    await this.notifyPolicyManagers(tx, actor);
   }
 
   private async notifyPolicyManagers(
     tx: TenantTransaction,
     actor: AuthenticatedUser,
-    leaveType: PolicyLeaveType,
-    days: number,
   ): Promise<void> {
     const recipientIds = await holdersOf(tx, 'lv.pol', actor.id);
     await tx.notification.createMany({
       data: recipientIds.map((recipientId) => ({
         companyId: requireCompanyId(),
         recipientId,
-        messageKey: 'policy.leaveUpdated',
-        params: { leaveType, days },
+        messageKey: 'policy.leaveRulesUpdated',
+        params: {},
         tone: 'success' as const,
         createdAt: this.clock.now(),
       })),

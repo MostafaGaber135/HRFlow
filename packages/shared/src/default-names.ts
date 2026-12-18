@@ -24,8 +24,12 @@ export const DEFAULT_DEPARTMENTS: Record<string, Bilingual> = {
 };
 
 export const DEFAULT_LEAVE_TYPE_NAMES: Record<LeaveTypeKey, Bilingual> = {
-  annual: { ar: 'سنوية', en: 'Annual' },
-  sick: { ar: 'مرضية', en: 'Sick' },
-  casual: { ar: 'عارضة', en: 'Casual' },
-  unpaid: { ar: 'بدون أجر', en: 'Unpaid' },
+  annual: { ar: 'إجازة سنوية', en: 'Annual leave' },
+  casual: { ar: 'إجازة عارضة', en: 'Casual leave' },
+  sick: { ar: 'إجازة مرضية', en: 'Sick leave' },
+  maternity: { ar: 'إجازة وضع', en: 'Maternity leave' },
+  childbirth: { ar: 'إجازة يوم الولادة', en: 'Childbirth day' },
+  exam: { ar: 'إجازة امتحان', en: 'Exam leave' },
+  hajj: { ar: 'إجازة حج أو زيارة بيت المقدس', en: 'Hajj or Jerusalem leave' },
+  unpaid: { ar: 'إجازة بدون أجر', en: 'Unpaid leave' },
 };

@@ -1,7 +1,13 @@
 // The reviewer's side of leave: the pending queue, its count for the sidebar, and the decision. A decision, the
 // balance it charges, the comment, the history and the notification all commit together or not at all.
 import { Injectable } from '@nestjs/common';
-import { LEAVE_LIST_LIMIT, yearOf, type PendingApprovals, type PendingCount } from '@hrflow/shared';
+import {
+  LEAVE_CATALOGUE,
+  LEAVE_LIST_LIMIT,
+  leaveTypeKeySchema,
+  type PendingApprovals,
+  type PendingCount,
+} from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
@@ -9,7 +15,8 @@ import { MailQueue } from '../mail/mail.queue.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { reviewableBy, visibleTo } from './leave-access.js';
-import { chargeBalance } from './leave-balances.js';
+import { chargeAnnual } from './leave-account.js';
+import { lockPerson } from './leave-checks.js';
 import {
   markNoticesRead,
   notifyAboutLeave,
@@ -28,7 +35,7 @@ const DECIDED_SELECT = {
   userId: true,
   startDate: true,
   workingDays: true,
-  leaveType: { select: { id: true, key: true, yearlyAllowance: true } },
+  leaveType: { select: { key: true } },
 } as const;
 
 @Injectable()
@@ -76,8 +83,12 @@ export class LeaveApprovalsService {
       });
       if (changed.count === 0) throw new ApiException('REQUEST_STATE_CHANGED');
       const { userId, leaveType, workingDays: days } = request;
-      const year = yearOf(toIsoDate(request.startDate));
-      if (approved) await chargeBalance(tx, { userId, leaveType, year, days });
+      const fromAnnual =
+        LEAVE_CATALOGUE[leaveTypeKeySchema.parse(leaveType.key)].source === 'annual';
+      if (approved && fromAnnual) {
+        await lockPerson(tx, userId);
+        await chargeAnnual(tx, userId, toIsoDate(request.startDate), days);
+      }
       await this.record(tx, actor, id, decision, now);
       // Handled: the other reviewers' "waiting for review" notice is no longer news.
       await markNoticesRead(tx, { requestId: id, at: now, messageKeys: ['leave.submitted'] });

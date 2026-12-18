@@ -6,7 +6,7 @@ import type { RoleKey } from './domain.js';
 export const PERMISSION_GROUPS = [
   { group: 'att', keys: ['att.self', 'att.team', 'att.edit'] },
   { group: 'lv', keys: ['lv.req', 'lv.team', 'lv.all', 'lv.pol'] },
-  { group: 'pp', keys: ['pp.view', 'pp.edit', 'pp.roles'] },
+  { group: 'pp', keys: ['pp.view', 'pp.edit', 'pp.roles', 'pp.sens'] },
   { group: 'rp', keys: ['rp.view', 'rp.export'] },
   { group: 'co', keys: ['co.set'] },
 ] as const;
@@ -24,6 +24,8 @@ export const PERMISSION_KEYS = [
   'pp.view',
   'pp.edit',
   'pp.roles',
+  /** Sensitive details used by the leave rules: birth date, gender, disability, hardship, earlier service. */
+  'pp.sens',
   'rp.view',
   'rp.export',
   'co.set',

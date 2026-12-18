@@ -4,11 +4,15 @@ import type { PipeTransform } from '@nestjs/common';
 import type { z } from 'zod';
 import { ApiException } from './api-exception.js';
 
+/** A refinement in the shared schemas names its own code, e.g. { error: 'below_legal_minimum' }. */
+const NAMED_CODE = /^[a-z]+(_[a-z]+)*$/;
+
 function fieldCodes(error: z.ZodError): Record<string, string> {
   const fields: Record<string, string> = {};
   for (const issue of error.issues) {
     const path = issue.path.join('.') || '_';
-    fields[path] ??= issue.code;
+    fields[path] ??=
+      issue.code === 'custom' && NAMED_CODE.test(issue.message) ? issue.message : issue.code;
   }
   return fields;
 }

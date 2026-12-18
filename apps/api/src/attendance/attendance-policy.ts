@@ -1,7 +1,9 @@
 // A company's attendance rules as one object: time zone, working hours and days, grace period, holidays and
-// the office geofence. Read through the tenant client, so it is always the caller's company.
+// the office geofence. Read through the tenant client, so it is always the caller's company. Holidays are the
+// company's own plus the official ones (official-holidays.ts).
 import type { OfficeZone, WorkCalendar } from '@hrflow/shared';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
+import { loadOfficialHolidays } from './official-holidays.js';
 
 export interface AttendancePolicy {
   timeZone: string;
@@ -13,7 +15,31 @@ export interface AttendancePolicy {
 }
 
 export async function loadAttendancePolicy(db: TenantTransaction): Promise<AttendancePolicy> {
-  const company = await db.company.findFirstOrThrow({
+  const [company, official] = await Promise.all([loadCompany(db), loadOfficialHolidays(db)]);
+  const office =
+    company.officeLatitude && company.officeLongitude
+      ? {
+          latitude: company.officeLatitude.toNumber(),
+          longitude: company.officeLongitude.toNumber(),
+          radiusMeters: company.geofenceRadiusMeters,
+        }
+      : null;
+  const own = company.holidays.map((holiday) => holiday.date.toISOString().slice(0, 10));
+  return {
+    timeZone: company.timeZone,
+    workStart: company.workStart,
+    workEnd: company.workEnd,
+    gracePeriodMinutes: company.gracePeriodMinutes,
+    calendar: {
+      workingWeekdays: company.workingWeekdays,
+      holidays: [...new Set([...own, ...official])].sort(),
+    },
+    office,
+  };
+}
+
+function loadCompany(db: TenantTransaction) {
+  return db.company.findFirstOrThrow({
     select: {
       timeZone: true,
       workStart: true,
@@ -26,23 +52,4 @@ export async function loadAttendancePolicy(db: TenantTransaction): Promise<Atten
       holidays: { select: { date: true } },
     },
   });
-  const office =
-    company.officeLatitude && company.officeLongitude
-      ? {
-          latitude: company.officeLatitude.toNumber(),
-          longitude: company.officeLongitude.toNumber(),
-          radiusMeters: company.geofenceRadiusMeters,
-        }
-      : null;
-  return {
-    timeZone: company.timeZone,
-    workStart: company.workStart,
-    workEnd: company.workEnd,
-    gracePeriodMinutes: company.gracePeriodMinutes,
-    calendar: {
-      workingWeekdays: company.workingWeekdays,
-      holidays: company.holidays.map((holiday) => holiday.date.toISOString().slice(0, 10)),
-    },
-    office,
-  };
 }
