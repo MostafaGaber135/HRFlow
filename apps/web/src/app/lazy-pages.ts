@@ -38,6 +38,10 @@ export const MyRequestsPage = lazyRouteComponent(
   () => import('@/features/leave/pages/my-requests-page'),
   'MyRequestsPage',
 );
+export const MyBalancesPage = lazyRouteComponent(
+  () => import('@/features/leave/pages/my-balances-page'),
+  'MyBalancesPage',
+);
 export const RequestDetailPage = lazyRouteComponent(
   () => import('@/features/leave/pages/request-detail-page'),
   'RequestDetailPage',

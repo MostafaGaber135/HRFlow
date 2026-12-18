@@ -1,6 +1,6 @@
 // Screen 13, Request details, opened from My requests or Approvals: workflow, facts, comments, the decision (or
-// status) card and the audit history. "Back" returns to the list it was opened from.
-import type { LeaveRequestDetail } from '@hrflow/shared';
+// status) card, what approving does to the balance (annual and casual requests) and the audit history. "Back" returns to the list it was opened from.
+import type { BalanceImpact, LeaveRequestDetail } from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeft, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,7 @@ import { formatDate } from '@/lib/format';
 import { errorKey } from '@/lib/known-error';
 import { useLeaveRequest } from '../api/leave-api';
 import { AuditHistory } from '../components/audit-history';
+import { ImpactLines } from '../components/balance-change';
 import { RequestComments } from '../components/request-comments';
 import { RequestDecision } from '../components/request-decision';
 import { RequestFacts } from '../components/request-facts';
@@ -41,6 +42,21 @@ function DetailHeader({ request }: { request: LeaveRequestDetail }) {
       subtitle={`${request.employee.name[locale]} · ${formatDate(new Date(request.createdAt), locale)}`}
       action={<RequestStatusBadge status={request.status} />}
     />
+  );
+}
+
+/** The person and the approver see the same figures: what approving does to the balance it is taken from. */
+function ImpactCard({ impact }: { impact: BalanceImpact }) {
+  const { t } = useTranslation('leave');
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-card-title">{t('change.impactTitle')}</CardTitle>
+      </CardHeader>
+      <CardBody>
+        <ImpactLines impact={impact} />
+      </CardBody>
+    </Card>
   );
 }
 
@@ -71,6 +87,7 @@ function RequestDetail({ request }: { request: LeaveRequestDetail }) {
         </div>
         <div className={`col-span-4 ${COLUMN_CLASS}`}>
           <RequestDecision request={request} />
+          {request.balanceImpact ? <ImpactCard impact={request.balanceImpact} /> : null}
           <AuditHistory history={request.history} />
         </div>
       </div>

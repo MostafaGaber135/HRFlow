@@ -14,7 +14,7 @@ const labels = (permissions: readonly PermissionKey[]) =>
     group.items.map((item) => item.labelKey),
   ]);
 
-const SELF = ['home', 'newLeave', 'myRequests'];
+const SELF = ['home', 'newLeave', 'myRequests', 'myBalances'];
 const TEAM = ['dashboard', 'approvals', 'teamAttendance', 'reports'];
 
 describe('navigationFor', () => {
@@ -74,8 +74,9 @@ describe('bottomBarFor', () => {
   };
 
   it('keeps the design’s bar for employees: three items and Alerts', () => {
+    // My balances stays off this bar: Home links to it.
     expect(bar(DEFAULT_ROLE_PERMISSIONS.employee)).toEqual({
-      items: SELF,
+      items: ['home', 'newLeave', 'myRequests'],
       more: [],
       alertsSlot: true,
     });

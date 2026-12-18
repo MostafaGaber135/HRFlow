@@ -51,6 +51,8 @@ export interface DateInputProps extends Partial<FieldControlProps> {
   max?: IsoDate;
   /** When given, a day off is named next to the weekday. */
   isWorkingDay?: (day: IsoDate) => boolean;
+  /** A holiday's name, shown next to the weekday and marked in the list of days. */
+  holidayName?: (day: IsoDate) => string | undefined;
   disabled?: boolean;
 }
 
@@ -63,9 +65,12 @@ interface PartProps {
   text: (value: number) => string;
   onPick: (name: PartName, value: number) => void;
   disabled?: boolean;
+  /** Days that are holidays get a dot (and its name for screen readers). */
+  marked?: (option: number) => boolean;
 }
 
-function Part({ id, name, label, value, options, text, onPick, disabled }: PartProps) {
+function Part(props: PartProps) {
+  const { id, name, label, value, options, text, onPick, disabled, marked } = props;
   const { t } = useTranslation();
   return (
     <RadixSelect.Root
@@ -91,12 +96,23 @@ function Part({ id, name, label, value, options, text, onPick, disabled }: PartP
             {options.map((option) => (
               <RadixSelect.Item key={option} value={String(option)} className={ITEM_CLASS}>
                 <RadixSelect.ItemText>{text(option)}</RadixSelect.ItemText>
+                {marked?.(option) ? <HolidayDot /> : null}
               </RadixSelect.Item>
             ))}
           </RadixSelect.Viewport>
         </RadixSelect.Content>
       </RadixSelect.Portal>
     </RadixSelect.Root>
+  );
+}
+
+function HolidayDot() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <span aria-hidden="true" className="ms-1 size-1.5 flex-none rounded-full bg-warning" />
+      <span className="sr-only">{t('date.holiday')}</span>
+    </>
   );
 }
 
@@ -114,18 +130,21 @@ function useParts(value: IsoDate) {
 function DayNote({
   day,
   isWorkingDay,
+  holidayName,
 }: {
   day: IsoDate;
   isWorkingDay?: DateInputProps['isWorkingDay'];
+  holidayName?: DateInputProps['holidayName'];
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   if (!day) return null;
-  const off = isWorkingDay ? !isWorkingDay(day) : false;
+  const holiday = holidayName?.(day);
+  const off = holiday !== undefined || (isWorkingDay ? !isWorkingDay(day) : false);
   return (
     <span className={cn('ms-auto truncate text-caption', off ? 'text-warning' : 'text-ink-muted')}>
       {weekdayName(day, locale)}
-      {off ? ` · ${t('date.dayOff')}` : ''}
+      {off ? ` · ${holiday ?? t('date.dayOff')}` : ''}
     </span>
   );
 }
@@ -137,17 +156,30 @@ interface PartsProps {
   years: readonly number[];
   onPick: (name: PartName, value: number) => void;
   disabled?: boolean;
+  holidayName?: DateInputProps['holidayName'];
 }
 
 /** "14/12/2026", left to right in both languages. */
-function Parts({ id, label, parts, years, onPick, disabled }: PartsProps) {
+function Parts({ id, label, parts, years, onPick, disabled, holidayName }: PartsProps) {
   const { t } = useTranslation();
   const common = { onPick, disabled, text: pad };
   const nameOf = (part: PartName) => `${label}: ${t(`date.${part}`)}`;
   const days = range(1, daysInMonth(parts.year, parts.month));
+  const marked = (day: number) => {
+    const date = holidayName ? joinDate({ ...parts, day }) : '';
+    return date !== '' && holidayName?.(date) !== undefined;
+  };
   return (
     <span dir="ltr" className="inline-flex items-center tabular-nums">
-      <Part {...common} id={id} name="day" label={nameOf('day')} value={parts.day} options={days} />
+      <Part
+        {...common}
+        id={id}
+        name="day"
+        label={nameOf('day')}
+        value={parts.day}
+        options={days}
+        marked={marked}
+      />
       /
       <Part {...common} name="month" label={nameOf('month')} value={parts.month} options={MONTHS} />
       /
@@ -164,7 +196,8 @@ function Parts({ id, label, parts, years, onPick, disabled }: PartsProps) {
 }
 
 export function DateInput(props: DateInputProps) {
-  const { id, label, value, onChange, min, max, isWorkingDay, disabled, ...aria } = props;
+  const { id, label, value, onChange, min, max, isWorkingDay, holidayName, disabled, ...aria } =
+    props;
   const { parts, setParts, setShown } = useParts(value);
   const thisYear = new Date().getFullYear();
   const bounds = [thisYear - YEARS_BACK, thisYear + YEARS_AHEAD] as const;
@@ -188,8 +221,16 @@ export function DateInput(props: DateInputProps) {
       {...aria}
       className={cn(controlClassName, BOX_CLASS, disabled && 'opacity-60')}
     >
-      <Parts id={id} label={label} parts={parts} years={years} onPick={pick} disabled={disabled} />
-      <DayNote day={joinDate(parts)} isWorkingDay={isWorkingDay} />
+      <Parts
+        id={id}
+        label={label}
+        parts={parts}
+        years={years}
+        onPick={pick}
+        disabled={disabled}
+        holidayName={holidayName}
+      />
+      <DayNote day={joinDate(parts)} isWorkingDay={isWorkingDay} holidayName={holidayName} />
       <Icon icon={CalendarDays} className="flex-none text-ink-muted" />
     </div>
   );

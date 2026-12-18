@@ -16,6 +16,12 @@ import {
 } from './attendance-fixtures';
 import { codeFlowResponse } from './account-fixtures';
 import {
+  AHMED_BALANCES,
+  SAMPLE_UPCOMING_HOLIDAYS,
+  sampleHolidays,
+  sampleLeaveBalanceReport,
+} from './holiday-fixtures';
+import {
   SAMPLE_DEPARTMENT_ROWS,
   SAMPLE_EMPLOYEE_LIST,
   SAMPLE_FORM_OPTIONS,
@@ -160,6 +166,19 @@ function leaveResponse(route: Route, path: string, role: RoleKey, locale: Sample
   return undefined;
 }
 
+/** The holiday calendar everyone reads, My balances, and the leave balances report (HR: company, manager: team). */
+function holidayResponse(route: Route, path: string, role: RoleKey) {
+  if (route.request().method() !== 'GET') return undefined;
+  const query = new URL(route.request().url()).searchParams;
+  if (path === '/api/holidays') return json(route, 200, sampleHolidays(Number(query.get('year'))));
+  if (path === '/api/holidays/upcoming') return json(route, 200, SAMPLE_UPCOMING_HOLIDAYS);
+  if (path === '/api/leave/balances') return json(route, 200, AHMED_BALANCES);
+  if (path !== '/api/reports/leave-balances' || role === 'employee') return undefined;
+  const report = sampleLeaveBalanceReport(role === 'admin' ? 'company' : 'team');
+  if (query.get('toSettleOnly') !== 'true') return json(route, 200, report);
+  return json(route, 200, { ...report, rows: report.rows.filter((row) => row.toSettleDays > 0) });
+}
+
 function notificationResponse(route: Route, path: string, role: RoleKey, scenario: MockScenario) {
   const empty = scenario.notifications === 'empty';
   if (path === '/api/notifications/unread-count')
@@ -210,6 +229,7 @@ export async function mockApi(
       const reply =
         profileResponse(route, path, sessionFor(role), scenario.picture ?? false) ??
         notificationResponse(route, path, role, scenario) ??
+        holidayResponse(route, path, role) ??
         attendanceResponse(route, path, role, scenario) ??
         leaveResponse(route, path, role, scenario.locale ?? 'en') ??
         administrationResponse(route, path, role);

@@ -4,6 +4,7 @@ import { MAX_LEAVE_REASON_LENGTH, type LeaveFormOptions, type LeaveTypeKey } fro
 import { Link } from '@tanstack/react-router';
 import { Info, Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody } from '@/components/ui/card';
 import { DateInput } from '@/components/ui/date-input';
@@ -11,6 +12,7 @@ import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 import { Textarea } from '@/components/ui/input';
 import { Note } from '@/components/ui/note';
+import { useHolidayNames, type HolidayNames } from '@/features/holidays/api/holidays-api';
 import {
   canPickDay,
   countsCalendarDays,
@@ -23,6 +25,7 @@ import type { LeaveFormState } from '../hooks/use-leave-form';
 import { AttachmentField } from './attachment-field';
 import { LeaveTypeTiles } from './leave-type-tiles';
 import { RangeCalendar } from './range-calendar';
+import { FormServiceStartNote, TypeRules } from './type-rules';
 
 interface LeaveFormProps {
   form: LeaveFormState;
@@ -35,10 +38,12 @@ interface PeriodEndProps {
   onChange: (day: string) => void;
   type: LeaveTypeKey;
   options: LeaveFormOptions;
+  holidayNames: HolidayNames;
 }
 
 /** From or To, typed or picked with the keyboard; the calendar beside it shows the same period. */
-function PeriodEnd({ label, value, onChange, type, options }: PeriodEndProps) {
+function PeriodEnd({ label, value, onChange, type, options, holidayNames }: PeriodEndProps) {
+  const { locale } = useLocale();
   return (
     <Field label={label}>
       {(control) => (
@@ -50,13 +55,18 @@ function PeriodEnd({ label, value, onChange, type, options }: PeriodEndProps) {
           min={options.today}
           max={lastBookableDay(options)}
           isWorkingDay={(day) => canPickDay(day, type, options)}
+          holidayName={(day) => holidayNames.get(day)?.[locale]}
         />
       )}
     </Field>
   );
 }
 
-function PeriodEnds({ form, options }: LeaveFormProps) {
+function PeriodEnds({
+  form,
+  options,
+  holidayNames,
+}: LeaveFormProps & { holidayNames: HolidayNames }) {
   const { t } = useTranslation('leave');
   const { period } = form;
   return (
@@ -66,6 +76,7 @@ function PeriodEnds({ form, options }: LeaveFormProps) {
         value={period.from}
         type={form.type}
         options={options}
+        holidayNames={holidayNames}
         onChange={(from) => {
           form.setPeriod(withFrom(period, from));
         }}
@@ -75,6 +86,7 @@ function PeriodEnds({ form, options }: LeaveFormProps) {
         value={period.to}
         type={form.type}
         options={options}
+        holidayNames={holidayNames}
         onChange={(to) => {
           form.setPeriod(withTo(period, to));
         }}
@@ -83,7 +95,11 @@ function PeriodEnds({ form, options }: LeaveFormProps) {
   );
 }
 
-function PeriodField({ form, options }: LeaveFormProps) {
+function PeriodField({
+  form,
+  options,
+  holidayNames,
+}: LeaveFormProps & { holidayNames: HolidayNames }) {
   const { t } = useTranslation('leave');
   const { period, datesError } = form;
   return (
@@ -95,9 +111,10 @@ function PeriodField({ form, options }: LeaveFormProps) {
           period={period}
           options={options}
           onChange={form.setPeriod}
+          holidayNames={holidayNames}
         />
         <div className="grid content-start gap-4">
-          <PeriodEnds form={form} options={options} />
+          <PeriodEnds form={form} options={options} holidayNames={holidayNames} />
           <Note tone="info" icon={Info}>
             {t(countsCalendarDays(form.type) ? 'calendarDaysNote' : 'daysNote')}
           </Note>
@@ -146,15 +163,19 @@ function FormFooter({ form }: { form: LeaveFormState }) {
 
 function FormFields({ form, options }: LeaveFormProps) {
   const { t } = useTranslation('leave');
+  const thisYear = Number(options.today.slice(0, 4));
+  const holidayNames = useHolidayNames([thisYear, thisYear + 1]);
   return (
     <CardBody className="grid gap-4">
+      <FormServiceStartNote options={options} />
       <LeaveTypeTiles
         value={form.type}
         period={form.period}
         options={options}
         onChange={form.setType}
       />
-      <PeriodField form={form} options={options} />
+      <TypeRules type={form.type} options={options} />
+      <PeriodField form={form} options={options} holidayNames={holidayNames} />
       <Field label={t('reason')} error={form.reasonError}>
         {(control) => (
           <Textarea

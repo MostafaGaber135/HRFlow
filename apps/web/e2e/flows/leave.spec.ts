@@ -59,7 +59,8 @@ test('weekends, holidays and past days cannot be picked', async ({ page }) => {
   await expect(day(page, '18 Dec 2026')).toBeDisabled();
   await expect(day(page, '14 Dec 2026')).toBeEnabled();
   await page.getByRole('button', { name: 'Next month' }).click();
-  await expect(day(page, '7 Jan 2027')).toBeDisabled();
+  // A holiday's day is named after it.
+  await expect(day(page, '7 Jan 2027 · Coptic Christmas')).toBeDisabled();
 });
 
 test('the preview follows the dates and stops a request over the balance', async ({ page }) => {

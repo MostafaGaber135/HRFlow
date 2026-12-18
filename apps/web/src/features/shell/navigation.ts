@@ -2,6 +2,7 @@
 // in one fixed order (Overview: team items, then self service; Administration).
 import type { PermissionKey } from '@hrflow/shared';
 import {
+  CalendarCheck,
   ChartNoAxesColumn,
   Check,
   FileText,
@@ -19,6 +20,7 @@ export type AppPath =
   | '/home'
   | '/leave/new'
   | '/requests'
+  | '/leave/balances'
   | '/dashboard'
   | '/approvals'
   | '/team'
@@ -31,6 +33,7 @@ export type ShellLabelKey =
   | 'home'
   | 'newLeave'
   | 'myRequests'
+  | 'myBalances'
   | 'dashboard'
   | 'approvals'
   | 'teamAttendance'
@@ -45,6 +48,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Holding any one of these shows the item and opens its page. */
   permissions: readonly PermissionKey[];
+  /** Left off a self-service phone bar, which has no room for More; Home links to the page instead. */
+  homeLinked?: true;
 }
 
 export interface NavGroup {
@@ -60,6 +65,13 @@ const ITEMS = {
     labelKey: 'myRequests',
     icon: FileText,
     permissions: ['lv.req'],
+  },
+  myBalances: {
+    path: '/leave/balances',
+    labelKey: 'myBalances',
+    icon: CalendarCheck,
+    permissions: ['lv.req'],
+    homeLinked: true,
   },
   dashboard: {
     path: '/dashboard',
@@ -100,7 +112,12 @@ const ITEMS = {
   },
 } as const satisfies Record<string, NavItem>;
 
-const SELF_SERVICE_ITEMS: readonly NavItem[] = [ITEMS.home, ITEMS.newLeave, ITEMS.myRequests];
+const SELF_SERVICE_ITEMS: readonly NavItem[] = [
+  ITEMS.home,
+  ITEMS.newLeave,
+  ITEMS.myRequests,
+  ITEMS.myBalances,
+];
 /** Team items first, so reviewers keep the design's menu and land on the Dashboard; their own pages follow. */
 const OVERVIEW_ITEMS: readonly NavItem[] = [
   ITEMS.dashboard,
@@ -170,11 +187,14 @@ export interface BottomBarLayout {
   alertsSlot: boolean;
 }
 
-/** The sidebar's items in the same order; "More" takes the last slot only when they do not all fit. */
+/** The sidebar's items in the same order; "More" takes the last slot only when they do not all fit. A self-service
+ *  bar keeps the design's three items and Alerts: pages Home links to stay off it. */
 export function bottomBarFor(permissions: readonly PermissionKey[]): BottomBarLayout {
   const groups = navigationFor(permissions);
   const alertsSlot = isSelfServiceMenu(groups);
-  const items = groups.flatMap((group) => group.items);
+  const items = groups
+    .flatMap((group) => group.items)
+    .filter((item) => !(alertsSlot && item.homeLinked));
   const free = alertsSlot ? BOTTOM_BAR_SLOTS - 1 : BOTTOM_BAR_SLOTS;
   if (items.length <= free) return { items, more: [], alertsSlot };
   return { items: items.slice(0, free - 1), more: items.slice(free - 1), alertsSlot };

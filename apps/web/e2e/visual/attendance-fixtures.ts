@@ -68,6 +68,7 @@ export function todayAttendance(checkedIn: boolean): TodayAttendance {
           checkInAt: zonedTimeToUtc(DEMO_TODAY, '08:52', DEFAULT_TIME_ZONE).toISOString(),
           checkOutAt: null,
           minutesLate: 0,
+          workedOnHoliday: false,
         }
       : null,
   };
@@ -157,6 +158,7 @@ function teamRow(person: SamplePerson): TeamAttendance['items'][number] {
     checkInAt: checkIn ? cairo(checkIn) : null,
     checkOutAt: null,
     workedMinutes: null,
+    workedOnHoliday: false,
   };
 }
 

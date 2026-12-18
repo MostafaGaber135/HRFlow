@@ -5,6 +5,7 @@ import {
   leaveFormOptionsSchema,
   leaveRequestDetailSchema,
   leaveRequestListSchema,
+  myLeaveBalancesSchema,
   pendingApprovalsSchema,
   pendingCountSchema,
   type LeaveRequestDetail,
@@ -28,6 +29,13 @@ export function useLeaveFormOptions() {
   return useQuery({
     queryKey: [...LEAVE_KEY, 'form-options'],
     queryFn: () => apiRequest(`${REQUESTS}/form-options`, { schema: leaveFormOptionsSchema }),
+  });
+}
+
+export function useMyBalances() {
+  return useQuery({
+    queryKey: [...LEAVE_KEY, 'balances'],
+    queryFn: () => apiRequest('/leave/balances', { schema: myLeaveBalancesSchema }),
   });
 }
 

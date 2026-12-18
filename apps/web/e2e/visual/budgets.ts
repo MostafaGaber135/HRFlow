@@ -65,6 +65,12 @@ const LAW_14_NAMES =
 const LAW_14_ROLES =
   'Phase 10A: a new permission row, "View and edit sensitive details", moves the rows below it down.';
 
+const PHASE_10B_RULES =
+  'Phase 10B: the form explains the chosen type\u2019s rules under the tiles (days, what is not counted, and ' +
+  '"Based on Law 14/2025, Art. 124, pending legal review"), so the date range and everything below it move down.';
+const PHASE_10B_MENU =
+  'Phase 10B: the sidebar has a new item, "My balances", under My requests. Nothing else on the screen changed.';
+
 export const DIFF_BUDGETS: Record<string, DiffBudget> = {
   '18-RolesPermissions.ar-light': { maxPercent: 1.4, reason: ARABIC_AUDIT },
   '06-MyRequests.en-dark': { maxPercent: 2.2, reason: FILE_IN_MY_REQUESTS },
@@ -142,8 +148,9 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
     maxPercent: 9.5,
     reason: `${PHONE_DEMO_ROW} In English the row wraps to two lines, so the shift is larger.`,
   },
-  '05-LeaveRequest.ar-dark': { maxPercent: 3.6, reason: LAW_14_TILES },
-  '05-LeaveRequest.en-dark': { maxPercent: 4.9, reason: LAW_14_TILES },
+  '05-LeaveRequest.ar-dark': { maxPercent: 7.0, reason: `${LAW_14_TILES} ${PHASE_10B_RULES}` },
+  '05-LeaveRequest.en-dark': { maxPercent: 8.8, reason: `${LAW_14_TILES} ${PHASE_10B_RULES}` },
+  '14-Reports.en-dark': { maxPercent: 1.2, reason: PHASE_10B_MENU },
   '05-LeaveRequest.en-light': { maxPercent: 1.8, reason: LAW_14_TILES },
   '13-RequestDetail.en-dark': { maxPercent: 1.2, reason: LAW_14_NAMES },
   '18-RolesPermissions.ar-dark': { maxPercent: 1.3, reason: LAW_14_ROLES },

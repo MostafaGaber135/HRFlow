@@ -1,5 +1,5 @@
 // Month calendar for picking a leave period: the first click starts it, a later day ends it. Past days,
-// weekends and public holidays cannot be picked.
+// weekends and holidays cannot be picked; a holiday is marked with a dot and named for screen readers and on hover.
 import {
   listDatesInRange,
   type IsoDate,
@@ -14,6 +14,7 @@ import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { WEEKDAYS_SHORT, formatIsoDate, formatMonthYear, shiftMonth } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
+import type { HolidayNames } from '@/features/holidays/api/holidays-api';
 import { canPickDay, pickDay, type PickedPeriod } from '../hooks/leave-period';
 
 const MONTH_LENGTH = 7;
@@ -25,6 +26,7 @@ interface RangeCalendarProps {
   period: PickedPeriod;
   options: LeaveFormOptions;
   onChange: (period: PickedPeriod) => void;
+  holidayNames: HolidayNames;
 }
 
 function datesOfMonth(month: string): IsoDate[] {
@@ -58,22 +60,41 @@ function MonthNav({ month, onShift }: { month: string; onShift: (step: number) =
   );
 }
 
+/** The day of the month, with a dot under it on a holiday. */
+function DayNumber({ date, holiday }: { date: IsoDate; holiday: boolean }) {
+  return (
+    <span className="relative">
+      {Number(date.slice(8))}
+      {holiday ? (
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-1.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-warning"
+        />
+      ) : null}
+    </span>
+  );
+}
+
 function DayButton({
   date,
   type,
   period,
   options,
   onChange,
+  holidayNames,
 }: RangeCalendarProps & { date: IsoDate }) {
   const { locale } = useLocale();
   const selected = date === period.from || date === period.to;
   const between = date > period.from && date < period.to;
+  const holiday = holidayNames.get(date)?.[locale];
+  const label = formatIsoDate(date, locale);
   return (
     <button
       type="button"
       disabled={!canPickDay(date, type, options)}
       aria-pressed={selected}
-      aria-label={formatIsoDate(date, locale)}
+      aria-label={holiday ? `${label} · ${holiday}` : label}
+      title={holiday}
       onClick={() => {
         onChange(pickDay(period, date));
       }}
@@ -83,7 +104,7 @@ function DayButton({
         selected && 'bg-primary text-primary-fg enabled:hover:bg-primary',
       )}
     >
-      {Number(date.slice(8))}
+      <DayNumber date={date} holiday={holiday !== undefined} />
     </button>
   );
 }

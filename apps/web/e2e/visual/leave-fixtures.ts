@@ -132,6 +132,7 @@ export function requestDetail(
       canDecide: role !== 'employee' && request.status === 'pending',
       canSubmit: role === 'employee' && request.status === 'draft',
     },
+    balanceImpact: null,
   };
 }
 

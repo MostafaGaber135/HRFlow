@@ -1,5 +1,6 @@
 // Screen 14, Reports (rp.view): four headline figures, the daily attendance trend and late arrivals by department,
-// as charts or tables, for the chosen period and department. Downloads need rp.export.
+// as charts or tables, for the chosen period and department; then leave balances and the upcoming holidays.
+// Downloads need rp.export.
 import { DEFAULT_REPORT_RANGE, type AttendanceReport } from '@hrflow/shared';
 import { ChartNoAxesColumn, Check, Clock, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -13,10 +14,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useCan } from '@/features/authorization/can';
 import { ALL_DEPARTMENTS, useAttendanceReport, type ReportFilters } from '../api/reports-api';
 import { ExportButtons } from '../components/export-buttons';
+import { LeaveBalancesCard } from '../components/leave-balances-card';
 import { LateBars } from '../components/late-bars';
 import { ReportFiltersCard, type ReportView } from '../components/report-filters';
 import { LateTable, TrendTable } from '../components/report-tables';
 import { TrendChart } from '../components/trend-chart';
+import { UpcomingHolidaysCard } from '../components/upcoming-holidays-card';
 
 const NO_VALUE = '—';
 const percent = (rate: number | null) => (rate === null ? NO_VALUE : `${String(rate)}%`);
@@ -149,6 +152,8 @@ export function ReportsPage() {
           onViewChange={setView}
         />
         <ReportBody query={report} view={view} />
+        <LeaveBalancesCard />
+        <UpcomingHolidaysCard />
       </div>
     </>
   );
