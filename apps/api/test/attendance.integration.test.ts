@@ -131,6 +131,7 @@ describe('check-in', () => {
       checkInAt: MONDAY_0852.toISOString(),
       checkOutAt: null,
       minutesLate: 0,
+      workedOnHoliday: false,
     });
     const again = await checkIn(ahmed.token, AT_DESK).expect(409);
     expect(again.body).toMatchObject({ code: 'ALREADY_CHECKED_IN' });

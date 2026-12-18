@@ -47,3 +47,50 @@ export const attendanceReportSchema = z.object({
   ),
 });
 export type AttendanceReport = z.infer<typeof attendanceReportSchema>;
+
+/** Leave balances report: one row per active employee for the current leave year (rp.view; export needs rp.export). */
+export const leaveBalanceReportQuerySchema = z.object({
+  departmentId: departmentFilterSchema,
+  /** Only the people with unused days older than the settlement window (Art. 125). */
+  toSettleOnly: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+});
+export type LeaveBalanceReportQuery = z.output<typeof leaveBalanceReportQuerySchema>;
+
+export const leaveBalanceReportExportQuerySchema = leaveBalanceReportQuerySchema.extend({
+  locale: z.enum(['ar', 'en']),
+});
+export type LeaveBalanceReportExportQuery = z.output<typeof leaveBalanceReportExportQuerySchema>;
+
+const dayCount = z.number().int();
+
+export const leaveBalanceReportRowSchema = z.object({
+  employee: z.object({ id: z.uuid(), name: bilingualSchema }),
+  department: departmentSchema.nullable(),
+  joinedOn: isoDateSchema,
+  /** This leave year's annual entitlement. */
+  entitlementDays: dayCount,
+  /** Annual and casual days approved or pending this leave year. */
+  usedDays: dayCount,
+  /** What can still be taken, earlier years within the window included. */
+  availableDays: dayCount,
+  /** Unused days older than the settlement window, to be settled (Art. 125). */
+  toSettleDays: dayCount,
+});
+export type LeaveBalanceReportRow = z.infer<typeof leaveBalanceReportRowSchema>;
+
+export const leaveBalanceReportSchema = z.object({
+  year: z.number().int(),
+  settleWithinYears: z.number().int(),
+  departments: z.array(departmentSchema),
+  rows: z.array(leaveBalanceReportRowSchema),
+  totals: z.object({
+    people: z.number().int().min(0),
+    availableDays: dayCount,
+    toSettleDays: dayCount,
+    toSettlePeople: z.number().int().min(0),
+  }),
+});
+export type LeaveBalanceReport = z.infer<typeof leaveBalanceReportSchema>;

@@ -106,6 +106,8 @@ export async function createHolidays(tx: Transaction, companyId: string): Promis
       date: asDate(holiday.date),
       nameAr: holiday.name.ar,
       nameEn: holiday.name.en,
+      // Both are on the State's fixed-date list (Art. 129).
+      kind: 'official' as const,
     })),
   });
 }

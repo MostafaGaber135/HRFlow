@@ -21,6 +21,7 @@ export const LEAVE_POLICY_RULES = {
   'annual.seniorDays': annual.seniorDays,
   'annual.disabilityDays': annual.disabilityDays,
   'annual.hardshipExtraDays': annual.hardshipExtraDays,
+  'annual.minServiceMonths': annual.minServiceMonths,
   'casual.maxDaysPerYear': casual.maxDaysPerYear,
   'casual.maxDaysPerRequest': casual.maxDaysPerRequest,
   settleWithinYears: taking.settleWithinYears,
@@ -48,6 +49,8 @@ export const leavePolicySchema = z.object({
     seniorDays: legal(annual.seniorDays, MAX_POLICY_DAYS),
     disabilityDays: legal(annual.disabilityDays, MAX_POLICY_DAYS),
     hardshipExtraDays: legal(annual.hardshipExtraDays, MAX_POLICY_DAYS),
+    /** Annual (and casual) leave can be taken from this many months of service; a company may allow it sooner. */
+    minServiceMonths: legal(annual.minServiceMonths, MAX_POLICY_MONTHS),
   }),
   casual: z.object({
     maxDaysPerYear: legal(casual.maxDaysPerYear, MAX_POLICY_DAYS),
@@ -75,6 +78,7 @@ export const DEFAULT_LEAVE_POLICY: LeavePolicy = {
     seniorDays: annual.seniorDays.value,
     disabilityDays: annual.disabilityDays.value,
     hardshipExtraDays: annual.hardshipExtraDays.value,
+    minServiceMonths: annual.minServiceMonths.value,
   },
   casual: {
     maxDaysPerYear: casual.maxDaysPerYear.value,

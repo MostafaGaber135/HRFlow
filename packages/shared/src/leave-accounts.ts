@@ -1,7 +1,9 @@
 // HR's view of one person's annual-leave account (lv.pol): what each leave year added and used, what is left, what
 // must be settled, and the manual adjustments, each with its reason. Adjusting never edits used days or requests.
 import { z } from 'zod';
+import { leaveBalanceSchema } from './leave-overview.js';
 import { leavePersonSchema } from './leave-requests.js';
+import { isoDateSchema } from './working-days.js';
 
 export const MIN_ADJUSTMENT_REASON_LENGTH = 3;
 export const MAX_ADJUSTMENT_REASON_LENGTH = 500;
@@ -61,3 +63,25 @@ export const leaveAccountSchema = z.object({
   adjustments: z.array(leaveAdjustmentSchema),
 });
 export type LeaveAccountView = z.infer<typeof leaveAccountSchema>;
+
+/** A person's own leave picture (My balances): the same account HR sees, without HR's adjustment notes. */
+export const myLeaveBalancesSchema = z.object({
+  today: isoDateSchema,
+  year: z.number().int(),
+  joinedOn: isoDateSchema,
+  /** Completed months with this employer until today. */
+  serviceMonths: z.number().int().min(0),
+  /** The first day annual and casual leave can be taken (Art. 124). */
+  annualFrom: isoDateSchema,
+  /** This leave year's tier. */
+  tier: entitlementTierSchema,
+  account: leaveAccountSchema.omit({ adjustments: true }),
+  casual: z.object({
+    maxDaysPerYear: z.number().int().min(0),
+    maxDaysPerRequest: z.number().int().min(0),
+    usedDays: z.number().int().min(0),
+  }),
+  /** Every leave type this leave year. */
+  balances: z.array(leaveBalanceSchema),
+});
+export type MyLeaveBalances = z.infer<typeof myLeaveBalancesSchema>;

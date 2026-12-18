@@ -125,6 +125,7 @@ export function toDetail(
   row: DetailRow,
   history: readonly HistoryRow[],
   viewer: LeaveRequestDetail['viewer'],
+  balanceImpact: LeaveRequestDetail['balanceImpact'] = null,
 ): LeaveRequestDetail {
   return {
     ...toSummary(row),
@@ -138,5 +139,6 @@ export function toDetail(
     comments: toComments(row),
     history: toHistory(history),
     viewer,
+    balanceImpact,
   };
 }

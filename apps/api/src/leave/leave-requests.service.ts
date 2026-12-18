@@ -18,6 +18,7 @@ import { Clock } from '../common/clock.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { AttachmentStorage } from './attachment-storage.js';
+import { loadBalanceImpact } from './leave-balances.js';
 import { visibleTo } from './leave-access.js';
 import {
   currentLeaveYear,
@@ -127,10 +128,12 @@ export class LeaveRequestsService {
       select: HISTORY_SELECT,
     });
     const own = row.userId === actor.id;
-    return toDetail(row, history, {
+    const detail = toDetail(row, history, {
       canDecide: !own && row.status === 'pending',
       canSubmit: own && row.status === 'draft' && actor.permissions.has('lv.req'),
     });
+    const balanceImpact = await loadBalanceImpact(this.tenant.db, row.userId, detail);
+    return { ...detail, balanceImpact };
   }
 
   async comment(actor: AuthenticatedUser, id: string, input: LeaveCommentInput): Promise<void> {

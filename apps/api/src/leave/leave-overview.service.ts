@@ -1,11 +1,12 @@
-// Your own leave summary for the home screen: this leave year's annual, casual and sick balances, the Art. 125
-// reminders and your four latest requests. Everything is read through the tenant client and filtered to the caller.
+// Your own leave summary for the home screen (this leave year's annual, casual and sick balances, the Art. 125
+// reminders and your four latest requests) and the fuller My balances page. Everything is read through the tenant client and filtered to the caller.
 import { Injectable } from '@nestjs/common';
 import {
   RECENT_REQUESTS_LIMIT,
   isoDateInTimeZone,
   leaveTypeKeySchema,
   type LeaveOverview,
+  type MyLeaveBalances,
   type RecentRequest,
 } from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
@@ -19,6 +20,7 @@ import {
   loadWarnings,
   loadYearPicture,
 } from './leave-account.js';
+import { loadMyBalances } from './leave-balances.js';
 import { toIsoDate } from './leave-mapper.js';
 
 @Injectable()
@@ -43,6 +45,11 @@ export class LeaveOverviewService {
       toSettle: picture.account.account.toSettle,
       recent,
     };
+  }
+
+  /** My balances: the person's own account, casual cap and every type this leave year. */
+  balances(actor: AuthenticatedUser): Promise<MyLeaveBalances> {
+    return loadMyBalances(this.tenant.db, actor.id, this.clock.now());
   }
 
   private async recent(userId: string): Promise<RecentRequest[]> {

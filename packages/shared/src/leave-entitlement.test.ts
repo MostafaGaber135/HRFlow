@@ -165,8 +165,15 @@ const ROWS: Row[] = [
     days: 30,
     tier: 'senior',
   },
+  {
+    name: 'a company that starts leave after 3 months',
+    who: { joinedOn: '2026-09-01' },
+    policy: { annual: { ...DEFAULT_LEAVE_POLICY.annual, minServiceMonths: 3 } },
+    days: 5,
+    tier: 'firstYear',
+    prorated: true,
+  },
 ];
-
 describe('annual entitlement', () => {
   it.each(ROWS)(
     '$name: $days days',

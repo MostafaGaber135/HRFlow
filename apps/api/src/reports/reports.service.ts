@@ -1,11 +1,15 @@
 // The attendance report of the caller's company for the last 7, 30 or 90 days, and the same report as a file.
 // Figures are totals only and no row names a person, so rp.view covers the whole company as in the design.
+// The leave balances report names people, so it is limited further (leave-balance-report.ts).
 import { Injectable } from '@nestjs/common';
 import {
   clockTimeInTimeZone,
   isoDateInTimeZone,
   type AttendanceReport,
   type IsoDate,
+  type LeaveBalanceReport,
+  type LeaveBalanceReportExportQuery,
+  type LeaveBalanceReportQuery,
   type ReportExportQuery,
   type ReportQuery,
 } from '@hrflow/shared';
@@ -19,6 +23,8 @@ import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { toReportDocument } from './report-document.js';
 import { writeReportExcel } from './report-excel.js';
+import { writeLeaveBalanceExcel } from './leave-balance-excel.js';
+import { loadLeaveBalanceReport } from './leave-balance-report.js';
 import { loadAttendanceReport } from './report-loader.js';
 import { writeReportPdf } from './report-pdf.js';
 
@@ -71,6 +77,39 @@ export class ReportsService {
       query.format === 'pdf' ? writeReportPdf(document) : await writeReportExcel(document);
     await this.audit(actor, query, report);
     return { name: `attendance-report-${report.from}-${report.to}.${query.format}`, content };
+  }
+
+  leaveBalances(
+    actor: AuthenticatedUser,
+    query: LeaveBalanceReportQuery,
+  ): Promise<LeaveBalanceReport> {
+    return loadLeaveBalanceReport(this.tenant.db, actor, query, this.clock.now());
+  }
+
+  async exportLeaveBalances(
+    actor: AuthenticatedUser,
+    query: LeaveBalanceReportExportQuery,
+  ): Promise<ReportFile> {
+    const rate = await this.limiter.hit(`report-export:${actor.id}`, EXPORT_RULE);
+    if (!rate.allowed) throw new ApiException('RATE_LIMITED', undefined, rate.retryAfterSeconds);
+    const report = await this.leaveBalances(actor, query);
+    const content = await writeLeaveBalanceExcel(report, query.locale);
+    await this.tenant.db.auditLog.create({
+      data: {
+        companyId: requireCompanyId(),
+        actorId: actor.id,
+        action: 'report.exported',
+        entityType: 'report',
+        entityId: `leave-balances:${String(report.year)}`,
+        after: {
+          format: 'xlsx',
+          departmentId: query.departmentId ?? null,
+          toSettleOnly: query.toSettleOnly,
+          people: report.totals.people,
+        },
+      },
+    });
+    return { name: `leave-balances-${String(report.year)}.xlsx`, content };
   }
 
   private async audit(
