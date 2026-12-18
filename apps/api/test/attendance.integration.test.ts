@@ -270,7 +270,9 @@ describe('home leave overview', () => {
       usedDays: 7,
       remainingDays: 14,
     });
-    expect(body.balances.map((balance) => balance.type)).toEqual(['annual', 'sick', 'casual']);
+    // A row from before Law 14 keeps its 21 days as a floor, above the first year's 15 (acquired rights).
+    expect(body.balances.map((balance) => balance.type)).toEqual(['annual', 'casual', 'sick']);
+    expect(body.toSettle).toBe(0);
     expect(body.recent).toEqual([]);
   });
 });

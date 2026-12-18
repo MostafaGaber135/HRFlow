@@ -1,0 +1,63 @@
+// HR's view of one person's annual-leave account (lv.pol): what each leave year added and used, what is left, what
+// must be settled, and the manual adjustments, each with its reason. Adjusting never edits used days or requests.
+import { z } from 'zod';
+import { leavePersonSchema } from './leave-requests.js';
+
+export const MIN_ADJUSTMENT_REASON_LENGTH = 3;
+export const MAX_ADJUSTMENT_REASON_LENGTH = 500;
+/** Largest single adjustment, either way: a typing slip of an extra zero is refused. */
+export const MAX_ADJUSTMENT_DAYS = 200;
+
+export const leaveAdjustmentInputSchema = z.object({
+  /** The leave year the days belong to, so settling an old year does not touch this year's days. */
+  year: z.number().int().min(2000).max(2100),
+  /** Positive adds days; negative removes them (settled in cash, a correction). Never zero. */
+  days: z
+    .number()
+    .int()
+    .min(-MAX_ADJUSTMENT_DAYS)
+    .max(MAX_ADJUSTMENT_DAYS)
+    .refine((days) => days !== 0),
+  reason: z.string().trim().min(MIN_ADJUSTMENT_REASON_LENGTH).max(MAX_ADJUSTMENT_REASON_LENGTH),
+});
+export type LeaveAdjustmentInput = z.infer<typeof leaveAdjustmentInputSchema>;
+
+export const leaveAdjustmentSchema = leaveAdjustmentInputSchema.extend({
+  id: z.uuid(),
+  by: leavePersonSchema.nullable(),
+  at: z.iso.datetime(),
+});
+export type LeaveAdjustment = z.infer<typeof leaveAdjustmentSchema>;
+
+export const entitlementTierSchema = z.enum([
+  'none',
+  'firstYear',
+  'standard',
+  'senior',
+  'disability',
+]);
+
+export const leaveAccountYearSchema = z.object({
+  year: z.number().int(),
+  /** Days the entitlement gives (or the balance the year had before the switch, if more). */
+  entitlementDays: z.number().int(),
+  tier: entitlementTierSchema,
+  prorated: z.boolean(),
+  /** Days carried in from before the switch to the three-year account. */
+  carriedOverDays: z.number().int(),
+  adjustedDays: z.number().int(),
+  usedDays: z.number().int(),
+  leftDays: z.number().int(),
+  expired: z.boolean(),
+});
+export type LeaveAccountYear = z.infer<typeof leaveAccountYearSchema>;
+
+export const leaveAccountSchema = z.object({
+  currentYear: z.number().int(),
+  available: z.number().int(),
+  toSettle: z.number().int(),
+  overdrawn: z.number().int(),
+  years: z.array(leaveAccountYearSchema),
+  adjustments: z.array(leaveAdjustmentSchema),
+});
+export type LeaveAccountView = z.infer<typeof leaveAccountSchema>;

@@ -1,10 +1,12 @@
-// Company settings on a real database: what is saved and audited, which permission opens which part, and that a
-// new allowance reaches balances from this year on.
-import type {
-  CompanySettings,
-  DepartmentSummary,
-  EmployeeFormOptions,
-  UpdateCompanySettings,
+// Company settings on a real database: what is saved and audited, which permission opens which part, and that the
+// leave policy never goes below the legal baseline (Law 14 of 2025, pending legal review).
+import {
+  DEFAULT_LEAVE_POLICY,
+  LEGAL_BASELINE,
+  type CompanySettings,
+  type DepartmentSummary,
+  type EmployeeFormOptions,
+  type UpdateCompanySettings,
 } from '@hrflow/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Clock } from '../src/common/clock.js';
@@ -29,11 +31,13 @@ const WORKPLACE = {
   office: { latitude: 30.0074, longitude: 31.4913 },
   radiusMeters: 200,
 };
+/** More generous than the law, which a company may always be. */
 const LEAVE_POLICY = {
-  allowances: { annual: 25, sick: 15, casual: 6 },
-  carryOverEnabled: false,
-  medicalReportRequired: true,
+  ...DEFAULT_LEAVE_POLICY,
+  annual: { ...DEFAULT_LEAVE_POLICY.annual, days: 25 },
+  leaveYearStartMonth: 7,
 };
+const BASELINE = { ...DEFAULT_LEAVE_POLICY, baselineVersion: LEGAL_BASELINE.version };
 
 let testApp: TestApp;
 let companyA: SignedInCompany;
@@ -66,12 +70,7 @@ describe('company settings', () => {
       office: null,
       radiusMeters: 150,
     });
-    expect(body.leavePolicy).toEqual({
-      allowances: { annual: 21, sick: 15, casual: 6 },
-      carryOverEnabled: true,
-      carryOverMaxDays: 5,
-      medicalReportRequired: false,
-    });
+    expect(body.leavePolicy).toEqual(BASELINE);
   });
 
   it('saves both parts, writes the audit log, and leaves the other company alone', async () => {
@@ -80,7 +79,7 @@ describe('company settings', () => {
       await save(admin, { workplace: WORKPLACE, leavePolicy: LEAVE_POLICY }).expect(200)
     ).body as CompanySettings;
     expect(body.workplace).toEqual({ ...WORKPLACE, workingWeekdays: [0, 1, 2, 3, 6] });
-    expect(body.leavePolicy).toEqual({ ...LEAVE_POLICY, carryOverMaxDays: 5 });
+    expect(body.leavePolicy).toEqual({ ...LEAVE_POLICY, baselineVersion: LEGAL_BASELINE.version });
     const audit = await testApp.prisma.auditLog.findMany({
       where: { companyId: companyA.session.user.company.id, entityType: 'company' },
     });
@@ -91,37 +90,50 @@ describe('company settings', () => {
     ]);
     const other = (await read(adminOf(companyB))).body as CompanySettings;
     expect(other.workplace?.workStart).toBe('09:00');
-    expect(other.leavePolicy?.allowances.annual).toBe(21);
+    expect(other.leavePolicy).toEqual(BASELINE);
   });
 
-  it("applies a new allowance to this year's balances and keeps last year's", async () => {
+  it('tells the other policy managers once, and not when nothing changed', async () => {
     const companyId = companyB.session.user.company.id;
-    const person = await addPerson(testApp, companyB, 'employee');
-    const { id: leaveTypeId } = await testApp.prisma.leaveType.findFirstOrThrow({
-      where: { companyId, key: 'annual' },
-    });
-    await testApp.prisma.leaveBalance.createMany({
-      data: [2025, 2026].map((year) => ({
-        companyId,
-        userId: person.id,
-        leaveTypeId,
-        year,
-        allowanceDays: 21,
-      })),
-    });
     const otherAdmin = await addPerson(testApp, companyB, 'admin');
     await save(adminOf(companyB), { leavePolicy: LEAVE_POLICY }).expect(200);
-    const rows = await testApp.prisma.leaveBalance.findMany({
-      where: { userId: person.id },
-      orderBy: { year: 'asc' },
-    });
-    expect(rows.map((row) => row.allowanceDays)).toEqual([21, 25]);
+    await save(adminOf(companyB), { leavePolicy: LEAVE_POLICY }).expect(200);
     const notices = await testApp.prisma.notification.findMany({
-      where: { companyId, messageKey: 'policy.leaveUpdated' },
+      where: { companyId, messageKey: 'policy.leaveRulesUpdated' },
     });
-    expect(notices).toMatchObject([
-      { recipientId: otherAdmin.id, params: { leaveType: 'annual', days: 25 } },
-    ]);
+    expect(notices.map((row) => row.recipientId)).toEqual([otherAdmin.id]);
+  });
+
+  it.each([
+    ['annual.days', { annual: { ...DEFAULT_LEAVE_POLICY.annual, days: 20 } }],
+    ['annual.seniorDays', { annual: { ...DEFAULT_LEAVE_POLICY.annual, seniorDays: 29 } }],
+    ['annual.disabilityDays', { annual: { ...DEFAULT_LEAVE_POLICY.annual, disabilityDays: 44 } }],
+    ['casual.maxDaysPerYear', { casual: { ...DEFAULT_LEAVE_POLICY.casual, maxDaysPerYear: 6 } }],
+    ['maternity.months', { maternity: { ...DEFAULT_LEAVE_POLICY.maternity, months: 3 } }],
+    ['hajj.calendarDays', { hajj: { calendarDays: 29 } }],
+    ['settleWithinYears', { settleWithinYears: 4 }],
+    ['exam.noticeDays', { exam: { noticeDays: 11 } }],
+  ])('refuses %s below the legal minimum, and names it', async (field, change) => {
+    const admin = adminOf(companyA);
+    const before = (await read(admin)).body as CompanySettings;
+    const refused = await save(admin, { leavePolicy: { ...LEAVE_POLICY, ...change } }).expect(400);
+    expect(refused.body).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      fields: { [`leavePolicy.${field}`]: 'below_legal_minimum' },
+    });
+    expect(((await read(admin)).body as CompanySettings).leavePolicy).toEqual(before.leavePolicy);
+  });
+
+  it('lifts a stored value below the baseline when it is read', async () => {
+    const company = await signUpCompany(testApp, { companyName: 'Settings old' });
+    const id = company.session.user.company.id;
+    await testApp.prisma.company.update({
+      where: { id },
+      data: { leavePolicy: { annual: { days: 15 }, casual: { maxDaysPerYear: 6 } } },
+    });
+    const body = (await read(adminOf(company))).body as CompanySettings;
+    expect(body.leavePolicy?.annual.days).toBe(21);
+    expect(body.leavePolicy?.casual.maxDaysPerYear).toBe(7);
   });
 
   it('refuses invalid settings without changing anything', async () => {

@@ -5,8 +5,6 @@ import { Injectable } from '@nestjs/common';
 import {
   LEAVE_LIST_LIMIT,
   isoDateInTimeZone,
-  leaveTypeKeySchema,
-  yearOf,
   type LeaveCommentInput,
   type LeaveFormOptions,
   type LeaveListQuery,
@@ -21,7 +19,13 @@ import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { AttachmentStorage } from './attachment-storage.js';
 import { visibleTo } from './leave-access.js';
-import { loadBalances } from './leave-balances.js';
+import {
+  currentLeaveYear,
+  loadLeavePerson,
+  loadLeaveSetup,
+  loadWarnings,
+  loadYearPicture,
+} from './leave-account.js';
 import {
   LEAVE_ACTION_PREFIX,
   LEAVE_ENTITY,
@@ -55,20 +59,22 @@ export class LeaveRequestsService {
   ) {}
 
   async formOptions(actor: AuthenticatedUser): Promise<LeaveFormOptions> {
-    const { timeZone, calendar } = await loadAttendancePolicy(this.tenant.db);
-    const today = isoDateInTimeZone(this.clock.now(), timeZone);
-    const year = yearOf(today);
-    const [company, person, balances, typesWithFile] = await Promise.all([
-      this.tenant.db.company.findFirstOrThrow({ select: { attachmentsAllowed: true } }),
-      this.tenant.db.user.findFirstOrThrow({
+    const db = this.tenant.db;
+    const [{ timeZone, calendar }, setup, person, company, manager] = await Promise.all([
+      loadAttendancePolicy(db),
+      loadLeaveSetup(db),
+      loadLeavePerson(db, actor.id),
+      db.company.findFirstOrThrow({ select: { attachmentsAllowed: true } }),
+      db.user.findFirstOrThrow({
         where: { id: actor.id },
         select: { manager: { select: PERSON_SELECT } },
       }),
-      loadBalances(this.tenant.db, actor.id, [year, year + 1]),
-      this.tenant.db.leaveType.findMany({
-        where: { requiresAttachment: true },
-        select: { key: true },
-      }),
+    ]);
+    const today = isoDateInTimeZone(this.clock.now(), timeZone);
+    const year = currentLeaveYear(setup, today);
+    const [current, next] = await Promise.all([
+      loadYearPicture(db, actor.id, setup, person, year),
+      loadYearPicture(db, actor.id, setup, person, year + 1),
     ]);
     return {
       today,
@@ -76,10 +82,16 @@ export class LeaveRequestsService {
         workingWeekdays: [...calendar.workingWeekdays],
         holidays: [...calendar.holidays],
       },
-      balances,
-      approver: person.manager ? toPerson(person.manager) : null,
+      policy: setup.policy,
+      joinedOn: person.joinedOn,
+      balances: [current, next].flatMap((picture) =>
+        picture.balances.map((balance) => ({ ...balance, year: picture.year })),
+      ),
+      usage: current.usage,
+      warnings: await loadWarnings(db, actor.id, setup, current),
+      toSettle: current.account.account.toSettle,
+      approver: manager.manager ? toPerson(manager.manager) : null,
       attachmentsAllowed: company.attachmentsAllowed,
-      attachmentRequiredTypes: typesWithFile.map(({ key }) => leaveTypeKeySchema.parse(key)),
     };
   }
 

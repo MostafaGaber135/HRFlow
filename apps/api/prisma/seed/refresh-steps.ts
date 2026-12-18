@@ -11,17 +11,16 @@ import {
 import { createAttendance } from './attendance-step.js';
 import { createNotifications } from './notification-step.js';
 import {
-  DEFAULT_USED_LEAVE_DAYS,
   EMAIL_DOMAIN,
   ATTENDANCE_HISTORY_DAYS,
   EMPLOYEES,
   HOLIDAYS,
   LEAVE_REQUESTS,
   NOTIFICATIONS,
-  USED_LEAVE_DAYS,
 } from './sample-data.js';
 import {
   asDate,
+  chargedToAnnual,
   createLeaveRequests,
   type ContentLanguage,
   type IdMap,
@@ -105,24 +104,19 @@ async function resetUsedDays(tx: Transaction, demo: DemoCompany, year: number): 
   const { companyId, userIds } = demo;
   const userId = { in: [...userIds.values()] };
   await tx.leaveBalance.deleteMany({ where: { companyId, userId, year: { gt: year } } });
-  const types = await tx.leaveType.findMany({
-    where: { companyId, yearlyAllowance: { not: null } },
-    select: { id: true, key: true, yearlyAllowance: true },
+  const annual = await tx.leaveType.findFirstOrThrow({
+    where: { companyId, key: 'annual' },
+    select: { id: true },
   });
-  for (const [employeeKey, id] of userIds)
-    for (const type of types) {
-      const used: Partial<Record<string, number>> = {
-        ...DEFAULT_USED_LEAVE_DAYS,
-        ...USED_LEAVE_DAYS[employeeKey],
-      };
-      const usedDays = used[type.key] ?? 0;
-      const key = { userId: id, leaveTypeId: type.id, year };
-      await tx.leaveBalance.upsert({
-        where: { userId_leaveTypeId_year: key },
-        create: { companyId, ...key, usedDays, allowanceDays: type.yearlyAllowance ?? 0 },
-        update: { usedDays },
-      });
-    }
+  for (const [employeeKey, id] of userIds) {
+    const usedDays = chargedToAnnual(employeeKey);
+    const key = { userId: id, leaveTypeId: annual.id, year };
+    await tx.leaveBalance.upsert({
+      where: { userId_leaveTypeId_year: key },
+      create: { companyId, ...key, usedDays, allowanceDays: 0 },
+      update: { usedDays },
+    });
+  }
 }
 
 /** Attendance reaches back 90 days, so the company must be at least that old or its monthly report is skipped. */

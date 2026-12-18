@@ -1,7 +1,7 @@
 // Creating and submitting leave requests. Every rule is checked inside one transaction that first locks the
 // person's row; days and balances are worked out here and never taken from the browser.
 import { Injectable } from '@nestjs/common';
-import type { LeaveRequestInput } from '@hrflow/shared';
+import { leaveTypeKeySchema, type LeaveRequestInput, type LeaveTypeKey } from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
@@ -13,9 +13,10 @@ import { checkAttachment, type UploadedAttachment } from './attachment-file.js';
 import { AttachmentStorage } from './attachment-storage.js';
 import {
   asDbDate,
-  checkAttachmentRule,
+  checkDocument,
   checkOverlap,
-  checkPeriod,
+  checkRequest,
+  fileAllowed,
   lockPerson,
 } from './leave-checks.js';
 import {
@@ -42,18 +43,13 @@ interface NewRequest {
   now: Date;
 }
 
-const ATTACHMENT_RULE_SELECT = {
-  requiresAttachment: true,
-  company: { select: { attachmentsAllowed: true } },
-} as const;
-
 const DRAFT_SELECT = {
   code: true,
   status: true,
   startDate: true,
   endDate: true,
   attachmentStorageKey: true,
-  leaveType: { select: { key: true, ...ATTACHMENT_RULE_SELECT } },
+  leaveType: { select: { key: true } },
 } as const;
 
 const CREATED: LeaveEventEntry = { event: 'created', after: 'draft' };
@@ -98,10 +94,11 @@ export class LeaveSubmissionService {
       });
       if (!draft) throw new ApiException('NOT_FOUND');
       if (draft.status !== 'draft') throw new ApiException('REQUEST_STATE_CHANGED');
+      const type = leaveTypeKeySchema.parse(draft.leaveType.key);
       const period = { from: toIsoDate(draft.startDate), to: toIsoDate(draft.endDate) };
-      const workingDays = await checkPeriod(tx, actor.id, draft.leaveType.key, period, now);
+      const workingDays = await checkRequest(tx, actor.id, type, period, now);
       await checkOverlap(tx, actor.id, period);
-      checkAttachmentRule(draft.leaveType, workingDays, draft.attachmentStorageKey !== null);
+      checkDocument(type, draft.attachmentStorageKey !== null);
       await tx.leaveRequest.updateMany({
         where: { id, status: 'draft' },
         data: { status: 'pending', submittedAt: now, workingDays },
@@ -122,14 +119,14 @@ export class LeaveSubmissionService {
     await lockPerson(tx, actor.id);
     const leaveType = await tx.leaveType.findFirst({
       where: { key: input.type },
-      select: { id: true, ...ATTACHMENT_RULE_SELECT },
+      select: { id: true },
     });
     if (!leaveType) throw new ApiException('NOT_FOUND');
-    const workingDays = await checkPeriod(tx, actor.id, input.type, input, now);
+    const workingDays = await checkRequest(tx, actor.id, input.type, input, now);
     const submit = input.intent === 'submit';
     if (submit) {
       await checkOverlap(tx, actor.id, input);
-      checkAttachmentRule(leaveType, workingDays, attachment !== undefined);
+      checkDocument(input.type, attachment !== undefined);
     }
     const request = { input, leaveTypeId: leaveType.id, workingDays, attachment, now };
     const { id, code } = await this.createRow(tx, actor, request);
@@ -147,7 +144,7 @@ export class LeaveSubmissionService {
     return tx.leaveRequest.create({
       data: {
         companyId: requireCompanyId(),
-        code: await this.nextCode(tx, attachment !== undefined),
+        code: await this.nextCode(tx, input.type, attachment !== undefined),
         userId: actor.id,
         leaveTypeId,
         startDate: asDbDate(input.from),
@@ -164,13 +161,18 @@ export class LeaveSubmissionService {
   }
 
   /** Takes the company's next number; the row lock keeps codes unique when requests arrive together. */
-  private async nextCode(tx: TenantTransaction, withAttachment: boolean): Promise<string> {
+  private async nextCode(
+    tx: TenantTransaction,
+    type: LeaveTypeKey,
+    withAttachment: boolean,
+  ): Promise<string> {
     const company = await tx.company.update({
       where: { id: requireCompanyId() },
       data: { nextLeaveRequestNumber: { increment: 1 } },
       select: { nextLeaveRequestNumber: true, attachmentsAllowed: true },
     });
-    if (withAttachment && !company.attachmentsAllowed) throw new ApiException('ATTACHMENT_INVALID');
+    if (withAttachment && !fileAllowed(type, company.attachmentsAllowed))
+      throw new ApiException('ATTACHMENT_INVALID');
     return `R-${company.nextLeaveRequestNumber - 1}`;
   }
 

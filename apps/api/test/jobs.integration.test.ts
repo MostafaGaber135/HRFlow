@@ -14,7 +14,6 @@ import {
 import { Clock } from '../src/common/clock.js';
 import { CheckInReminderJob } from '../src/jobs/check-in-reminder.job.js';
 import { JobsService } from '../src/jobs/jobs.service.js';
-import { LeaveCarryOverJob } from '../src/jobs/leave-carry-over.job.js';
 import { MonthlyReportJob } from '../src/jobs/monthly-report.job.js';
 import { runWithRequestContext } from '../src/tenancy/request-context.js';
 import {
@@ -31,7 +30,6 @@ import {
 const MONDAY_0852 = new Date('2026-12-14T06:52:00Z');
 const MONDAY_0915 = new Date('2026-12-14T07:15:00Z');
 const FRIDAY_0852 = new Date('2026-12-18T06:52:00Z');
-const NEW_YEAR = new Date('2027-01-01T05:00:00Z');
 const CREATED = new Date('2026-01-01T10:00:00Z');
 
 let testApp: TestApp;
@@ -40,7 +38,7 @@ let companyId: string;
 let employee: SignedInPerson;
 let now: MockInstance<Clock['now']>;
 
-type JobClass = typeof CheckInReminderJob | typeof MonthlyReportJob | typeof LeaveCarryOverJob;
+type JobClass = typeof CheckInReminderJob | typeof MonthlyReportJob;
 const run = (job: JobClass, at: Date) => {
   now.mockReturnValue(at);
   return runWithRequestContext({ companyId }, () =>
@@ -128,56 +126,6 @@ describe('monthly report', () => {
     });
     await run(MonthlyReportJob, MONDAY_0852);
     expect(await recipientsOf('reports.monthlyReady')).toEqual([]);
-  });
-});
-
-describe('leave carry-over', () => {
-  const annualOf = (year: number) =>
-    testApp.prisma.leaveBalance.findFirst({
-      where: { userId: employee.id, year, leaveType: { key: 'annual' } },
-    });
-  async function useDays(usedDays: number) {
-    const type = await testApp.prisma.leaveType.findFirstOrThrow({
-      where: { companyId, key: 'annual' },
-    });
-    await testApp.prisma.leaveBalance.create({
-      data: {
-        companyId,
-        userId: employee.id,
-        leaveTypeId: type.id,
-        year: 2026,
-        allowanceDays: 21,
-        usedDays,
-      },
-    });
-  }
-
-  it.each([
-    [10, 5],
-    [18, 3],
-  ])('after %i used days carries %i into the new year, once', async (used, carried) => {
-    await useDays(used);
-    await Promise.all([run(LeaveCarryOverJob, NEW_YEAR), run(LeaveCarryOverJob, NEW_YEAR)]);
-    expect(await annualOf(2027)).toMatchObject({ allowanceDays: 21, carriedOverDays: carried });
-    const marks = await testApp.prisma.auditLog.count({
-      where: { companyId, action: 'leave.carried_over' },
-    });
-    expect(marks).toBe(1);
-  });
-
-  it('carries nothing when the switch is off or every day was used', async () => {
-    await useDays(21);
-    await run(LeaveCarryOverJob, NEW_YEAR);
-    expect(await annualOf(2027)).toBeNull();
-    const second = await signUpCompany(testApp, { companyName: 'Jobs off' });
-    companyId = second.session.user.company.id;
-    await testApp.prisma.company.update({
-      where: { id: companyId },
-      data: { createdAt: CREATED, carryOverEnabled: false },
-    });
-    await run(LeaveCarryOverJob, NEW_YEAR);
-    const rows = await testApp.prisma.leaveBalance.count({ where: { companyId, year: 2027 } });
-    expect(rows).toBe(0);
   });
 });
 

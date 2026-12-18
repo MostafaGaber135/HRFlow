@@ -15,7 +15,9 @@ export const NOTIFICATION_KEYS = [
   'leave.rejected',
   'leave.commented',
   'employees.joined',
+  /** Before Law 14 of 2025: one leave type's yearly days changed. Kept so old notices still read. */
   'policy.leaveUpdated',
+  'policy.leaveRulesUpdated',
   'reports.monthlyReady',
 ] as const;
 export const notificationKeySchema = z.enum(NOTIFICATION_KEYS);

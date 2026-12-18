@@ -14,6 +14,7 @@ import {
   createDefaultDepartments,
   createDefaultLeaveTypes,
   createSystemRoles,
+  defaultLeaveSettings,
   type Transaction,
 } from '../companies/company-provisioning.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -117,8 +118,10 @@ export class RegistrationService {
     tx: Transaction,
     { companyName, fullName, teamSize, email, passwordHash, locale }: PendingRegistration,
   ): Promise<SessionOwner> {
+    const today = isoDateInTimeZone(new Date(), DEFAULT_TIME_ZONE);
+    const names = { nameAr: companyName, nameEn: companyName };
     const company = await tx.company.create({
-      data: { nameAr: companyName, nameEn: companyName, teamSize, defaultLocale: locale },
+      data: { ...names, teamSize, defaultLocale: locale, ...defaultLeaveSettings(today) },
     });
     const adminRoleId = (await createSystemRoles(tx, company.id)).get('admin');
     if (!adminRoleId) throw new Error('System roles were created without an admin role');
@@ -134,7 +137,7 @@ export class RegistrationService {
         roleId: adminRoleId,
         locale,
         emailVerifiedAt: new Date(),
-        joinedOn: new Date(`${isoDateInTimeZone(new Date(), DEFAULT_TIME_ZONE)}T00:00:00Z`),
+        joinedOn: new Date(`${today}T00:00:00Z`),
       },
     });
     await tx.auditLog.create({

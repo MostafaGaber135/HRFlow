@@ -3,11 +3,10 @@ import { Module } from '@nestjs/common';
 import { MailModule } from '../mail/mail.module.js';
 import { CheckInReminderJob } from './check-in-reminder.job.js';
 import { JobsService } from './jobs.service.js';
-import { LeaveCarryOverJob } from './leave-carry-over.job.js';
 import { MonthlyReportJob } from './monthly-report.job.js';
 
 @Module({
   imports: [MailModule],
-  providers: [JobsService, CheckInReminderJob, MonthlyReportJob, LeaveCarryOverJob],
+  providers: [JobsService, CheckInReminderJob, MonthlyReportJob],
 })
 export class JobsModule {}

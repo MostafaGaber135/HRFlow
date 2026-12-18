@@ -3,7 +3,8 @@
 import { z } from 'zod';
 import { bilingualSchema, optionalFilter } from './common-schemas.js';
 import { leaveTypeKeySchema, requestStatusSchema } from './domain.js';
-import { leaveBalanceSchema } from './leave-overview.js';
+import { leaveBalanceSchema, leaveWarningSchema } from './leave-overview.js';
+import { leavePolicySchema } from './leave-policy.js';
 import {
   isValidLeaveRange,
   MAX_COMMENT_LENGTH,
@@ -43,20 +44,33 @@ export type LeaveRequestInput = z.infer<typeof leaveRequestInputSchema>;
 export const leavePersonSchema = z.object({ id: z.uuid(), name: bilingualSchema });
 export type LeavePerson = z.infer<typeof leavePersonSchema>;
 
-/** Everything the new-request form needs for its live preview. */
+/** Everything the new-request form needs to preview the same rules the server applies (leave-rules.ts). */
 export const leaveFormOptionsSchema = z.object({
   today: isoDateSchema,
   calendar: z.object({
     workingWeekdays: z.array(z.number().int().min(0).max(6)),
     holidays: z.array(isoDateSchema),
   }),
-  /** Balances of this year and the next, so a period in January previews against its own year. */
+  /** The company policy the rules read their numbers from. */
+  policy: leavePolicySchema,
+  /** The person's own hire date: Hajj leave needs five years of service. */
+  joinedOn: isoDateSchema,
+  /** Each type in this leave year and the next, so a period in the next one previews against its own year. */
   balances: z.array(leaveBalanceSchema.extend({ year: z.number().int() })),
+  /** This leave year's casual days (pending and approved), and requests during the whole service for the
+   *  "at most N times" rules. */
+  usage: z.object({
+    casualDaysThisYear: z.number().int().min(0),
+    childbirthTimes: z.number().int().min(0),
+    hajjTimes: z.number().int().min(0),
+    maternityTimes: z.number().int().min(0),
+  }),
+  warnings: z.array(leaveWarningSchema),
+  toSettle: z.number().int().min(0),
   /** Null when the person has no line manager: the request then goes to the company admins. */
   approver: leavePersonSchema.nullable(),
+  /** Files on other types; types that need a document always take one (leave-catalogue.ts). */
   attachmentsAllowed: z.boolean(),
-  /** Types that need a file once the leave is longer than DAYS_WITHOUT_ATTACHMENT working days. */
-  attachmentRequiredTypes: z.array(leaveTypeKeySchema),
 });
 export type LeaveFormOptions = z.infer<typeof leaveFormOptionsSchema>;
 export type LeaveYearBalance = LeaveFormOptions['balances'][number];

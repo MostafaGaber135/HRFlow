@@ -1,5 +1,6 @@
 // /api/employees: the employees screen. Reading needs pp.view; adding, editing and (de)activating need pp.edit,
-// and the service additionally refuses roles the caller could not hold themselves.
+// and the service additionally refuses roles the caller could not hold themselves. The sensitive details used by the
+// leave rules need pp.sens, to read as well as to change.
 import {
   Body,
   Controller,
@@ -10,21 +11,25 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import {
   employeeIdSchema,
   employeeInputSchema,
   employeeListQuerySchema,
+  employeeSensitiveSchema,
   type EmployeeFormOptions,
   type EmployeeInput,
   type EmployeeList,
   type EmployeeListQuery,
   type EmployeeRow,
+  type EmployeeSensitive,
 } from '@hrflow/shared';
 import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.js';
 import { RequirePermissions } from '../authorization/authorization-policy.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { EmployeeSensitiveService } from './employee-sensitive.service.js';
 import { EmployeesService } from './employees.service.js';
 
 const idPipe = new ZodValidationPipe(employeeIdSchema);
@@ -32,7 +37,10 @@ const inputPipe = new ZodValidationPipe(employeeInputSchema);
 
 @Controller('employees')
 export class EmployeesController {
-  constructor(private readonly employees: EmployeesService) {}
+  constructor(
+    private readonly employees: EmployeesService,
+    private readonly sensitive: EmployeeSensitiveService,
+  ) {}
 
   @Get()
   @RequirePermissions('pp.view')
@@ -118,5 +126,21 @@ export class EmployeesController {
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<EmployeeRow> {
     return this.employees.setActive(id, true, actor);
+  }
+
+  @Get(':id/sensitive')
+  @RequirePermissions('pp.sens')
+  readSensitive(@Param('id', idPipe) id: string): Promise<EmployeeSensitive> {
+    return this.sensitive.read(id);
+  }
+
+  @Put(':id/sensitive')
+  @RequirePermissions('pp.sens')
+  updateSensitive(
+    @Param('id', idPipe) id: string,
+    @Body(new ZodValidationPipe(employeeSensitiveSchema)) input: EmployeeSensitive,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<EmployeeSensitive> {
+    return this.sensitive.update(actor, id, input);
   }
 }

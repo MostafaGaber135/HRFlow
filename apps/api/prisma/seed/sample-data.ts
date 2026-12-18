@@ -213,6 +213,8 @@ export const EMPLOYEES: SampleEmployee[] = [
 ];
 
 /** Days already used this year. Ahmed's values come from the design; everyone else uses the prototype default. */
+/** Days taken before the sample requests. Annual and casual days are charged to the annual account row
+ *  (Law 14 of 2025, Art. 127); sick days count from approved requests, so their figure is kept for the design only. */
 export const USED_LEAVE_DAYS: Record<string, Partial<Record<LeaveTypeKey, number>>> = {
   e1: { annual: 7, sick: 2, casual: 3 },
 };

@@ -1,17 +1,23 @@
-// The home screen's leave summary: the three paid balances for this year and your latest requests.
-// Read-only; creating, approving and listing requests in full belong to the leave screens.
+// The home screen's leave summary: annual, casual and sick leave this leave year, the Art. 125 reminders, and your
+// latest requests. Read-only; creating, approving and listing requests in full belong to the leave screens.
 import { z } from 'zod';
 import { leaveTypeKeySchema, requestStatusSchema } from './domain.js';
+import { LEAVE_WARNINGS } from './leave-rules.js';
 import { isoDateSchema } from './working-days.js';
 
-export const HOME_BALANCE_TYPES = ['annual', 'sick', 'casual'] as const;
+export const HOME_BALANCE_TYPES = ['annual', 'casual', 'sick'] as const;
 export const RECENT_REQUESTS_LIMIT = 4;
 
+/**
+ * One type in one leave year. Annual: `remainingDays` is what can still be taken (older years within the settlement
+ * window included). Casual: the yearly cap, also limited by the annual balance it is taken from. A type without a
+ * limit (sick, unpaid) has null total and remaining days.
+ */
 export const leaveBalanceSchema = z.object({
   type: leaveTypeKeySchema,
-  totalDays: z.number().int().min(0),
+  totalDays: z.number().int().min(0).nullable(),
   usedDays: z.number().int().min(0),
-  remainingDays: z.number().int(),
+  remainingDays: z.number().int().nullable(),
 });
 export type LeaveBalanceSummary = z.infer<typeof leaveBalanceSchema>;
 
@@ -26,9 +32,16 @@ export const recentRequestSchema = z.object({
 });
 export type RecentRequest = z.infer<typeof recentRequestSchema>;
 
+export const leaveWarningSchema = z.enum(LEAVE_WARNINGS);
+
 export const leaveOverviewSchema = z.object({
+  /** The leave year (named after the calendar year it starts in). */
   year: z.number().int(),
   balances: z.array(leaveBalanceSchema),
+  /** Art. 125 reminders; they never block anything. */
+  warnings: z.array(leaveWarningSchema),
+  /** Unused annual days older than the settlement window. */
+  toSettle: z.number().int().min(0),
   recent: z.array(recentRequestSchema),
 });
 export type LeaveOverview = z.infer<typeof leaveOverviewSchema>;

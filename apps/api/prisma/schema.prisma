@@ -56,6 +56,12 @@ enum OtpPurpose {
   step_up
 }
 
+/// Recorded only for Art. 54 (maternity leave); see packages/shared/src/employee-sensitive.ts.
+enum Gender {
+  female
+  male
+}
+
 enum ApprovalFlow {
   manager
   manager_then_hr
@@ -75,8 +81,13 @@ model Company {
   geofenceRadiusMeters   Int          @default(150)
   addressAr              String?
   addressEn              String?
-  carryOverEnabled       Boolean      @default(true)
-  carryOverMaxDays       Int          @default(5)
+  /// The leave policy (packages/shared/src/leave-policy.ts), never below LEGAL_BASELINE; read through
+  /// normalizeLeavePolicy, which lifts any value a newer baseline raised.
+  leavePolicy            Json
+  /// LEGAL_BASELINE.version the policy was last checked against.
+  leaveBaselineVersion   String       @db.VarChar(32)
+  /// First leave year of the three-year account; older years came in as carried-over days.
+  leaveAccountStartYear  Int
   attachmentsAllowed     Boolean      @default(true)
   approvalFlow           ApprovalFlow @default(manager)
   nextLeaveRequestNumber Int          @default(1001)
@@ -90,22 +101,23 @@ model Company {
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 
-  departments     Department[]
-  users           User[]
-  roles           Role[]
-  rolePermissions RolePermission[]
-  attendance      Attendance[]
-  leaveTypes      LeaveType[]
-  leaveBalances   LeaveBalance[]
-  leaveRequests   LeaveRequest[]
-  comments        RequestComment[]
-  auditLogs       AuditLog[]
-  notifications   Notification[]
-  holidays        Holiday[]
-  refreshTokens   RefreshToken[]
-  passwordTokens  PasswordToken[]
-  knownDevices    KnownDevice[]
-  signInAlerts    SignInAlert[]
+  departments      Department[]
+  users            User[]
+  roles            Role[]
+  rolePermissions  RolePermission[]
+  attendance       Attendance[]
+  leaveTypes       LeaveType[]
+  leaveBalances    LeaveBalance[]
+  leaveRequests    LeaveRequest[]
+  comments         RequestComment[]
+  auditLogs        AuditLog[]
+  notifications    Notification[]
+  holidays         Holiday[]
+  leaveAdjustments LeaveAdjustment[]
+  refreshTokens    RefreshToken[]
+  passwordTokens   PasswordToken[]
+  knownDevices     KnownDevice[]
+  signInAlerts     SignInAlert[]
 }
 
 model Department {
@@ -196,6 +208,14 @@ model User {
   /// Free text, optional; shown on the profile page.
   jobTitle                String?        @db.VarChar(100)
   avatarKey               String?        @db.VarChar(64)
+  /// Sensitive (pp.sens only; changes audited by field name, never value). Each feeds one leave rule of
+  /// Law 14 of 2025: the 50th birthday (Art. 124), maternity leave (Art. 54), 45 days for disability
+  /// (Art. 124), +7 days for hazardous or remote work (Art. 124), earlier service toward ten years (Art. 124).
+  birthDate               DateTime?      @db.Date
+  gender                  Gender?
+  hasDisability           Boolean?
+  hardshipWork            Boolean?
+  priorServiceMonths      Int?
   /// Added by an admin and has not chosen a password yet: they are still invited.
   awaitingPassword        Boolean        @default(false)
   /// SHA-256 of the token in the latest invite e-mail. Sending a new invite replaces it, so older links stop working.
@@ -207,23 +227,25 @@ model User {
   createdAt               DateTime       @default(now())
   updatedAt               DateTime       @updatedAt
 
-  company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  department      Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  role            Role             @relation(fields: [roleId], references: [id], onDelete: NoAction)
-  manager         User?            @relation("ManagerReports", fields: [managerId], references: [id], onDelete: SetNull)
-  reports         User[]           @relation("ManagerReports")
-  attendance      Attendance[]
-  leaveBalances   LeaveBalance[]
-  leaveRequests   LeaveRequest[]   @relation("RequestOwner")
-  decidedRequests LeaveRequest[]   @relation("RequestDecider")
-  comments        RequestComment[]
-  auditLogs       AuditLog[]
-  notifications   Notification[]
-  refreshTokens   RefreshToken[]
-  passwordTokens  PasswordToken[]
-  knownDevices    KnownDevice[]
-  signInAlerts    SignInAlert[]
-  otpChallenges   OtpChallenge[]
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department       Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  role             Role              @relation(fields: [roleId], references: [id], onDelete: NoAction)
+  manager          User?             @relation("ManagerReports", fields: [managerId], references: [id], onDelete: SetNull)
+  reports          User[]            @relation("ManagerReports")
+  attendance       Attendance[]
+  leaveBalances    LeaveBalance[]
+  leaveAdjustments LeaveAdjustment[] @relation("AdjustedPerson")
+  adjustmentsMade  LeaveAdjustment[] @relation("AdjustedBy")
+  leaveRequests    LeaveRequest[]    @relation("RequestOwner")
+  decidedRequests  LeaveRequest[]    @relation("RequestDecider")
+  comments         RequestComment[]
+  auditLogs        AuditLog[]
+  notifications    Notification[]
+  refreshTokens    RefreshToken[]
+  passwordTokens   PasswordToken[]
+  knownDevices     KnownDevice[]
+  signInAlerts     SignInAlert[]
+  otpChallenges    OtpChallenge[]
 
   @@unique([companyId, employeeNumber])
   @@index([companyId])
@@ -257,17 +279,14 @@ model Attendance {
 }
 
 model LeaveType {
-  id                 String   @id @default(uuid()) @db.Uuid
-  companyId          String   @db.Uuid
-  key                String   @db.VarChar(32)
-  nameAr             String
-  nameEn             String
-  /// Yearly allowance in working days; null means unlimited (unpaid leave).
-  yearlyAllowance    Int?
-  isPaid             Boolean  @default(true)
-  requiresAttachment Boolean  @default(false)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  key       String   @db.VarChar(32)
+  nameAr    String
+  nameEn    String
+  /// What the type does (balance, counting, documents) comes from LEAVE_CATALOGUE in packages/shared.
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   company  Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
   balances LeaveBalance[]
@@ -283,7 +302,10 @@ model LeaveBalance {
   userId          String   @db.Uuid
   leaveTypeId     String   @db.Uuid
   year            Int
+  /// The year's days before the switch to Law 14 rules (kept as a floor: acquired rights, Promulgation Art. 4);
+  /// 0 for years the entitlement engine works out.
   allowanceDays   Int
+  /// Days carried in under the old carry-over rule, before the three-year account.
   carriedOverDays Int      @default(0)
   usedDays        Int      @default(0)
   createdAt       DateTime @default(now())
@@ -295,6 +317,25 @@ model LeaveBalance {
 
   @@unique([userId, leaveTypeId, year])
   @@index([companyId, year])
+}
+
+/// HR's manual change to a person's annual leave in one leave year (lv.pol), with its reason; also in the audit log.
+/// Negative when days were settled in cash or corrected. Rows are never edited or deleted.
+model LeaveAdjustment {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  userId      String   @db.Uuid
+  year        Int
+  days        Int
+  reason      String   @db.VarChar(500)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User    @relation("AdjustedPerson", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy User?   @relation("AdjustedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, userId, year])
 }
 
 model LeaveRequest {

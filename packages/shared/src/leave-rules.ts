@@ -1,5 +1,11 @@
-// The rules a leave period must pass, shared by the form (live preview) and the server (final word).
-// Every day of a request counts against the balance of the year it starts in.
+// The rules a leave request must pass, shared by the form (live preview) and the server (final word), and the
+// warnings that never block. Based on Law 14 of 2025 (pending legal review); numbers come from the company policy,
+// which is never below LEGAL_BASELINE. Every day of a request counts against the leave year it starts in.
+import type { Gender, LeaveTypeKey } from './domain.js';
+import { LEAVE_CATALOGUE } from './leave-catalogue.js';
+import { LEGAL_BASELINE } from './legal-baseline.js';
+import type { LeavePolicy } from './leave-policy.js';
+import { addDays, addMonths, calendarDaysBetween, completedMonths } from './leave-year.js';
 import { countWorkingDays, type IsoDate, type WorkCalendar } from './working-days.js';
 
 export const MIN_LEAVE_REASON_LENGTH = 3;
@@ -7,45 +13,14 @@ export const MAX_LEAVE_REASON_LENGTH = 1000;
 export const MAX_COMMENT_LENGTH = 2000;
 /** Longest range one request may cover, in calendar days. */
 export const MAX_LEAVE_RANGE_DAYS = 366;
-/** Leave types with a required attachment need it only for more than this many working days. */
-export const DAYS_WITHOUT_ATTACHMENT = 2;
-
-/** One rule for the form and the server: such leave needs a file once it is longer than two working days. */
-export function needsAttachment(requiredForType: boolean, workingDays: number): boolean {
-  return requiredForType && workingDays > DAYS_WITHOUT_ATTACHMENT;
-}
-
-export type LeavePeriodProblem = 'LEAVE_IN_PAST' | 'NO_WORKING_DAYS' | 'INSUFFICIENT_BALANCE';
-
-export interface LeavePeriod {
-  from: IsoDate;
-  to: IsoDate;
-}
-
-export interface LeavePeriodContext {
-  /** Today in the company's time zone. */
-  today: IsoDate;
-  calendar: WorkCalendar;
-  /** Days left for this leave type in the year the period starts; null when the type has no limit. */
-  remainingDays: number | null;
-}
 
 const YEAR_LENGTH = 4;
 const MILLISECONDS_PER_DAY = 86_400_000;
+const MONTHS_PER_YEAR = 12;
 
+/** The calendar year of an ISO date. */
 export function yearOf(date: IsoDate): number {
   return Number(date.slice(0, YEAR_LENGTH));
-}
-
-export function findLeavePeriodProblem(
-  { from, to }: LeavePeriod,
-  { today, calendar, remainingDays }: LeavePeriodContext,
-): LeavePeriodProblem | null {
-  if (from < today) return 'LEAVE_IN_PAST';
-  const days = countWorkingDays(from, to, calendar);
-  if (days === 0) return 'NO_WORKING_DAYS';
-  if (remainingDays !== null && days > remainingDays) return 'INSUFFICIENT_BALANCE';
-  return null;
 }
 
 /** True when the range is in order and no longer than one request may be. */
@@ -53,4 +28,151 @@ export function isValidLeaveRange({ from, to }: LeavePeriod): boolean {
   if (to < from) return false;
   const span = Date.parse(to) - Date.parse(from);
   return span / MILLISECONDS_PER_DAY < MAX_LEAVE_RANGE_DAYS;
+}
+
+export interface LeavePeriod {
+  from: IsoDate;
+  to: IsoDate;
+}
+
+/** Days a request takes: working days, or calendar days for maternity and Hajj leave. */
+export function leaveDays(
+  type: LeaveTypeKey,
+  { from, to }: LeavePeriod,
+  calendar: WorkCalendar,
+): number {
+  return LEAVE_CATALOGUE[type].counts === 'calendar'
+    ? calendarDaysBetween(from, to)
+    : countWorkingDays(from, to, calendar);
+}
+
+/** A request of this type must come with a document (medical certificate or proof of the exam). */
+export function needsDocument(type: LeaveTypeKey): boolean {
+  return LEAVE_CATALOGUE[type].requiresDocument;
+}
+
+export const LEAVE_PROBLEMS = [
+  'LEAVE_IN_PAST',
+  'NO_WORKING_DAYS',
+  'INSUFFICIENT_BALANCE',
+  'CASUAL_TOO_LONG',
+  'CASUAL_YEAR_LIMIT',
+  'CHILDBIRTH_TOO_LONG',
+  'CHILDBIRTH_LIMIT',
+  'EXAM_NOTICE',
+  'HAJJ_SERVICE',
+  'HAJJ_LIMIT',
+  'HAJJ_TOO_LONG',
+  'MATERNITY_NOT_ELIGIBLE',
+  'MATERNITY_LIMIT',
+  'MATERNITY_TOO_LONG',
+] as const;
+export type LeaveProblem = (typeof LEAVE_PROBLEMS)[number];
+
+/** What the person has already used; pending requests count, drafts and rejected ones do not. */
+export interface LeaveUsage {
+  /** Casual days in the leave year the request starts in. */
+  casualDaysThisYear: number;
+  /** Requests during the whole service with this employer. */
+  childbirthTimes: number;
+  hajjTimes: number;
+  maternityTimes: number;
+}
+
+export interface LeaveRequestContext {
+  /** Today in the company's time zone. */
+  today: IsoDate;
+  calendar: WorkCalendar;
+  policy: LeavePolicy;
+  person: { joinedOn: IsoDate; gender: Gender | null };
+  /** Annual days that can still be taken in the request's leave year (annual and casual leave). */
+  annualAvailable: number;
+  usage: LeaveUsage;
+}
+
+type Check = (
+  period: LeavePeriod,
+  days: number,
+  context: LeaveRequestContext,
+) => LeaveProblem | null;
+
+const casualCheck: Check = (_period, days, { policy, usage, annualAvailable }) => {
+  if (days > policy.casual.maxDaysPerRequest) return 'CASUAL_TOO_LONG';
+  if (usage.casualDaysThisYear + days > policy.casual.maxDaysPerYear) return 'CASUAL_YEAR_LIMIT';
+  return days > annualAvailable ? 'INSUFFICIENT_BALANCE' : null;
+};
+
+const childbirthCheck: Check = (_period, days, { policy, usage }) => {
+  if (days > LEGAL_BASELINE.childbirth.days.value) return 'CHILDBIRTH_TOO_LONG';
+  return usage.childbirthTimes >= policy.childbirth.maxTimes ? 'CHILDBIRTH_LIMIT' : null;
+};
+
+const examCheck: Check = ({ from }, _days, { today, policy }) =>
+  from < addDays(today, policy.exam.noticeDays) ? 'EXAM_NOTICE' : null;
+
+const hajjCheck: Check = ({ from }, days, { policy, person, usage }) => {
+  const months = completedMonths(person.joinedOn, from);
+  if (months < LEGAL_BASELINE.hajj.minContinuousServiceYears.value * MONTHS_PER_YEAR)
+    return 'HAJJ_SERVICE';
+  if (usage.hajjTimes >= LEGAL_BASELINE.hajj.maxTimes.value) return 'HAJJ_LIMIT';
+  return days > policy.hajj.calendarDays ? 'HAJJ_TOO_LONG' : null;
+};
+
+const maternityCheck: Check = ({ from, to }, _days, { policy, person, usage }) => {
+  if (person.gender === 'male') return 'MATERNITY_NOT_ELIGIBLE';
+  if (usage.maternityTimes >= policy.maternity.maxTimes) return 'MATERNITY_LIMIT';
+  return to > addDays(addMonths(from, policy.maternity.months), -1) ? 'MATERNITY_TOO_LONG' : null;
+};
+
+const TYPE_CHECKS: Partial<Record<LeaveTypeKey, Check>> = {
+  annual: (_period, days, { annualAvailable }) =>
+    days > annualAvailable ? 'INSUFFICIENT_BALANCE' : null,
+  casual: casualCheck,
+  childbirth: childbirthCheck,
+  exam: examCheck,
+  hajj: hajjCheck,
+  maternity: maternityCheck,
+};
+
+/** The first rule the request breaks, or null. Exam notice and the day count come before balances. */
+export function findLeaveProblem(
+  type: LeaveTypeKey,
+  period: LeavePeriod,
+  context: LeaveRequestContext,
+): LeaveProblem | null {
+  if (period.from < context.today) return 'LEAVE_IN_PAST';
+  const days = leaveDays(type, period, context.calendar);
+  if (days === 0) return 'NO_WORKING_DAYS';
+  return TYPE_CHECKS[type]?.(period, days, context) ?? null;
+}
+
+export const LEAVE_WARNINGS = [
+  'TAKEN_BELOW_MINIMUM',
+  'NO_CONSECUTIVE_BLOCK',
+  'BALANCE_TO_SETTLE',
+] as const;
+export type LeaveWarning = (typeof LEAVE_WARNINGS)[number];
+
+export interface TakingRecord {
+  /** Annual and casual days approved or pending in the current leave year. */
+  takenDays: number;
+  /** The longest single annual request (working days) in the current leave year. */
+  longestBlock: number;
+  /** Days this year's entitlement adds; the yearly minimum is only asked of whoever is owed that much. */
+  entitlementDays: number;
+  /** Unused days older than the settlement window. */
+  toSettle: number;
+}
+
+/** Art. 125 reminders: they never block a request. */
+export function leaveWarnings(record: TakingRecord): LeaveWarning[] {
+  const { minDaysPerYear, minConsecutiveDays } = LEGAL_BASELINE.taking;
+  const owed = record.entitlementDays >= minDaysPerYear.value;
+  return [
+    ...(owed && record.takenDays < minDaysPerYear.value ? ['TAKEN_BELOW_MINIMUM' as const] : []),
+    ...(owed && record.longestBlock < minConsecutiveDays.value
+      ? ['NO_CONSECUTIVE_BLOCK' as const]
+      : []),
+    ...(record.toSettle > 0 ? ['BALANCE_TO_SETTLE' as const] : []),
+  ];
 }
