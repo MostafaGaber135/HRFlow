@@ -9,6 +9,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { AttendanceCalendar } from '@/components/hr/attendance-calendar';
 import { EmptyState } from '@/components/hr/empty-state';
 import { LeaveBalanceCards } from '@/components/hr/leave-balance-cards';
+import { LeaveReminders } from '@/components/hr/leave-reminders';
 import { RecentRequests } from '@/components/hr/recent-requests';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -57,7 +58,12 @@ function LeaveSection() {
   const overview = useLeaveOverview();
   if (overview.isPending) return <Skeleton className="h-36 w-full" />;
   if (overview.isError) return null;
-  return <LeaveBalanceCards balances={overview.data.balances} />;
+  return (
+    <div className="grid gap-3">
+      <LeaveReminders warnings={overview.data.warnings} toSettle={overview.data.toSettle} />
+      <LeaveBalanceCards balances={overview.data.balances} />
+    </div>
+  );
 }
 
 function RecentSection() {

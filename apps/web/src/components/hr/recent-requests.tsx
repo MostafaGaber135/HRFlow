@@ -30,7 +30,7 @@ function RequestRow({ request }: { request: RecentRequest }) {
         <Icon icon={LEAVE_TYPE_ICON[request.type]} />
       </span>
       <span className="grow">
-        <b>{t('leaveOf', { type: t(`leaveType.${request.type}`) })}</b>
+        <b>{t(`leaveType.${request.type}`)}</b>
         <small className="block text-caption leading-normal text-ink-muted">
           {formatDateRange(request.from, request.to, locale)} · {formatDays(request.days, locale)}
         </small>

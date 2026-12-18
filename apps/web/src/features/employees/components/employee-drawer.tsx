@@ -25,6 +25,9 @@ import { CreateDepartment } from './create-department';
 import { EmployeesError } from './employees-table';
 import { needsArabicHint } from '@/lib/arabic-name';
 import { DateInput } from '@/components/ui/date-input';
+import { useCan } from '@/features/authorization/can';
+import { LeaveAccountPanel } from './leave-account-panel';
+import { SensitiveDetails } from './sensitive-details';
 
 const FORM_ID = 'employee-form';
 const FIELD_COUNT = 6;
@@ -85,7 +88,22 @@ export function EmployeeDrawer(props: EmployeeDrawerProps) {
       ) : (
         <FormPending onRetry={onRetryOptions} />
       )}
+      {employee ? <LeaveDetails key={employee.id} employeeId={employee.id} /> : null}
     </Drawer>
+  );
+}
+
+/** The leave-rules sections, each for its own permission. Not on your own record: HR cannot change their own. */
+function LeaveDetails({ employeeId }: { employeeId: string }) {
+  const sensitive = useCan('pp.sens');
+  const account = useCan('lv.pol');
+  const isSelf = useIsSelf()(employeeId);
+  if (isSelf || (!sensitive && !account)) return null;
+  return (
+    <div className="mt-6 grid gap-6 border-t border-border pt-5">
+      {sensitive ? <SensitiveDetails employeeId={employeeId} /> : null}
+      {account ? <LeaveAccountPanel employeeId={employeeId} /> : null}
+    </div>
   );
 }
 

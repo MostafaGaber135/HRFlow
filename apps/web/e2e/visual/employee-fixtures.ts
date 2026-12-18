@@ -6,6 +6,8 @@ import {
   type EmployeeFormOptions,
   type EmployeeList,
   type EmployeeRow,
+  type EmployeeSensitive,
+  type LeaveAccountView,
 } from '@hrflow/shared';
 import { EMAIL_DOMAIN, EMPLOYEES } from '../../../api/prisma/seed/sample-data';
 import { toneFromSeed } from '../../src/components/ui/avatar';
@@ -83,4 +85,35 @@ export const SAMPLE_EMPLOYEE_LIST: EmployeeList = {
   items: SAMPLE_EMPLOYEES,
   total: SAMPLE_EMPLOYEES.length,
   companyTotal: SAMPLE_EMPLOYEES.length,
+};
+
+/** Nothing recorded yet: every detail is optional and unknown until HR fills it in. */
+export const SAMPLE_SENSITIVE: EmployeeSensitive = {
+  birthDate: null,
+  gender: null,
+  disability: null,
+  hardship: null,
+  priorServiceMonths: null,
+};
+
+/** A person hired in 2023: the standard 21 days this leave year, 10 of them used. */
+export const SAMPLE_LEAVE_ACCOUNT: LeaveAccountView = {
+  currentYear: 2026,
+  available: 11,
+  toSettle: 0,
+  overdrawn: 0,
+  years: [
+    {
+      year: 2026,
+      entitlementDays: 21,
+      tier: 'standard',
+      prorated: false,
+      carriedOverDays: 0,
+      adjustedDays: 0,
+      usedDays: 10,
+      leftDays: 11,
+      expired: false,
+    },
+  ],
+  adjustments: [],
 };

@@ -32,7 +32,7 @@ function DetailHeader({ request }: { request: LeaveRequestDetail }) {
     <PageHeader
       title={
         <>
-          {t('leaveOf', { type: t(`leaveType.${request.type}`) })}{' '}
+          {t(`leaveType.${request.type}`)}{' '}
           <span dir="ltr" className="font-medium text-ink-muted">
             · {request.code}
           </span>

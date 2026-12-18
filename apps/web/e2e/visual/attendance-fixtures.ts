@@ -1,12 +1,12 @@
 // The design's demo morning (Mon 14 Dec 2026, 08:52:10 Cairo) as the attendance and leave APIs would return
 // it: Ahmed's day, his month built with the seed's own history rules, his leave summary, and Sara's team.
 import {
-  DEFAULT_LEAVE_ALLOWANCE_DAYS,
   DEFAULT_ROLE_NAMES,
   DEFAULT_DEPARTMENTS,
   DEFAULT_TIME_ZONE,
   DEFAULT_WORK_START,
   GRACE_PERIOD_MINUTES,
+  DEFAULT_LEAVE_POLICY,
   HOME_BALANCE_TYPES,
   RECENT_REQUESTS_LIMIT,
   countWorkingDays,
@@ -15,6 +15,7 @@ import {
   zonedTimeToUtc,
   type AttendanceSummary,
   type DayStatus,
+  type LeaveBalanceSummary,
   type LeaveOverview,
   type MonthAttendance,
   type TeamAttendance,
@@ -31,6 +32,7 @@ import {
   USED_LEAVE_DAYS,
 } from '../../../api/prisma/seed/sample-data';
 import { departmentId, sampleEmployeeId } from './employee-fixtures';
+import { sampleBalances } from './leave-balance-fixtures';
 import { sampleRequestId } from './leave-fixtures';
 
 export const DEMO_NOW = new Date('2026-12-14T06:52:10Z');
@@ -112,11 +114,14 @@ export function ahmedMonth(month: string, checkedIn: boolean): MonthAttendance {
 
 export const AHMED_LEAVE: LeaveOverview = {
   year: 2026,
-  balances: HOME_BALANCE_TYPES.map((type) => {
-    const totalDays = DEFAULT_LEAVE_ALLOWANCE_DAYS[type] ?? 0;
-    const usedDays = USED_LEAVE_DAYS[AHMED]?.[type] ?? 0;
-    return { type, totalDays, usedDays, remainingDays: totalDays - usedDays };
-  }),
+  balances: HOME_BALANCE_TYPES.map(
+    (type) =>
+      sampleBalances(DEFAULT_LEAVE_POLICY.annual.days, USED_LEAVE_DAYS[AHMED] ?? {}).find(
+        (balance) => balance.type === type,
+      ) as LeaveBalanceSummary,
+  ),
+  warnings: [],
+  toSettle: 0,
   recent: LEAVE_REQUESTS.filter((request) => request.employeeKey === AHMED)
     .sort((a, b) => (b.audit[0]?.at ?? '').localeCompare(a.audit[0]?.at ?? ''))
     .slice(0, RECENT_REQUESTS_LIMIT)

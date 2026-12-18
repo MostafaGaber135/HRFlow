@@ -8,13 +8,27 @@ import { Icon } from '@/components/ui/icon';
 import type { LeaveFormState } from '../hooks/use-leave-form';
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png';
+/** What each type that needs a document asks for (leave-catalogue.ts). */
+const DOCUMENT_HINT: Record<
+  LeaveTypeKey,
+  'document.sick' | 'document.maternity' | 'document.exam' | null
+> = {
+  annual: null,
+  casual: null,
+  sick: 'document.sick',
+  maternity: 'document.maternity',
+  childbirth: null,
+  exam: 'document.exam',
+  hajj: null,
+  unpaid: null,
+};
 const ZONE_CLASS =
   'grid cursor-pointer justify-items-center gap-1 rounded-lg border-[1.5px] border-dashed border-border-strong p-5 text-center text-[13px] leading-[inherit] text-ink-muted hover:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring';
 
 interface AttachmentFieldProps {
   type: LeaveTypeKey;
   attachment: LeaveFormState['attachment'];
-  rule: LeaveFormState['attachmentRule'];
+  rule: LeaveFormState['documentRule'];
 }
 
 function UploadPrompt() {
@@ -85,17 +99,15 @@ export function AttachmentField({ type, attachment, rule }: AttachmentFieldProps
   return (
     <div className="grid gap-1.5">
       <label htmlFor={id} className="text-label">
-        {t(rule.needed ? 'attachmentRequired' : 'attachmentOptional')}
+        {t(rule.required ? 'attachmentRequired' : 'attachmentOptional')}
       </label>
       <DropZone id={id} attachment={attachment} />
       {attachment.error ? (
         <span id={`${id}-error`} role="alert" className="text-caption text-danger">
           {t(`errors:${attachment.error}`)}
         </span>
-      ) : type === 'sick' ? (
-        <span className="text-caption font-normal text-ink-muted">
-          {t(rule.requiredForType ? 'medicalReportRequired' : 'medicalReport')}
-        </span>
+      ) : rule.required && DOCUMENT_HINT[type] ? (
+        <span className="text-caption font-normal text-ink-muted">{t(DOCUMENT_HINT[type])}</span>
       ) : null}
     </div>
   );

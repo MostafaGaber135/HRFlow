@@ -1,6 +1,11 @@
 // Month calendar for picking a leave period: the first click starts it, a later day ends it. Past days,
 // weekends and public holidays cannot be picked.
-import { listDatesInRange, type IsoDate, type LeaveFormOptions } from '@hrflow/shared';
+import {
+  listDatesInRange,
+  type IsoDate,
+  type LeaveFormOptions,
+  type LeaveTypeKey,
+} from '@hrflow/shared';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +21,7 @@ const DAY_CLASS =
   'h-9 cursor-pointer border-0 bg-transparent p-0 text-body-sm font-semibold text-ink enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-not-allowed disabled:text-ink-muted disabled:opacity-45';
 
 interface RangeCalendarProps {
+  type: LeaveTypeKey;
   period: PickedPeriod;
   options: LeaveFormOptions;
   onChange: (period: PickedPeriod) => void;
@@ -52,14 +58,20 @@ function MonthNav({ month, onShift }: { month: string; onShift: (step: number) =
   );
 }
 
-function DayButton({ date, period, options, onChange }: RangeCalendarProps & { date: IsoDate }) {
+function DayButton({
+  date,
+  type,
+  period,
+  options,
+  onChange,
+}: RangeCalendarProps & { date: IsoDate }) {
   const { locale } = useLocale();
   const selected = date === period.from || date === period.to;
   const between = date > period.from && date < period.to;
   return (
     <button
       type="button"
-      disabled={!canPickDay(date, options)}
+      disabled={!canPickDay(date, type, options)}
       aria-pressed={selected}
       aria-label={formatIsoDate(date, locale)}
       onClick={() => {

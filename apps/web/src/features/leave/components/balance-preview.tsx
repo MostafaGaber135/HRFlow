@@ -1,6 +1,6 @@
 // Sticky "Balance preview" card: current days, the days asked for and what would remain after approval, plus
-// who the request goes to. Leave without a limit shows only its working days.
-import type { LeaveFormOptions, LeaveTypeKey, LeaveYearBalance } from '@hrflow/shared';
+// who the request goes to. Leave without a balance shows only its days and the rule it follows.
+import type { LeaveFormOptions, LeaveTypeKey } from '@hrflow/shared';
 import { Calendar, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -12,24 +12,30 @@ import { Note } from '@/components/ui/note';
 import { Progress } from '@/components/ui/progress';
 import { formatDateRange } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
-import { balanceFor, periodDays, type PickedPeriod } from '../hooks/leave-period';
+import {
+  balanceFor,
+  countsCalendarDays,
+  periodDays,
+  type LimitedBalance,
+  type PickedPeriod,
+} from '../hooks/leave-period';
 
 interface BalanceRowsProps {
-  balance: LeaveYearBalance;
+  balance: LimitedBalance;
   days: number;
 }
 
-function UnlimitedPreview({ days }: { days: number }) {
+function UnlimitedPreview({ type, days }: { type: LeaveTypeKey; days: number }) {
   const { t } = useTranslation('leave');
   return (
     <>
       <div className="text-display-md tabular-nums">
         {days}
         <small className="ms-1.5 text-body leading-[inherit] font-medium text-ink-muted">
-          {t('workingDaysUnit', { count: days })}
+          {t(countsCalendarDays(type) ? 'calendarDaysUnit' : 'workingDaysUnit', { count: days })}
         </small>
       </div>
-      <p className="m-0 mt-3.5 text-body-sm text-ink-muted">{t('unpaidNote')}</p>
+      <p className="m-0 mt-3.5 text-body-sm text-ink-muted">{t(`noBalance.${type}`)}</p>
     </>
   );
 }
@@ -112,7 +118,7 @@ interface BalancePreviewProps {
 function PreviewBody({ type, period, options }: BalancePreviewProps) {
   const { t } = useTranslation('leave');
   const balance = balanceFor(type, period, options);
-  const days = periodDays(period, options);
+  const days = periodDays(type, period, options);
   if (!period.from)
     return (
       <EmptyState
@@ -122,7 +128,11 @@ function PreviewBody({ type, period, options }: BalancePreviewProps) {
         className="px-3 py-7"
       />
     );
-  return balance ? <BalanceRows balance={balance} days={days} /> : <UnlimitedPreview days={days} />;
+  return balance ? (
+    <BalanceRows balance={balance} days={days} />
+  ) : (
+    <UnlimitedPreview type={type} days={days} />
+  );
 }
 
 export function BalancePreview(props: BalancePreviewProps) {

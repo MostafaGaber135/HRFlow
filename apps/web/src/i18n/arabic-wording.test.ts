@@ -15,6 +15,7 @@ describe('Arabic wording', () => {
   it.each([
     ['"مديرو" after a preposition', /مديرو/],
     ['an adjective without "ال" after "الإجازة"', /الإجازة (سنوية|مرضية|عارضة)/],
+    ['"الإجازة" before a noun phrase such as "الوضع"', /الإجازة (إجازة|الوضع|الحج|الامتحان|يوم)/],
     ['the calque "بواسطة"', /بواسطة/],
     ['"مدير النظام" instead of the role name "مدير الشركة"', /مدير النظام/],
     ['"إيقاف" where the app says "تعطيل"', /إيقاف حساب/],

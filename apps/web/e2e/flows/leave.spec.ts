@@ -2,12 +2,7 @@
 // multipart request, previews the balance and shows the server's refusals; reviewers must explain a rejection;
 // drafts are submitted from their page. Employees cannot open Approvals.
 import { expect, test, type Page, type Request } from '@playwright/test';
-import {
-  AHMED_FORM_OPTIONS,
-  requestDetail,
-  sampleRequestId,
-  saraApprovals,
-} from '../visual/leave-fixtures';
+import { requestDetail, sampleRequestId, saraApprovals } from '../visual/leave-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
 
@@ -73,15 +68,26 @@ test('the preview follows the dates and stops a request over the balance', async
   await page.goto('/leave/new');
   await fillRequest(page);
   await expect(page.getByText('Working days: 3')).toBeVisible();
-  await expect(page.getByText('Used after approval: 10 / 21')).toBeVisible();
-  await page.getByRole('button', { name: /^Casual/ }).click();
-  await day(page, '20 Dec 2026').click();
-  await day(page, '28 Dec 2026').click();
+  // Annual and casual days share one account: 7 + 3 used of 21.
+  await expect(page.getByText('Used after approval: 13 / 21')).toBeVisible();
+  await day(page, '14 Dec 2026').click();
+  await day(page, '31 Dec 2026').click();
   await expect(page.getByText(/Choose fewer days or another leave type/)).toBeVisible();
   await submit(page);
   await expect(
     page.getByText('Not enough balance for this period.', { exact: true }),
   ).toBeVisible();
+  expect(sent).toHaveLength(0);
+});
+
+test('casual leave is at most two days at a time', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const sent = await recordWrites(page, { status: 201, body: {} });
+  await page.goto('/leave/new');
+  await page.getByRole('button', { name: /^Casual leave/ }).click();
+  await fillRequest(page);
+  await submit(page);
+  await expect(page.getByText('Casual leave is at most 2 days per request.')).toBeVisible();
   expect(sent).toHaveLength(0);
 });
 
@@ -109,11 +115,8 @@ test('submitting sends the form with its file, then opens the request', async ({
     expect(body).toContain(part);
 });
 
-test('long sick leave needs a medical report when the company asks for one', async ({ page }) => {
+test('sick leave always needs a medical report', async ({ page }) => {
   await mockApi(page, 'employee');
-  await page.route('**/api/leave/requests/form-options', (route) =>
-    route.fulfill({ json: { ...AHMED_FORM_OPTIONS, attachmentRequiredTypes: ['sick'] } }),
-  );
   const sent = await recordWrites(page, {
     status: 201,
     body: requestDetail(SICK, 'employee', 'en'),
@@ -121,11 +124,11 @@ test('long sick leave needs a medical report when the company asks for one', asy
   await page.goto('/leave/new');
   await fillRequest(page);
   await expect(page.getByText('Attachment (optional)')).toBeVisible();
-  await page.getByRole('button', { name: /^Sick/ }).click();
+  await page.getByRole('button', { name: /^Sick leave/ }).click();
   await expect(page.getByText('Attachment (required)')).toBeVisible();
-  await expect(page.getByText(/needs a medical report/)).toBeVisible();
+  await expect(page.getByText('Sick leave needs a medical report.')).toBeVisible();
   await submit(page);
-  await expect(page.getByRole('alert')).toContainText('Attach a medical report');
+  await expect(page.getByRole('alert')).toContainText('needs a supporting document');
   expect(sent).toHaveLength(0);
   await page.locator('input[type=file]').setInputFiles({
     name: 'report.pdf',

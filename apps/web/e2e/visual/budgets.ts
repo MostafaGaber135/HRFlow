@@ -54,6 +54,17 @@ const HOME_BEHIND_PANEL =
   'The home page behind the panel differs as in 03-EmployeeHome.en-dark; the app is within 1% of the prototype ' +
   '(en-light).';
 
+const LAW_14_HOME =
+  'Phase 10A (leave rules based on Labour Law 14 of 2025): the balance cards show annual, casual and sick leave ' +
+  'with the new figures, and sick leave shows the days taken this year instead of a remaining balance.';
+const LAW_14_TILES =
+  'Phase 10A: the form offers the eight leave types of Law 14 of 2025 (annual, casual, sick, maternity, ' +
+  'childbirth day, exam, Hajj, unpaid) in two rows of tiles instead of four, so everything below them moves down.';
+const LAW_14_NAMES =
+  'Phase 10A: leave types use their full names ("Sick leave" rather than "Leave Sick"), which are wider.';
+const LAW_14_ROLES =
+  'Phase 10A: a new permission row, "View and edit sensitive details", moves the rows below it down.';
+
 export const DIFF_BUDGETS: Record<string, DiffBudget> = {
   '18-RolesPermissions.ar-light': { maxPercent: 1.4, reason: ARABIC_AUDIT },
   '06-MyRequests.en-dark': { maxPercent: 2.2, reason: FILE_IN_MY_REQUESTS },
@@ -76,24 +87,20 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
   '02-SignupScreen.en-dark': { maxPercent: 4.2, reason: `${AUTH_RHYTHM} ${NO_DEMO_ROW}` },
   '02-SignupScreen.en-light': { maxPercent: 4.0, reason: `${AUTH_RHYTHM} ${NO_DEMO_ROW}` },
   '03-EmployeeHome.ar-light': {
-    maxPercent: 1.1,
-    reason:
-      'The count on the bell is smaller and sits on the icon corner with a ring, as asked for in phase 9, which adds ' +
-      'to the different Arabic font build of this PNG.',
+    maxPercent: 1.4,
+    reason: `${LAW_14_HOME} Before it, 1.1% (the bell count and the Arabic font build of the PNG).`,
   },
   '03-EmployeeHome.en-dark': {
-    maxPercent: 2.5,
-    reason:
-      'The EN-dark PNG differs from the prototype HTML itself by 1.69%; the rest is the prototype-only "View as" ' +
-      'switcher and phone toggle in the top bar. The app is within 1% of the prototype (en-light, ar-dark).',
+    maxPercent: 2.9,
+    reason: `${LAW_14_HOME} Before it, 2.5%: the EN-dark PNG differs from the prototype HTML itself by 1.69%.`,
   },
   '04-CheckoutConfirm.ar-light': {
     maxPercent: 1.3,
     reason: `${ARABIC_PNG_FONT_BUILD} 0.96%; the app is within 1% of the prototype in Arabic (ar-dark).`,
   },
   '05-LeaveRequest.ar-light': {
-    maxPercent: 1.8,
-    reason: `${ARABIC_PNG_FONT_BUILD} 1.48%; the app is within 1% of the prototype in Arabic (ar-dark).`,
+    maxPercent: 2.0,
+    reason: `${LAW_14_TILES} ${ARABIC_PNG_FONT_BUILD} 1.48%.`,
   },
   '07-ManagerDashboard.ar-light': { maxPercent: 1.6, reason: ARABIC_PNG_WITH_DEMO_ROWS },
   '07-ManagerDashboard.en-dark': { maxPercent: 5.8, reason: DASHBOARD_PNG_WRAPS },
@@ -117,15 +124,32 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
     maxPercent: 1.2,
     reason: `${ARABIC_PNG_FONT_BUILD} 0.92%; the app is within 1% of the prototype in Arabic (ar-dark).`,
   },
-  '20-Notifications.ar-light': { maxPercent: 1.3, reason: ARABIC_PNG_WITH_DEMO_ROWS },
-  '20-Notifications.en-dark': { maxPercent: 2.5, reason: HOME_BEHIND_PANEL },
-  '21-NotificationsEmpty.ar-light': { maxPercent: 1.2, reason: ARABIC_PNG_WITH_DEMO_ROWS },
-  '21-NotificationsEmpty.en-dark': { maxPercent: 2.5, reason: HOME_BEHIND_PANEL },
+  '20-Notifications.ar-light': {
+    maxPercent: 1.6,
+    reason: `${ARABIC_PNG_WITH_DEMO_ROWS} ${LAW_14_HOME}`,
+  },
+  '20-Notifications.en-dark': { maxPercent: 3.0, reason: `${HOME_BEHIND_PANEL} ${LAW_14_HOME}` },
+  '21-NotificationsEmpty.ar-light': {
+    maxPercent: 1.4,
+    reason: `${ARABIC_PNG_WITH_DEMO_ROWS} ${LAW_14_HOME}`,
+  },
+  '21-NotificationsEmpty.en-dark': {
+    maxPercent: 2.9,
+    reason: `${HOME_BEHIND_PANEL} ${LAW_14_HOME}`,
+  },
   '22-MobileHome.ar-light': { maxPercent: 6.3, reason: PHONE_DEMO_ROW },
   '22-MobileHome.en-dark': {
     maxPercent: 9.5,
     reason: `${PHONE_DEMO_ROW} In English the row wraps to two lines, so the shift is larger.`,
   },
+  '05-LeaveRequest.ar-dark': { maxPercent: 3.6, reason: LAW_14_TILES },
+  '05-LeaveRequest.en-dark': { maxPercent: 4.9, reason: LAW_14_TILES },
+  '05-LeaveRequest.en-light': { maxPercent: 1.8, reason: LAW_14_TILES },
+  '13-RequestDetail.en-dark': { maxPercent: 1.2, reason: LAW_14_NAMES },
+  '18-RolesPermissions.ar-dark': { maxPercent: 1.3, reason: LAW_14_ROLES },
+  '18-RolesPermissions.en-dark': { maxPercent: 1.6, reason: LAW_14_ROLES },
+  '18-RolesPermissions.en-light': { maxPercent: 1.2, reason: LAW_14_ROLES },
+  '20-Notifications.ar-dark': { maxPercent: 1.2, reason: `${HOME_BEHIND_PANEL} ${LAW_14_HOME}` },
 };
 
 export function budgetFor(key: string): DiffBudget {

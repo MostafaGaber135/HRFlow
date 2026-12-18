@@ -2,6 +2,7 @@
 // request; saving a draft returns to My requests.
 import type { LeaveFormOptions } from '@hrflow/shared';
 import { useTranslation } from 'react-i18next';
+import { LeaveReminders } from '@/components/hr/leave-reminders';
 import { LoadError } from '@/components/hr/load-error';
 import { PageHeader } from '@/components/hr/page-header';
 import { Card } from '@/components/ui/card';
@@ -15,6 +16,11 @@ function NewLeave({ options }: { options: LeaveFormOptions }) {
   const form = useLeaveForm(options);
   return (
     <div className="grid grid-cols-12 items-start gap-5 max-phone:gap-3.5">
+      <LeaveReminders
+        className="col-span-12"
+        warnings={options.warnings}
+        toSettle={options.toSettle}
+      />
       <div className="col-span-8 max-wide:col-span-12">
         <LeaveForm form={form} options={options} />
       </div>

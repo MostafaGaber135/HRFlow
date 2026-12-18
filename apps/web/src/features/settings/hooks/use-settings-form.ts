@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   updateCompanySettingsSchema,
   type CompanySettings,
+  type LeavePolicy,
   type UpdateCompanySettings,
 } from '@hrflow/shared';
 import { useForm, type UseFormReturn } from 'react-hook-form';
@@ -13,18 +14,18 @@ import { useSaveCompanySettings } from '../api/settings-api';
 
 export type SettingsForm = UseFormReturn<UpdateCompanySettings>;
 
+/** The baseline version is the server's record of what the policy was checked against, not a setting. */
+function withoutVersion({
+  baselineVersion: _version,
+  ...policy
+}: NonNullable<CompanySettings['leavePolicy']>): LeavePolicy {
+  return policy;
+}
+
 function toFormValues({ workplace, leavePolicy }: CompanySettings): UpdateCompanySettings {
   return {
     ...(workplace ? { workplace } : {}),
-    ...(leavePolicy
-      ? {
-          leavePolicy: {
-            allowances: leavePolicy.allowances,
-            carryOverEnabled: leavePolicy.carryOverEnabled,
-            medicalReportRequired: leavePolicy.medicalReportRequired,
-          },
-        }
-      : {}),
+    ...(leavePolicy ? { leavePolicy: withoutVersion(leavePolicy) } : {}),
   };
 }
 
