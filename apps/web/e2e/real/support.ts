@@ -187,3 +187,26 @@ export async function replacePassword(
   await page.getByRole('button', { name: 'Save password' }).click();
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
 }
+
+export const ADMIN_PAGES = [
+  '/dashboard',
+  '/approvals',
+  '/team',
+  '/reports',
+  '/admin/employees',
+  '/admin/roles',
+  '/admin/settings',
+  '/home',
+  '/leave/new',
+  '/requests',
+  '/profile',
+];
+
+/** Opens every page an admin has, each with its own heading. */
+export async function openEveryPage(page: Page): Promise<void> {
+  for (const path of ADMIN_PAGES) {
+    await page.goto(path, { waitUntil: 'networkidle' });
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  }
+}

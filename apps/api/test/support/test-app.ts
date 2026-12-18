@@ -12,6 +12,7 @@ import {
   type Session,
   type SessionUser,
   type SignUpInput,
+  STEP_UP_ACTIONS,
 } from '@hrflow/shared';
 import request from 'supertest';
 import { expect, vi } from 'vitest';
@@ -94,6 +95,8 @@ export async function createTestApp(): Promise<TestApp> {
     skipResendWait: async (email) => {
       for (const purpose of OTP_PURPOSES)
         await limits.reset(otpThrottleKeys.resend(purpose, email));
+      for (const action of STEP_UP_ACTIONS)
+        await limits.reset(otpThrottleKeys.resend('step_up', email, action));
     },
     trackCompany: (companyId) => companies.push(companyId),
     close: async () => {

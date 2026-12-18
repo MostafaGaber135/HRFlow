@@ -1,10 +1,12 @@
 // A brand-new company adds and invites its first employee, with nothing mocked, even when it has no departments:
 // the admin removes every department in Company settings, adds the first person without one, creates a department
-// from the empty list for the second, and both accept their invites and sign in.
-import { expect, type Page } from '@playwright/test';
+// from the empty list for the second, and both accept their invites and sign in. Before that, every page opens and
+// several tabs share one session (here, because the server takes only five sign-ups an hour from one address).
+import { type BrowserContext, expect, type Page } from '@playwright/test';
 import {
   acceptInvite,
   newAccount,
+  openEveryPage,
   pickSearched,
   signIn,
   signOut,
@@ -13,6 +15,18 @@ import {
   test,
   type Account,
 } from './support';
+
+async function shareOneSession(page: Page, context: BrowserContext, admin: Account): Promise<void> {
+  const tabs = await Promise.all([context.newPage(), context.newPage(), context.newPage()]);
+  await Promise.all(tabs.map((tab) => tab.goto('/admin/employees')));
+  for (const tab of tabs) await expect(tab.getByText('1 of 1')).toBeVisible();
+  await Promise.all([page, ...tabs].map((tab) => tab.reload()));
+  for (const tab of tabs) await expect(tab.getByText('1 of 1')).toBeVisible();
+  await signOut(page);
+  for (const tab of tabs) await expect(tab).toHaveURL(/\/login/);
+  await Promise.all(tabs.map((tab) => tab.close()));
+  await signIn(page, admin);
+}
 
 async function removeEveryDepartment(page: Page): Promise<void> {
   await page.goto('/admin/settings');
@@ -80,11 +94,14 @@ async function addWithNewDepartment(page: Page, person: Account): Promise<void> 
 test('a brand-new company adds and invites its first employee, with or without departments', async ({
   page,
   browser,
+  context,
 }) => {
   const admin = newAccount('first-hire');
   const first = newAccount('first-person');
   const second = newAccount('second-person');
   await signUp(page, 'First hire company', admin);
+  await openEveryPage(page);
+  await shareOneSession(page, context, admin);
   await removeEveryDepartment(page);
   await addWithoutDepartment(page, first);
   await addWithNewDepartment(page, second);

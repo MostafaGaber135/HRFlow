@@ -1,5 +1,5 @@
 // Accounts end to end: codes through real mail, every old session closed, the profile with its picture, password and
-// address, several tabs on one session, and reports of the sample company as real files.
+// address, and reports of the sample company as real files.
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { samplePicture } from '../visual/profile-fixtures';
@@ -114,41 +114,6 @@ test('the profile: a picture, a new password, a new address and the other device
   await signOut(page);
   await expectRefused(page, admin);
   await signIn(page, renewed);
-});
-
-const ADMIN_PAGES = [
-  '/dashboard',
-  '/approvals',
-  '/team',
-  '/reports',
-  '/admin/employees',
-  '/admin/roles',
-  '/admin/settings',
-  '/home',
-  '/leave/new',
-  '/requests',
-  '/profile',
-];
-
-async function openEveryPage(page: Page): Promise<void> {
-  for (const path of ADMIN_PAGES) {
-    await page.goto(path, { waitUntil: 'networkidle' });
-    await expect(page).toHaveURL(new RegExp(`${path}$`));
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  }
-}
-
-// One test for both: the server takes five sign-ups an hour from one address, and all tests share theirs.
-test('every page opens, and several tabs share one session', async ({ page, context }) => {
-  await signUp(page, 'Tabs company', newAccount('tabs'));
-  await openEveryPage(page);
-  const tabs = await Promise.all([context.newPage(), context.newPage(), context.newPage()]);
-  await Promise.all(tabs.map((tab) => tab.goto('/admin/employees')));
-  for (const tab of tabs) await expect(tab.getByText('1 of 1')).toBeVisible();
-  await Promise.all([page, ...tabs].map((tab) => tab.reload()));
-  for (const tab of tabs) await expect(tab.getByText('1 of 1')).toBeVisible();
-  await signOut(page);
-  for (const tab of tabs) await expect(tab).toHaveURL(/\/login/);
 });
 
 test('the sample company exports its report as PDF and Excel', async ({ page }) => {
