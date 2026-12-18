@@ -19,6 +19,8 @@ import {
   SAMPLE_DEPARTMENT_ROWS,
   SAMPLE_EMPLOYEE_LIST,
   SAMPLE_FORM_OPTIONS,
+  SAMPLE_LEAVE_ACCOUNT,
+  SAMPLE_SENSITIVE,
 } from './employee-fixtures';
 import {
   AHMED_FORM_OPTIONS,
@@ -178,6 +180,9 @@ function administrationResponse(route: Route, path: string, role: RoleKey) {
   if (path === '/api/employees') return json(route, 200, SAMPLE_EMPLOYEE_LIST);
   if (path === '/api/employees/form-options') return json(route, 200, SAMPLE_FORM_OPTIONS);
   if (path === '/api/departments') return json(route, 200, SAMPLE_DEPARTMENT_ROWS);
+  if (/^\/api\/employees\/[^/]+\/sensitive$/.test(path)) return json(route, 200, SAMPLE_SENSITIVE);
+  if (/^\/api\/employees\/[^/]+\/leave-account$/.test(path))
+    return json(route, 200, SAMPLE_LEAVE_ACCOUNT);
   return undefined;
 }
 

@@ -20,13 +20,13 @@ import {
 const PDF = { name: 'report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\n') };
 const SICK_DAYS = 3;
 
-async function placeOfficeAndRequireReports(page: Page): Promise<void> {
+/** Sick leave always needs a medical report now (Law 14 of 2025), so only the office is set here. */
+async function placeOffice(page: Page): Promise<void> {
   await page.context().grantPermissions(['geolocation']);
   await page.context().setGeolocation(OFFICE);
   await page.goto('/admin/settings');
   await page.getByRole('button', { name: 'Use my current location' }).click();
   await expect(page.getByRole('region', { name: /Office location map/ })).toBeVisible();
-  await page.getByRole('switch', { name: 'Medical report for sick leave' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Settings saved')).toBeVisible();
 }
@@ -71,7 +71,7 @@ async function requestSickLeave(page: Page): Promise<string> {
   await expect(page.getByText(`Working days: ${String(SICK_DAYS)}`)).toBeVisible();
   await page.getByRole('textbox', { name: 'Reason' }).fill('Surgery');
   await page.getByRole('button', { name: 'Submit request' }).click();
-  await expect(page.getByRole('alert')).toContainText('Attach a medical report');
+  await expect(page.getByRole('alert')).toContainText('needs a supporting document');
   await page.locator('input[type=file]').setInputFiles(PDF);
   await page.getByRole('button', { name: 'Submit request' }).click();
   await expect(page.getByText('Request submitted')).toBeVisible();
@@ -99,7 +99,7 @@ test('a company from sign-up to its first approved leave', async ({ page, browse
   const admin = newAccount('admin');
   const employee = newAccount('mona');
   await signUp(page, 'Story company', admin);
-  await placeOfficeAndRequireReports(page);
+  await placeOffice(page);
   await addEmployee(page, employee.email);
 
   const context = await browser.newContext({ permissions: ['geolocation'], geolocation: OFFICE });
@@ -115,7 +115,7 @@ test('a company from sign-up to its first approved leave', async ({ page, browse
   await mailWith(employee.email, SUBJECTS.leaveApproved);
 
   await desk.goto('/requests');
-  await expect(desk.getByRole('row').filter({ hasText: 'Sick' })).toContainText('Approved');
+  await expect(desk.getByRole('row').filter({ hasText: 'Sick leave' })).toContainText('Approved');
   await desk.goto('/home');
   await desk.getByRole('button', { name: /^Notifications: \d/ }).click();
   await expect(

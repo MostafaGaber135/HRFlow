@@ -2,7 +2,11 @@
 // deactivating only after the confirmation dialog. A manager (pp.view only) is kept off the screen.
 import type { EmployeeInput, EmployeeRow } from '@hrflow/shared';
 import { expect, test, type Page } from '@playwright/test';
-import { SAMPLE_EMPLOYEE_LIST, SAMPLE_FORM_OPTIONS } from '../visual/employee-fixtures';
+import {
+  SAMPLE_EMPLOYEE_LIST,
+  SAMPLE_FORM_OPTIONS,
+  SAMPLE_LEAVE_ACCOUNT,
+} from '../visual/employee-fixtures';
 import { mockApi, sessionUserId } from '../visual/screen-fixtures';
 import { listField, pick } from './pick';
 
@@ -132,7 +136,7 @@ test('editing saves the changed row', async ({ page }) => {
     first.name.en,
   );
   await drawer.getByRole('textbox', { name: 'Mobile' }).fill('+20 100 000 0004');
-  await drawer.getByRole('button', { name: 'Save' }).click();
+  await drawer.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Changes saved')).toBeVisible();
   expect(sent).toEqual([
     {
@@ -141,6 +145,91 @@ test('editing saves the changed row', async ({ page }) => {
       body: expect.objectContaining({ phone: '+201000000004' }),
     },
   ]);
+});
+
+/** Records the drawer's leave-rule writes and answers them as the API would. */
+async function recordLeaveDetails(page: Page): Promise<Sent[]> {
+  const sent: Sent[] = [];
+  await page.route(
+    (url) => /\/api\/employees\/[^/]+\/(sensitive|leave-account\/adjustments)$/.test(url.pathname),
+    async (route) => {
+      const request = route.request();
+      if (request.method() === 'GET') return route.fallback();
+      const path = new URL(request.url()).pathname;
+      const body = request.postDataJSON() as Record<string, unknown>;
+      sent.push({ method: request.method(), path, body });
+      const adjustment = { id: crypto.randomUUID(), by: null, at: new Date().toISOString() };
+      const reply = path.endsWith('/sensitive')
+        ? body
+        : { ...SAMPLE_LEAVE_ACCOUNT, available: 14, adjustments: [{ ...adjustment, ...body }] };
+      return route.fulfill({ json: reply });
+    },
+  );
+  return sent;
+}
+
+async function openEditDrawer(page: Page) {
+  await page.goto('/admin/employees');
+  await page.getByRole('button', { name: 'Actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  return page.getByRole('dialog', { name: 'Edit employee' });
+}
+
+test('HR records the details behind the leave rules, audited by field only', async ({ page }) => {
+  await mockApi(page, 'admin');
+  const sent = await recordLeaveDetails(page);
+  const drawer = await openEditDrawer(page);
+  await expect(drawer.getByText(/only people allowed to see these details/)).toBeVisible();
+  await pick(page, listField(drawer, 'Disability'), 'Yes');
+  await drawer.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByText('Details saved')).toBeVisible();
+  expect(sent).toEqual([
+    {
+      method: 'PUT',
+      path: `/api/employees/${first.id}/sensitive`,
+      body: {
+        birthDate: null,
+        gender: null,
+        disability: true,
+        hardship: null,
+        priorServiceMonths: null,
+      },
+    },
+  ]);
+});
+
+test('HR adjusts the annual leave account with a reason', async ({ page }) => {
+  await mockApi(page, 'admin');
+  const sent = await recordLeaveDetails(page);
+  const drawer = await openEditDrawer(page);
+  await expect(drawer.getByText('Days available now: 11')).toBeVisible();
+  await drawer.getByRole('spinbutton', { name: 'Days' }).fill('3');
+  await drawer.getByRole('textbox', { name: 'Reason' }).fill('Owed from the old system');
+  await drawer.getByRole('button', { name: 'Add adjustment' }).click();
+  await expect(drawer.getByText('Days available now: 14')).toBeVisible();
+  await expect(drawer.getByText('Owed from the old system')).toBeVisible();
+  expect(sent).toEqual([
+    {
+      method: 'POST',
+      path: `/api/employees/${first.id}/leave-account/adjustments`,
+      body: { year: 2026, days: 3, reason: 'Owed from the old system' },
+    },
+  ]);
+});
+
+test('your own record has no leave-rule details to change', async ({ page }) => {
+  await mockApi(page, 'admin');
+  const self = { ...first, id: sessionUserId('admin') };
+  await page.route('/api/employees', (route) =>
+    route.fulfill({ json: { ...SAMPLE_EMPLOYEE_LIST, items: [self] } }),
+  );
+  await page.goto('/admin/employees');
+  await page.getByRole('button', { name: 'Actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Edit employee' });
+  await expect(drawer.getByRole('textbox', { name: 'Full name (English)' })).toBeVisible();
+  await expect(drawer.getByText('Details for leave rules')).toHaveCount(0);
+  await expect(drawer.getByText('Annual leave account')).toHaveCount(0);
 });
 
 test('deactivating asks first and only then calls the API', async ({ page }) => {
@@ -188,7 +277,7 @@ test('your own row offers no Deactivate, and the drawer locks your role and acti
   await expect(drawer.getByText('You can’t change your own role.')).toBeVisible();
   await expect(drawer.getByRole('switch')).toBeDisabled();
   await drawer.getByRole('textbox', { name: 'Mobile' }).fill('+20 100 000 0002');
-  await drawer.getByRole('button', { name: 'Save' }).click();
+  await drawer.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Changes saved')).toBeVisible();
   expect(sent[0]?.body).toMatchObject({ roleId: self.role.id, active: true });
 

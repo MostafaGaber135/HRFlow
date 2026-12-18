@@ -32,7 +32,7 @@ async function openSettings(page: Page): Promise<UpdateCompanySettings[]> {
 
 const save = (page: Page) => page.getByRole('button', { name: 'Save changes' }).click();
 
-test('saves the changed hours, days, radius and allowances', async ({ page }) => {
+test('saves the changed hours, days, radius and leave policy', async ({ page }) => {
   const saves = await openSettings(page);
   await page.getByRole('button', { name: 'Saturday' }).click();
   const start = page.getByRole('textbox', { name: 'Start time' });
@@ -40,8 +40,7 @@ test('saves the changed hours, days, radius and allowances', async ({ page }) =>
   await start.press('Tab');
   await expect(start).toHaveValue('08:30 AM');
   await page.getByRole('slider').press('ArrowRight');
-  await page.getByLabel('Annual (days/yr)').fill('25');
-  await page.getByRole('switch', { name: /Carry over/ }).click();
+  await page.getByLabel('From the second year').fill('25');
   await save(page);
   await expect(page.getByText('Settings saved')).toBeVisible();
   expect(saves).toHaveLength(1);
@@ -50,8 +49,8 @@ test('saves the changed hours, days, radius and allowances', async ({ page }) =>
     workStart: '08:30',
   });
   expect(saves[0]?.workplace?.radiusMeters).toBeGreaterThan(150);
-  expect(saves[0]?.leavePolicy?.allowances.annual).toBe(25);
-  expect(saves[0]?.leavePolicy?.carryOverEnabled).toBe(false);
+  expect(saves[0]?.leavePolicy?.annual.days).toBe(25);
+  expect(saves[0]?.leavePolicy?.casual.maxDaysPerYear).toBe(7);
 });
 
 test('times follow the page language with Western digits', async ({ page }) => {
@@ -79,10 +78,10 @@ test('refuses an end time before the start and a policy that is not a number', a
     .click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('textbox', { name: 'End time' })).toHaveValue('08:00 AM');
-  await page.getByLabel('Sick (days/yr)').fill('');
+  await page.getByLabel('Persons with disabilities').fill('');
   await save(page);
   await expect(page.getByText('The end time must be after the start time.')).toBeVisible();
-  await expect(page.getByText(/Enter a whole number from 0/)).toBeVisible();
+  await expect(page.getByText('Enter a whole number in the allowed range.')).toBeVisible();
   expect(saves).toHaveLength(0);
 });
 
@@ -99,6 +98,22 @@ test('places the office from a precise position only', async ({ page, context })
   await save(page);
   await expect(page.getByText('Settings saved')).toBeVisible();
   expect(saves[0]?.workplace?.office).toEqual(NEW_OFFICE);
+});
+
+test('refuses a leave policy below the legal minimum and names the article', async ({ page }) => {
+  const saves = await openSettings(page);
+  await expect(page.getByText(/pending legal review/)).toBeVisible();
+  await expect(page.getByText('Law 14/2025, Art. 124 · legal minimum: 21')).toBeVisible();
+  await page.getByLabel('From the second year').fill('20');
+  await page.getByLabel('Settle unused annual leave within (years)').fill('4');
+  await save(page);
+  await expect(
+    page.getByText("Can't be less than 21, the legal minimum (Law 14/2025, Art. 124)."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Can't be more than 3, the legal limit (Law 14/2025, Art. 125)."),
+  ).toBeVisible();
+  expect(saves).toHaveLength(0);
 });
 
 test('a manager is kept out of company settings', async ({ page }) => {

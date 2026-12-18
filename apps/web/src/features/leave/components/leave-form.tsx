@@ -1,6 +1,6 @@
 // The new-request form card: type tiles, period calendar with its read-only From/To, reason, attachment and the
 // footer actions. All state lives in useLeaveForm.
-import { isWorkingDay, MAX_LEAVE_REASON_LENGTH, type LeaveFormOptions } from '@hrflow/shared';
+import { MAX_LEAVE_REASON_LENGTH, type LeaveFormOptions, type LeaveTypeKey } from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
 import { Info, Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +11,14 @@ import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 import { Textarea } from '@/components/ui/input';
 import { Note } from '@/components/ui/note';
-import { lastBookableDay, periodDays, withFrom, withTo } from '../hooks/leave-period';
+import {
+  canPickDay,
+  countsCalendarDays,
+  lastBookableDay,
+  periodDays,
+  withFrom,
+  withTo,
+} from '../hooks/leave-period';
 import type { LeaveFormState } from '../hooks/use-leave-form';
 import { AttachmentField } from './attachment-field';
 import { LeaveTypeTiles } from './leave-type-tiles';
@@ -26,11 +33,12 @@ interface PeriodEndProps {
   label: string;
   value: string;
   onChange: (day: string) => void;
+  type: LeaveTypeKey;
   options: LeaveFormOptions;
 }
 
 /** From or To, typed or picked with the keyboard; the calendar beside it shows the same period. */
-function PeriodEnd({ label, value, onChange, options }: PeriodEndProps) {
+function PeriodEnd({ label, value, onChange, type, options }: PeriodEndProps) {
   return (
     <Field label={label}>
       {(control) => (
@@ -41,7 +49,7 @@ function PeriodEnd({ label, value, onChange, options }: PeriodEndProps) {
           onChange={onChange}
           min={options.today}
           max={lastBookableDay(options)}
-          isWorkingDay={(day) => isWorkingDay(day, options.calendar)}
+          isWorkingDay={(day) => canPickDay(day, type, options)}
         />
       )}
     </Field>
@@ -56,6 +64,7 @@ function PeriodEnds({ form, options }: LeaveFormProps) {
       <PeriodEnd
         label={t('from')}
         value={period.from}
+        type={form.type}
         options={options}
         onChange={(from) => {
           form.setPeriod(withFrom(period, from));
@@ -64,6 +73,7 @@ function PeriodEnds({ form, options }: LeaveFormProps) {
       <PeriodEnd
         label={t('to')}
         value={period.to}
+        type={form.type}
         options={options}
         onChange={(to) => {
           form.setPeriod(withTo(period, to));
@@ -80,15 +90,22 @@ function PeriodField({ form, options }: LeaveFormProps) {
     <div role="group" aria-label={t('dateRange')} className="grid gap-1.5">
       <span className="text-label">{t('dateRange')}</span>
       <div className="grid grid-cols-2 gap-4 max-phone:grid-cols-1">
-        <RangeCalendar period={period} options={options} onChange={form.setPeriod} />
+        <RangeCalendar
+          type={form.type}
+          period={period}
+          options={options}
+          onChange={form.setPeriod}
+        />
         <div className="grid content-start gap-4">
           <PeriodEnds form={form} options={options} />
           <Note tone="info" icon={Info}>
-            {t('daysNote')}
+            {t(countsCalendarDays(form.type) ? 'calendarDaysNote' : 'daysNote')}
           </Note>
           {period.from ? (
             <div className="font-semibold">
-              {t('workingDays', { value: periodDays(period, options) })}
+              {t(countsCalendarDays(form.type) ? 'calendarDays' : 'workingDays', {
+                value: periodDays(form.type, period, options),
+              })}
             </div>
           ) : null}
         </div>
@@ -148,8 +165,8 @@ function FormFields({ form, options }: LeaveFormProps) {
           />
         )}
       </Field>
-      {options.attachmentsAllowed ? (
-        <AttachmentField type={form.type} attachment={form.attachment} rule={form.attachmentRule} />
+      {form.documentRule.allowed ? (
+        <AttachmentField type={form.type} attachment={form.attachment} rule={form.documentRule} />
       ) : null}
     </CardBody>
   );

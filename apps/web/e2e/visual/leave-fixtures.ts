@@ -2,9 +2,8 @@
 // and form options, Sara's queue, and any request in full. Reasons are free text, so they follow the locale.
 import {
   DEFAULT_DEPARTMENTS,
-  DEFAULT_LEAVE_ALLOWANCE_DAYS,
+  DEFAULT_LEAVE_POLICY,
   DEFAULT_TIME_ZONE,
-  HOME_BALANCE_TYPES,
   countWorkingDays,
   zonedTimeToUtc,
   type LeaveFormOptions,
@@ -21,6 +20,7 @@ import {
   USED_LEAVE_DAYS,
 } from '../../../api/prisma/seed/sample-data';
 import { sampleEmployeeId } from './employee-fixtures';
+import { sampleBalances } from './leave-balance-fixtures';
 
 type Sample = (typeof LEAVE_REQUESTS)[number];
 export type SampleLocale = 'ar' | 'en';
@@ -135,18 +135,33 @@ export function requestDetail(
   };
 }
 
-/** Ahmed's balances: this year as seeded, next year untouched. */
+const AHMED_USED = USED_LEAVE_DAYS[AHMED] ?? {};
+const ANNUAL_DAYS = DEFAULT_LEAVE_POLICY.annual.days;
+const THIS_YEAR = sampleBalances(ANNUAL_DAYS, AHMED_USED);
+/** What is left of this year joins next year's days (the three-year account). */
+const LEFT_THIS_YEAR = THIS_YEAR.find((balance) => balance.type === 'annual')?.remainingDays ?? 0;
+
+/** Ahmed's balances: this leave year as seeded, next year untouched. */
 export const AHMED_FORM_OPTIONS: LeaveFormOptions = {
   today: DEMO_TODAY,
   calendar: LEAVE_CALENDAR,
-  balances: YEARS.flatMap((year, index) =>
-    HOME_BALANCE_TYPES.map((type) => {
-      const totalDays = DEFAULT_LEAVE_ALLOWANCE_DAYS[type] ?? 0;
-      const usedDays = index === 0 ? (USED_LEAVE_DAYS[AHMED]?.[type] ?? 0) : 0;
-      return { year, type, totalDays, usedDays, remainingDays: totalDays - usedDays };
-    }),
-  ),
+  policy: DEFAULT_LEAVE_POLICY,
+  joinedOn: EMPLOYEES.find((employee) => employee.key === AHMED)?.joinedOn ?? DEMO_TODAY,
+  balances: [
+    ...THIS_YEAR.map((balance) => ({ ...balance, year: YEARS[0] })),
+    ...sampleBalances(ANNUAL_DAYS + LEFT_THIS_YEAR, {}).map((balance) => ({
+      ...balance,
+      year: YEARS[1],
+    })),
+  ],
+  usage: {
+    casualDaysThisYear: AHMED_USED.casual ?? 0,
+    childbirthTimes: 0,
+    hajjTimes: 0,
+    maternityTimes: 0,
+  },
+  warnings: [],
+  toSettle: 0,
   approver: actorOf(MANAGER),
   attachmentsAllowed: true,
-  attachmentRequiredTypes: [],
 };

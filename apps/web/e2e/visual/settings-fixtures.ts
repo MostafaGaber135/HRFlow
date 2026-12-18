@@ -1,6 +1,6 @@
 // The sample company's settings as the prototype shows them, and a stand-in for map tiles: tests must not load
 // pictures from a public map server.
-import { DEFAULT_LEAVE_ALLOWANCE_DAYS, type CompanySettings } from '@hrflow/shared';
+import { DEFAULT_LEAVE_POLICY, LEGAL_BASELINE, type CompanySettings } from '@hrflow/shared';
 import type { Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { COMPANY } from '../../../api/prisma/seed/sample-data';
@@ -15,16 +15,7 @@ export const SAMPLE_SETTINGS: CompanySettings = {
     office: { latitude: COMPANY.officeLatitude, longitude: COMPANY.officeLongitude },
     radiusMeters: 150,
   },
-  leavePolicy: {
-    allowances: {
-      annual: DEFAULT_LEAVE_ALLOWANCE_DAYS.annual ?? 0,
-      sick: DEFAULT_LEAVE_ALLOWANCE_DAYS.sick ?? 0,
-      casual: DEFAULT_LEAVE_ALLOWANCE_DAYS.casual ?? 0,
-    },
-    carryOverEnabled: true,
-    carryOverMaxDays: 5,
-    medicalReportRequired: true,
-  },
+  leavePolicy: { ...DEFAULT_LEAVE_POLICY, baselineVersion: LEGAL_BASELINE.version },
 };
 
 const BLANK_TILE = PNG.sync.write(new PNG({ width: 1, height: 1 }));

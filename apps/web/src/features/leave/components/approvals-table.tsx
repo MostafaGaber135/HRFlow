@@ -121,9 +121,7 @@ function ApprovalRow({ request, lastActed }: { request: PendingRequest; lastActe
         <PersonLink request={request} />
       </TableCell>
       <TableCell label={t('leave:columnRequest')}>
-        <div className="font-semibold">
-          {t('leaveOf', { type: t(`leaveType.${request.type}`) })}
-        </div>
+        <div className="font-semibold">{t(`leaveType.${request.type}`)}</div>
         <div className="text-caption font-normal text-ink-muted">
           {formatDateRange(request.from, request.to, locale)}
         </div>

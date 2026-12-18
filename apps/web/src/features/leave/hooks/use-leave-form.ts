@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ATTACHMENT_MAX_BYTES,
-  findLeavePeriodProblem,
+  LEAVE_PROBLEMS,
   leaveRequestInputSchema,
   type LeaveFormOptions,
   type LeaveRequestDetail,
@@ -18,7 +18,7 @@ import { notify } from '@/components/ui/toast';
 import { SERVER_ERROR_TYPE, fieldMessage } from '@/features/auth/field-message';
 import { errorKey, type ErrorCopyKey } from '@/lib/known-error';
 import { useCreateLeave } from '../api/leave-api';
-import { attachmentRule, balanceFor, type PickedPeriod } from './leave-period';
+import { documentRule, periodProblem, type PickedPeriod } from './leave-period';
 
 const EMPTY_FORM: LeaveRequestInput = {
   type: 'annual',
@@ -27,12 +27,8 @@ const EMPTY_FORM: LeaveRequestInput = {
   reason: '',
   intent: 'submit',
 };
-const PERIOD_ERRORS: readonly ErrorCopyKey[] = [
-  'LEAVE_IN_PAST',
-  'NO_WORKING_DAYS',
-  'INSUFFICIENT_BALANCE',
-  'LEAVE_OVERLAP',
-];
+/** Every rule about the period or the type lands under the dates. */
+const PERIOD_ERRORS: readonly ErrorCopyKey[] = [...LEAVE_PROBLEMS, 'LEAVE_OVERLAP'];
 const FILE_ERRORS: readonly ErrorCopyKey[] = [
   'ATTACHMENT_INVALID',
   'ATTACHMENT_REQUIRED',
@@ -115,13 +111,9 @@ export function useLeaveForm(options: LeaveFormOptions) {
     showProblem(errorKey(error));
   };
   const send = form.handleSubmit((input) => {
-    const { today, calendar } = options;
-    const remainingDays = balanceFor(input.type, input, options)?.remainingDays ?? null;
-    const problem = findLeavePeriodProblem(input, { today, calendar, remainingDays });
+    const problem = periodProblem(input.type, input, options);
     const fileMissing =
-      input.intent === 'submit' &&
-      !attachment.file &&
-      attachmentRule(input.type, input, options).needed;
+      input.intent === 'submit' && !attachment.file && documentRule(input.type, options).required;
     if (problem) showProblem(problem);
     else if (fileMissing) showProblem('ATTACHMENT_REQUIRED');
     else create.mutate({ input, file: attachment.file }, { onSuccess: onSaved, onError });
@@ -129,7 +121,7 @@ export function useLeaveForm(options: LeaveFormOptions) {
   return {
     ...fields,
     attachment,
-    attachmentRule: attachmentRule(fields.type, fields.period, options),
+    documentRule: documentRule(fields.type, options),
     pending: create.isPending,
     save: (intent: LeaveRequestInput['intent']) => {
       form.setValue('intent', intent);

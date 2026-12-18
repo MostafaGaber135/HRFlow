@@ -1,4 +1,4 @@
-// Tinted message box from the prototype's `note`: an icon and a short sentence (info or danger).
+// Tinted message box from the prototype's `note`: an icon and a short sentence (info, warning or danger).
 // <Note tone="info" icon={Info}>{t('daysNote')}</Note>.
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -7,6 +7,7 @@ import { Icon } from './icon';
 
 const TONE_CLASS = {
   info: 'bg-primary-soft text-primary-soft-fg',
+  warning: 'bg-warning-soft text-warning-soft-fg',
   danger: 'bg-danger-soft text-danger-soft-fg',
 } as const;
 

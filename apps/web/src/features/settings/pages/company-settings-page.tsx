@@ -46,9 +46,7 @@ function SettingsFormView({ settings }: { settings: CompanySettings }) {
               <OfficeCard form={form} />
             </>
           ) : null}
-          {settings.leavePolicy ? (
-            <LeavePoliciesCard form={form} maxDays={settings.leavePolicy.carryOverMaxDays} />
-          ) : null}
+          {settings.leavePolicy ? <LeavePoliciesCard form={form} /> : null}
         </div>
       </form>
       {canManage ? (
