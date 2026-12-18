@@ -2,7 +2,8 @@
 // Pending legal review: the readings below are the ones most generous to the worker, listed in docs/LEAVE-LAW.md.
 // - The tier is decided on the leave year's last day: whoever reaches the second year, ten years of service or the
 //   50th birthday during the leave year gets that tier for the whole year.
-// - In the leave year the person was hired, nothing is due before six months of service; between six and twelve
+// - In the leave year the person was hired, nothing is due before six months of service (or the company's
+//   shorter wait); between six and twelve
 //   months the tier's days are prorated by completed months and rounded up.
 // - The hardship days (+7) are added in full once anything is due.
 import { LEGAL_BASELINE } from './legal-baseline.js';
@@ -82,7 +83,7 @@ export function annualEntitlement(
   };
   if (person.joinedOn > range.end) return none;
   const hiredThisYear = person.joinedOn >= range.start;
-  if (hiredThisYear && months < LEGAL_BASELINE.annual.minServiceMonths.value) return none;
+  if (hiredThisYear && months < policy.annual.minServiceMonths) return none;
   const { tier, days: tierDays } = bestTier(person, policy, range.end, months);
   const prorated = hiredThisYear && months < MONTHS_PER_YEAR;
   const base = prorated ? Math.ceil((tierDays * months) / MONTHS_PER_YEAR) : tierDays;

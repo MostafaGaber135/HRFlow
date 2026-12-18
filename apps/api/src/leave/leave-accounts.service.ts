@@ -3,7 +3,6 @@
 import { Injectable } from '@nestjs/common';
 import {
   isoDateInTimeZone,
-  type LeaveAccount,
   type LeaveAccountView,
   type LeaveAdjustment,
   type LeaveAdjustmentInput,
@@ -18,8 +17,8 @@ import {
   loadAnnualAccount,
   loadLeavePerson,
   loadLeaveSetup,
-  type AnnualYear,
 } from './leave-account.js';
+import { toAccountYear } from './leave-balances.js';
 import { lockPerson } from './leave-checks.js';
 import { PERSON_SELECT, toPerson } from './leave-mapper.js';
 
@@ -106,24 +105,6 @@ export class LeaveAccountsService {
     if (year < setup.startYear) throw new ApiException('VALIDATION_FAILED', { year: 'too_small' });
     if (year > current + 1) throw new ApiException('VALIDATION_FAILED', { year: 'too_big' });
   }
-}
-
-function toAccountYear(
-  entry: AnnualYear,
-  accountYears: LeaveAccount['years'],
-): LeaveAccountView['years'][number] {
-  const summary = accountYears.find((candidate) => candidate.year === entry.year);
-  return {
-    year: entry.year,
-    entitlementDays: Math.max(entry.entitlement.days, entry.floorDays),
-    tier: entry.entitlement.tier,
-    prorated: entry.entitlement.prorated,
-    carriedOverDays: entry.carriedOverDays,
-    adjustedDays: entry.adjustedDays,
-    usedDays: entry.usedDays,
-    leftDays: summary?.left ?? 0,
-    expired: summary?.expired ?? false,
-  };
 }
 
 function toAdjustment(row: {

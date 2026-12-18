@@ -1,5 +1,5 @@
-// Decides what one person's day shows when there is no simpler answer: a stored record wins, then an approved
-// leave, then weekends and holidays; a past working day with nothing is absent, today and the future are "none".
+// Decides what one person's day shows when there is no simpler answer: a stored record wins, then weekends and
+// holidays (a day off is not a leave day, so nobody counts as "on leave" on a holiday), then an approved leave; a past working day with nothing is absent, today and the future are "none".
 import { isWorkingDay, type DayStatus, type IsoDate, type WorkCalendar } from '@hrflow/shared';
 import type { AttendanceStatus } from '../generated/prisma/client.js';
 
@@ -19,9 +19,9 @@ function nonWorkingStatus(date: IsoDate, calendar: WorkCalendar): DayStatus {
 
 export function resolveDayStatus(facts: DayFacts): DayStatus {
   if (facts.recordStatus) return facts.recordStatus;
-  if (facts.onApprovedLeave) return 'leave';
   if (!isWorkingDay(facts.date, facts.calendar))
     return nonWorkingStatus(facts.date, facts.calendar);
+  if (facts.onApprovedLeave) return 'leave';
   if (facts.date >= facts.today || facts.date < facts.joinedOn) return 'none';
   return 'absent';
 }

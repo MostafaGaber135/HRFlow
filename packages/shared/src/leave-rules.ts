@@ -54,6 +54,7 @@ export function needsDocument(type: LeaveTypeKey): boolean {
 export const LEAVE_PROBLEMS = [
   'LEAVE_IN_PAST',
   'NO_WORKING_DAYS',
+  'SERVICE_TOO_SHORT',
   'INSUFFICIENT_BALANCE',
   'CASUAL_TOO_LONG',
   'CASUAL_YEAR_LIMIT',
@@ -96,7 +97,22 @@ type Check = (
   context: LeaveRequestContext,
 ) => LeaveProblem | null;
 
-const casualCheck: Check = (_period, days, { policy, usage, annualAvailable }) => {
+/** The first day annual and casual leave can be taken (Art. 124: after six months, or the company's shorter wait). */
+export function annualLeaveFrom(joinedOn: IsoDate, policy: LeavePolicy): IsoDate {
+  return addMonths(joinedOn, policy.annual.minServiceMonths);
+}
+
+const tooEarly = (from: IsoDate, { person, policy }: LeaveRequestContext) =>
+  from < annualLeaveFrom(person.joinedOn, policy);
+
+const annualCheck: Check = ({ from }, days, context) => {
+  if (tooEarly(from, context)) return 'SERVICE_TOO_SHORT';
+  return days > context.annualAvailable ? 'INSUFFICIENT_BALANCE' : null;
+};
+
+const casualCheck: Check = ({ from }, days, context) => {
+  const { policy, usage, annualAvailable } = context;
+  if (tooEarly(from, context)) return 'SERVICE_TOO_SHORT';
   if (days > policy.casual.maxDaysPerRequest) return 'CASUAL_TOO_LONG';
   if (usage.casualDaysThisYear + days > policy.casual.maxDaysPerYear) return 'CASUAL_YEAR_LIMIT';
   return days > annualAvailable ? 'INSUFFICIENT_BALANCE' : null;
@@ -125,8 +141,7 @@ const maternityCheck: Check = ({ from, to }, _days, { policy, person, usage }) =
 };
 
 const TYPE_CHECKS: Partial<Record<LeaveTypeKey, Check>> = {
-  annual: (_period, days, { annualAvailable }) =>
-    days > annualAvailable ? 'INSUFFICIENT_BALANCE' : null,
+  annual: annualCheck,
   casual: casualCheck,
   childbirth: childbirthCheck,
   exam: examCheck,

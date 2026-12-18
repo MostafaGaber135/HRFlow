@@ -267,6 +267,8 @@ model Attendance {
   checkInLongitude      Decimal?         @db.Decimal(9, 6)
   checkInDistanceMeters Int?
   minutesLate           Int              @default(0)
+  /// Checked in on a holiday: kept for payroll (Art. 129), never counted as late.
+  workedOnHoliday       Boolean          @default(false)
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 
@@ -428,13 +430,21 @@ model Notification {
   @@index([companyId, createdAt])
 }
 
+/// Official (from the State's list, Art. 129) or the company's own; both are days off and count the same way.
+enum HolidayKind {
+  official
+  company
+}
+
 model Holiday {
-  id        String   @id @default(uuid()) @db.Uuid
-  companyId String   @db.Uuid
-  date      DateTime @db.Date
+  id        String      @id @default(uuid()) @db.Uuid
+  companyId String      @db.Uuid
+  date      DateTime    @db.Date
   nameAr    String
   nameEn    String
-  createdAt DateTime @default(now())
+  kind      HolidayKind @default(company)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @default(now()) @updatedAt
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 

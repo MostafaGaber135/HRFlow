@@ -218,8 +218,54 @@ const ROWS: Row[] = [
     to: '2027-01-20',
     problem: null,
   },
+  // Art. 124: annual and casual leave start after six months of service, or sooner if the company allows it.
+  {
+    name: 'annual, a day before six months of service',
+    type: 'annual',
+    from: '2026-12-20',
+    to: '2026-12-20',
+    change: { person: { joinedOn: '2026-06-21', gender: null } },
+    problem: 'SERVICE_TOO_SHORT',
+  },
+  {
+    name: 'annual, on the day six months are reached',
+    type: 'annual',
+    from: '2026-12-21',
+    to: '2026-12-21',
+    change: { person: { joinedOn: '2026-06-21', gender: null } },
+    problem: null,
+  },
+  {
+    name: 'casual follows annual leave',
+    type: 'casual',
+    from: '2026-12-20',
+    to: '2026-12-20',
+    change: { person: { joinedOn: '2026-10-01', gender: null } },
+    problem: 'SERVICE_TOO_SHORT',
+  },
+  {
+    name: 'a company that allows leave after three months',
+    type: 'annual',
+    from: '2026-12-20',
+    to: '2026-12-20',
+    change: {
+      person: { joinedOn: '2026-09-01', gender: null },
+      policy: {
+        ...DEFAULT_LEAVE_POLICY,
+        annual: { ...DEFAULT_LEAVE_POLICY.annual, minServiceMonths: 3 },
+      },
+    },
+    problem: null,
+  },
+  {
+    name: 'sick leave has no waiting time',
+    type: 'sick',
+    from: '2026-12-20',
+    to: '2026-12-20',
+    change: { person: { joinedOn: '2026-12-01', gender: null } },
+    problem: null,
+  },
 ];
-
 describe('leave request rules', () => {
   it.each(ROWS)('$name', ({ type, from, to, change, problem }) => {
     expect(findLeaveProblem(type, { from, to }, { ...context, ...change })).toBe(problem);

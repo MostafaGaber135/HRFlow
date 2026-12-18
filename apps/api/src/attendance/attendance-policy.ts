@@ -1,9 +1,8 @@
 // A company's attendance rules as one object: time zone, working hours and days, grace period, holidays and
 // the office geofence. Read through the tenant client, so it is always the caller's company. Holidays are the
-// company's own plus the official ones (official-holidays.ts).
-import type { OfficeZone, WorkCalendar } from '@hrflow/shared';
+// company's calendar (Company settings): the official holidays it added and its own.
+import { holidayDates, type OfficeZone, type WorkCalendar } from '@hrflow/shared';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
-import { loadOfficialHolidays } from './official-holidays.js';
 
 export interface AttendancePolicy {
   timeZone: string;
@@ -15,7 +14,7 @@ export interface AttendancePolicy {
 }
 
 export async function loadAttendancePolicy(db: TenantTransaction): Promise<AttendancePolicy> {
-  const [company, official] = await Promise.all([loadCompany(db), loadOfficialHolidays(db)]);
+  const company = await loadCompany(db);
   const office =
     company.officeLatitude && company.officeLongitude
       ? {
@@ -24,7 +23,6 @@ export async function loadAttendancePolicy(db: TenantTransaction): Promise<Atten
           radiusMeters: company.geofenceRadiusMeters,
         }
       : null;
-  const own = company.holidays.map((holiday) => holiday.date.toISOString().slice(0, 10));
   return {
     timeZone: company.timeZone,
     workStart: company.workStart,
@@ -32,7 +30,9 @@ export async function loadAttendancePolicy(db: TenantTransaction): Promise<Atten
     gracePeriodMinutes: company.gracePeriodMinutes,
     calendar: {
       workingWeekdays: company.workingWeekdays,
-      holidays: [...new Set([...own, ...official])].sort(),
+      holidays: holidayDates(
+        company.holidays.map((holiday) => ({ date: holiday.date.toISOString().slice(0, 10) })),
+      ),
     },
     office,
   };

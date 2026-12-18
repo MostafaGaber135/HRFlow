@@ -7,6 +7,7 @@ export const ATTENDANCE_RECORD_SELECT = {
   checkInAt: true,
   checkOutAt: true,
   minutesLate: true,
+  workedOnHoliday: true,
 } as const;
 
 interface StoredRecord {
@@ -14,6 +15,7 @@ interface StoredRecord {
   checkInAt: Date | null;
   checkOutAt: Date | null;
   minutesLate: number;
+  workedOnHoliday: boolean;
 }
 
 export function toAttendanceRecord(row: StoredRecord): AttendanceRecord {
@@ -22,5 +24,6 @@ export function toAttendanceRecord(row: StoredRecord): AttendanceRecord {
     checkInAt: row.checkInAt?.toISOString() ?? null,
     checkOutAt: row.checkOutAt?.toISOString() ?? null,
     minutesLate: row.minutesLate,
+    workedOnHoliday: row.workedOnHoliday,
   };
 }

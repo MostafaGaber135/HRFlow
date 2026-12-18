@@ -122,6 +122,23 @@ export const LEAVE_EVENTS = ['created', 'submitted', 'approved', 'rejected', 'co
 export const leaveEventSchema = z.enum(LEAVE_EVENTS);
 export type LeaveEvent = z.infer<typeof leaveEventSchema>;
 
+/**
+ * What deciding a request does to the annual balance it is taken from (annual and casual leave, while it is a draft
+ * or pending): `before` leaves this request out, `after` takes it. Casual leave also shows the yearly cap it uses.
+ */
+export const balanceImpactSchema = z.object({
+  before: z.number().int(),
+  after: z.number().int(),
+  casual: z
+    .object({
+      usedBefore: z.number().int().min(0),
+      usedAfter: z.number().int().min(0),
+      maxDaysPerYear: z.number().int().min(0),
+    })
+    .nullable(),
+});
+export type BalanceImpact = z.infer<typeof balanceImpactSchema>;
+
 export const leaveRequestDetailSchema = requestSummarySchema.extend({
   employee: leaveEmployeeSchema,
   lineManager: leavePersonSchema.nullable(),
@@ -146,6 +163,8 @@ export const leaveRequestDetailSchema = requestSummarySchema.extend({
     }),
   ),
   viewer: z.object({ canDecide: z.boolean(), canSubmit: z.boolean() }),
+  /** Annual and casual requests while a draft or pending; null otherwise. */
+  balanceImpact: balanceImpactSchema.nullable(),
 });
 export type LeaveRequestDetail = z.infer<typeof leaveRequestDetailSchema>;
 

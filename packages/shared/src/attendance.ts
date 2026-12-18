@@ -53,6 +53,8 @@ export const attendanceRecordSchema = z.object({
   checkInAt: z.iso.datetime().nullable(),
   checkOutAt: z.iso.datetime().nullable(),
   minutesLate: z.number().int().min(0),
+  /** Checked in on a company holiday: never late, kept for payroll (Art. 129; HRFlow does not calculate pay). */
+  workedOnHoliday: z.boolean(),
 });
 export type AttendanceRecord = z.infer<typeof attendanceRecordSchema>;
 
@@ -106,6 +108,7 @@ export const teamAttendanceRowSchema = z.object({
   checkInAt: z.iso.datetime().nullable(),
   checkOutAt: z.iso.datetime().nullable(),
   workedMinutes: z.number().int().min(0).nullable(),
+  workedOnHoliday: z.boolean(),
 });
 export type TeamAttendanceRow = z.infer<typeof teamAttendanceRowSchema>;
 

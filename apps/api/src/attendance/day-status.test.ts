@@ -16,8 +16,16 @@ describe('resolveDayStatus', () => {
     expect(resolveDayStatus({ ...BASE, recordStatus: 'late', onApprovedLeave: true })).toBe('late');
   });
 
-  it('shows an approved leave before the weekend and absence rules', () => {
+  it('shows an approved leave on a working day instead of absence', () => {
     expect(resolveDayStatus({ ...BASE, onApprovedLeave: true })).toBe('leave');
+  });
+
+  it('shows a weekend or holiday inside a leave as the day off it is, not as leave', () => {
+    expect(resolveDayStatus({ ...BASE, date: '2026-12-11', onApprovedLeave: true })).toBe(
+      'weekend',
+    );
+    const holiday = { ...BASE, date: '2027-01-07', today: '2027-01-07', onApprovedLeave: true };
+    expect(resolveDayStatus(holiday)).toBe('holiday');
   });
 
   it('marks Friday and Saturday as weekend and public holidays as holiday', () => {

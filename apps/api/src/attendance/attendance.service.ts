@@ -30,9 +30,12 @@ export interface RequestOrigin {
   ip: string;
 }
 
+/** A day off (weekend or holiday) is never late; a holiday worked is kept for payroll (Art. 129). */
 function arrival(now: Date, date: IsoDate, policy: AttendancePolicy) {
-  if (!isWorkingDay(date, policy.calendar)) return { status: 'present' as const, minutesLate: 0 };
-  return classifyArrival(clockTimeInTimeZone(now, policy.timeZone), policy);
+  const workedOnHoliday = policy.calendar.holidays.includes(date);
+  if (!isWorkingDay(date, policy.calendar))
+    return { status: 'present' as const, minutesLate: 0, workedOnHoliday };
+  return { ...classifyArrival(clockTimeInTimeZone(now, policy.timeZone), policy), workedOnHoliday };
 }
 
 @Injectable()
@@ -71,10 +74,11 @@ export class AttendanceService {
     const policy = await loadAttendancePolicy(this.tenant.db);
     const location = checkLocation(input, policy.office);
     const date = isoDateInTimeZone(now, policy.timeZone);
-    const { status, minutesLate } = arrival(now, date, policy);
+    const { status, minutesLate, workedOnHoliday } = arrival(now, date, policy);
     const fields = {
       status,
       minutesLate,
+      workedOnHoliday,
       checkInAt: now,
       checkInLatitude: input.latitude,
       checkInLongitude: input.longitude,
@@ -86,6 +90,7 @@ export class AttendanceService {
         const after = {
           status,
           minutesLate,
+          workedOnHoliday,
           checkInAt: now.toISOString(),
           distanceMeters: location.distanceMeters,
           accuracyMeters: input.accuracyMeters,

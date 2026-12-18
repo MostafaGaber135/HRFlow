@@ -44,6 +44,7 @@ interface StoredDay {
   status: AttendanceStatus;
   checkInAt: Date | null;
   checkOutAt: Date | null;
+  workedOnHoliday: boolean;
 }
 
 function lastDayOfMonth(month: string): IsoDate {
@@ -81,6 +82,7 @@ function toRow(person: Person, record: StoredDay | undefined, status: TeamAttend
     checkOutAt: checkOutAt?.toISOString() ?? null,
     workedMinutes:
       checkInAt && checkOutAt ? workedMinutes(checkInAt, checkOutAt, checkOutAt) : null,
+    workedOnHoliday: record?.workedOnHoliday ?? false,
   };
 }
 
@@ -184,7 +186,13 @@ export class AttendanceHistoryService {
     const [records, leaves] = await Promise.all([
       this.tenant.db.attendance.findMany({
         where: { userId: { in: ids }, workDate: day },
-        select: { userId: true, status: true, checkInAt: true, checkOutAt: true },
+        select: {
+          userId: true,
+          status: true,
+          checkInAt: true,
+          checkOutAt: true,
+          workedOnHoliday: true,
+        },
       }),
       loadApprovedLeaves(this.tenant.db, ids, day, day),
     ]);
