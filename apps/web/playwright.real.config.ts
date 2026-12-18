@@ -17,6 +17,9 @@ export default defineConfig({
   testDir: './e2e/real',
   globalTeardown: './e2e/real/delete-mail.ts',
   timeout: TEST_TIMEOUT_MS,
+  // One story at a time: with the API, the web build, Postgres and Mailpit on the same machine, parallel browsers
+  // ran an 8 GB machine out of memory and froze every server for seconds; one worker is also faster there.
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   reporter: [['list']],
   use: {
