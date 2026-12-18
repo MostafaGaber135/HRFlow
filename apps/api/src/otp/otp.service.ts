@@ -40,7 +40,9 @@ export const OTP_RATE_RULES = {
 } as const satisfies Record<string, RateRule>;
 
 export const otpThrottleKeys = {
-  resend: (purpose: OtpPurpose, email: string) => `otp:resend:${purpose}:${digestOf(email)}`,
+  /** Step-up codes wait per action: signing other devices out, then changing the password, is not a resend. */
+  resend: (purpose: OtpPurpose, email: string, action?: string | null) =>
+    `otp:resend:${purpose}${action ? `:${action}` : ''}:${digestOf(email)}`,
   email: (email: string) => `otp:email:${digestOf(email)}`,
   ip: (ip: string) => `otp:ip:${ip}`,
   checks: (ip: string) => `otp:check:ip:${ip}`,
@@ -76,7 +78,7 @@ export class OtpService {
 
   /** Opens a challenge within the limits. The mail worker then makes the code, so none waits in a queue. */
   async open(request: OtpRequest, clientIp: string): Promise<OtpChallengeView> {
-    await this.assertMaySend(request.purpose, request.email, clientIp);
+    await this.assertMaySend(request.purpose, request.email, clientIp, request.stepUpAction);
     const { id } = await this.prisma.otpChallenge.create({
       data: { ...request, expiresAt: new Date(Date.now() + LIFETIME_MILLISECONDS) },
       select: { id: true },
@@ -94,7 +96,7 @@ export class OtpService {
       },
     });
     if (!challenge) throw new ApiException('OTP_EXPIRED');
-    await this.assertMaySend(challenge.purpose, challenge.email, clientIp);
+    await this.assertMaySend(challenge.purpose, challenge.email, clientIp, challenge.stepUpAction);
     await this.prisma.otpChallenge.update({
       where: { id: challengeId },
       data: { mailSentAt: null, mailFailedAt: null },
@@ -196,11 +198,15 @@ export class OtpService {
     });
   }
 
-  private async assertMaySend(purpose: OtpPurpose, email: string, clientIp: string): Promise<void> {
+  private async assertMaySend(
+    purpose: OtpPurpose,
+    email: string,
+    clientIp: string,
+    action?: string | null,
+  ): Promise<void> {
     assertAllowed(await this.limiter.hit(otpThrottleKeys.ip(clientIp), OTP_RATE_RULES.sendsPerIp));
-    assertAllowed(
-      await this.limiter.hit(otpThrottleKeys.resend(purpose, email), OTP_RATE_RULES.resend),
-    );
+    const resendKey = otpThrottleKeys.resend(purpose, email, action);
+    assertAllowed(await this.limiter.hit(resendKey, OTP_RATE_RULES.resend));
     assertAllowed(
       await this.limiter.hit(otpThrottleKeys.email(email), OTP_RATE_RULES.sendsPerEmail),
     );

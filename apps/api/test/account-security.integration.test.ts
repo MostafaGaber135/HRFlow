@@ -176,6 +176,15 @@ describe('an attacker with the password but not the mailbox', () => {
     });
     expect(audit).toEqual([]);
   });
+
+  it('waits a minute before resending the same change, but not before a different one', async () => {
+    const owner = await signedIn(company.email);
+    await testApp.skipResendWait(company.email);
+    await askCode(owner, 'change_password').expect(202);
+    await askCode(owner, 'change_email').expect(202);
+    await askCode(owner, 'change_password').expect(429);
+    await testApp.skipResendWait(company.email);
+  });
 });
 
 describe('step-up codes', () => {
