@@ -1,5 +1,5 @@
-// Sign-in with one generic failure for wrong email, wrong password or inactive account (no enumeration),
-// per-IP rate limits and a per-email lock after repeated failures, applied to unknown emails too.
+// Sign-in with one generic failure for a wrong email or password (no enumeration); only the right password of a
+// deactivated account learns that it is deactivated. Per-IP rate limits and a per-email lock apply to unknown emails too.
 import { Injectable } from '@nestjs/common';
 import type { Locale, OtpChallenge, SignInInput } from '@hrflow/shared';
 import { ApiException } from '../common/api-exception.js';
@@ -48,8 +48,9 @@ export class SignInService {
     // signing in with the same password whether the address already has an account.
     const opensAccount = await this.hasher.verifyOrBurn(user?.passwordHash, password);
     const opensSignUp = await this.hasher.verifyOrBurn(registration?.passwordHash, password);
-    if (opensAccount && user?.status === 'active') {
+    if (opensAccount && user) {
       await this.limiter.reset(throttleKeys.signInEmail(email));
+      if (user.status !== 'active') throw new ApiException('ACCOUNT_DEACTIVATED');
       return this.enter(user, { remember, clientIp, device, locale });
     }
     if (!opensSignUp || !registration) return this.failAttempt(email, clientIp);

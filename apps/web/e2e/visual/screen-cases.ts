@@ -67,6 +67,10 @@ async function waitForRetryButton(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^(Try again|إعادة المحاولة)$/ }).waitFor();
 }
 
+async function acceptTerms(page: Page): Promise<void> {
+  await page.getByRole('checkbox').check();
+}
+
 async function waitForDashboard(page: Page): Promise<void> {
   await waitForRows(page);
   await page
@@ -91,7 +95,8 @@ async function openNotifications(page: Page): Promise<void> {
 
 export const SCREENS: readonly ScreenCase[] = [
   { screen: '01-LoginScreen', path: '/login', fill: fillSignIn },
-  { screen: '02-SignupScreen', path: '/signup' },
+  // The design shows the terms already accepted; the app leaves that to the person (BUG-A1).
+  { screen: '02-SignupScreen', path: '/signup', fill: acceptTerms },
   { screen: '03-EmployeeHome', path: '/home', role: 'employee', fill: waitForHome },
   {
     screen: '04-CheckoutConfirm',

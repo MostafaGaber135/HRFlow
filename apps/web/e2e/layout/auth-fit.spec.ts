@@ -93,9 +93,8 @@ function expectFits(report: FitReport, label: string): void {
   expect(report.submitInside, `${label}: submit button inside the viewport`).toBe(true);
 }
 
-/** Shows every validation message the form can show at once (sign-up: also the unticked terms box). */
-async function showAllErrors(page: Page, path: string): Promise<void> {
-  if (path === '/signup') await page.getByRole('checkbox').last().click();
+/** Shows every validation message the form can show at once (sign-up: also the terms box, unticked at first). */
+async function showAllErrors(page: Page): Promise<void> {
   await page.locator('button[type=submit]').click();
   await expect(page.locator('[data-slot=field-error]').first()).toBeVisible();
 }
@@ -125,6 +124,7 @@ test('the card keeps its rhythm on every screen', async ({ page }) => {
 test('terms and privacy open beside the form', async ({ page, context }) => {
   await mockApi(page);
   await page.goto('/signup');
+  await page.getByRole('checkbox').check();
   for (const path of ['/terms', '/privacy']) {
     const opened = context.waitForEvent('page');
     await page.locator(`form a[href="${path}"]`).click();
@@ -155,7 +155,7 @@ for (const viewport of VIEWPORTS) {
           await page.goto(path, { waitUntil: 'networkidle' });
           await page.evaluate(() => document.fonts.ready);
           expectFits(await measureFit(page), `${name} (clean)`);
-          await showAllErrors(page, path);
+          await showAllErrors(page);
           expectFits(await measureFit(page), `${name} (with errors)`);
         });
       }

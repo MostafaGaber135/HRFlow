@@ -59,6 +59,8 @@ test('a lost connection while renewing signs nobody out', async ({ page }) => {
 test('signing out without a connection says so and stays signed in', async ({ page }) => {
   await openApp(page, '/home');
   await page.route('**/api/auth/sign-out', (route) => route.abort());
+  // The readable half of a real session's cookies; without it there is no session to end.
+  await page.evaluate(() => (document.cookie = 'hrflow_csrf=token; path=/'));
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.locator('[data-sonner-toast]')).toBeVisible();
   await expect(page).toHaveURL(/\/home$/);
