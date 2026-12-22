@@ -7,25 +7,16 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { notify } from '@/components/ui/toast';
-import { ApiRequestError } from '@/lib/api-client';
+import { useErrorText } from '@/lib/use-error-text';
 import { useCancelInvite, useResendInvite } from '../api/employees-api';
-
-const KNOWN_ERRORS = ['FORBIDDEN', 'RATE_LIMITED', 'NETWORK', 'NOT_FOUND'] as const;
-
-function useShowError() {
-  const { t } = useTranslation('errors');
-  return (error: unknown) => {
-    const code = error instanceof ApiRequestError ? error.code : undefined;
-    notify.danger(t(KNOWN_ERRORS.find((known) => known === code) ?? 'GENERIC'));
-  };
-}
 
 export function useInviteActions() {
   const { t } = useTranslation('employees');
   const { locale } = useLocale();
   const resend = useResendInvite();
   const cancel = useCancelInvite();
-  const showError = useShowError();
+  const errorText = useErrorText();
+  const showError = (error: unknown) => notify.danger(errorText(error));
   const [cancelling, setCancelling] = useState<EmployeeRow | null>(null);
   const onResendInvite = (employee: EmployeeRow) => {
     resend.mutate(employee.id, {

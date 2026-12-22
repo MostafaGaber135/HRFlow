@@ -16,7 +16,7 @@ import { Input, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useAdjustLeave, useLeaveAccount } from '../api/employee-leave-api';
 import { EmployeesError } from './employees-table';
 
@@ -82,6 +82,7 @@ function AccountYears({ account }: { account: LeaveAccountView }) {
 
 function useAdjustForm(employeeId: string, currentYear: number) {
   const { t } = useTranslation(['employees', 'errors']);
+  const errorText = useErrorText();
   const adjust = useAdjustLeave(employeeId);
   const empty = { year: currentYear, days: 1, reason: '' };
   const form = useForm<LeaveAdjustmentInput>({
@@ -95,7 +96,7 @@ function useAdjustForm(employeeId: string, currentYear: number) {
         notify.success(t('account.saved'));
       },
       onError: (error) => {
-        notify.danger(t(`errors:${errorKey(error)}`));
+        notify.danger(errorText(error));
       },
     });
   });

@@ -19,6 +19,8 @@ export class ApiRequestError extends Error {
     readonly status: number,
     readonly code: ClientErrorCode,
     readonly fields?: Record<string, string>,
+    /** On a 429: how long the server wants us to wait. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(code);
     this.name = 'ApiRequestError';
@@ -95,9 +97,9 @@ async function send(
 
 async function errorFrom(response: Response): Promise<ApiRequestError> {
   const parsed = apiErrorSchema.safeParse(await response.json().catch(() => null));
-  return parsed.success
-    ? new ApiRequestError(response.status, parsed.data.code, parsed.data.fields)
-    : new ApiRequestError(response.status, 'INTERNAL');
+  if (!parsed.success) return new ApiRequestError(response.status, 'INTERNAL');
+  const { code, fields, retryAfterSeconds } = parsed.data;
+  return new ApiRequestError(response.status, code, fields, retryAfterSeconds);
 }
 
 /** Sends the request, renewing an expired token once; throws ApiRequestError for any failure. */

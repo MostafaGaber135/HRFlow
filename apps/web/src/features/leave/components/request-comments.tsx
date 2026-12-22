@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/input';
 import { notify } from '@/components/ui/toast';
 import { useSignedInUser } from '@/features/shell/hooks/use-signed-in-user';
 import { formatShortDateTime } from '@/lib/format';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useAddComment } from '../api/leave-api';
 
 function CommentItem({ comment }: { comment: LeaveRequestDetail['comments'][number] }) {
@@ -37,14 +37,14 @@ function CommentItem({ comment }: { comment: LeaveRequestDetail['comments'][numb
 }
 
 function useNewComment(requestId: string) {
-  const { t } = useTranslation('errors');
+  const errorText = useErrorText();
   const [body, setBody] = useState('');
   const add = useAddComment();
   const onSuccess = () => {
     setBody('');
   };
   const onError = (error: Error) => {
-    notify.danger(t(errorKey(error)));
+    notify.danger(errorText(error));
   };
   const onSubmit = (event: SyntheticEvent) => {
     event.preventDefault();

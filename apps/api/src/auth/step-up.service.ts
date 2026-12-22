@@ -6,14 +6,9 @@ import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { MailQueue } from '../mail/mail.queue.js';
 import { OtpService } from '../otp/otp.service.js';
-import { RateLimiter, type RateRule } from '../security/rate-limiter.js';
 import type { AuthenticatedUser } from './authenticated-user.js';
 import { PasswordChangeService } from './password-change.service.js';
-
-const HOUR = 60 * 60;
-/** Codes one person may ask for in an hour, over all changes; the per-address code limits apply as well. */
-export const STEP_UP_RATE_RULE = { limit: 10, windowSeconds: HOUR } as const satisfies RateRule;
-export const stepUpThrottleKey = (userId: string) => `step-up:user:${userId}`;
+import { StepUpAttempts } from './step-up-attempts.js';
 
 @Injectable()
 export class StepUpService {
@@ -24,7 +19,7 @@ export class StepUpService {
     private readonly passwords: PasswordChangeService,
     private readonly otp: OtpService,
     private readonly mails: MailQueue,
-    private readonly limiter: RateLimiter,
+    private readonly attempts: StepUpAttempts,
   ) {}
 
   /** Checks the password, then mails a code to the account's current address. */
@@ -34,10 +29,7 @@ export class StepUpService {
     locale: Locale,
     clientIp: string,
   ): Promise<OtpChallenge> {
-    const decision = await this.limiter.hit(stepUpThrottleKey(actor.id), STEP_UP_RATE_RULE);
-    if (!decision.allowed)
-      throw new ApiException('RATE_LIMITED', undefined, decision.retryAfterSeconds);
-    await this.passwords.assertCurrent(actor, currentPassword);
+    await this.passwords.assertCurrent(actor, currentPassword, action);
     const { email } = await this.prisma.user.findUniqueOrThrow({
       where: { id: actor.id },
       select: { email: true },
@@ -61,6 +53,17 @@ export class StepUpService {
     proof: StepUpProof,
     clientIp: string,
   ): Promise<void> {
+    await this.attempts.run(actor.id, action, () => this.spend(actor, action, proof, clientIp));
+    await this.attempts.passed(actor.id, action);
+    await this.audit(actor, 'account.step_up_passed', action);
+  }
+
+  private async spend(
+    actor: AuthenticatedUser,
+    action: StepUpAction,
+    proof: StepUpProof,
+    clientIp: string,
+  ): Promise<void> {
     const challenge = await this.otp.check(proof, ['step_up'], clientIp);
     const user = await this.prisma.user.findUnique({
       where: { id: actor.id },
@@ -75,7 +78,6 @@ export class StepUpService {
       await this.audit(actor, 'account.step_up_mismatch', action);
       throw new ApiException('OTP_INVALID');
     }
-    await this.audit(actor, 'account.step_up_passed', action);
   }
 
   private async audit(actor: AuthenticatedUser, auditAction: string, change: StepUpAction) {

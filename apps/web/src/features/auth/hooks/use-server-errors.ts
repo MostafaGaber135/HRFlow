@@ -4,35 +4,15 @@ import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { notify } from '@/components/ui/toast';
 import { ApiRequestError } from '@/lib/api-client';
+import { useErrorText } from '@/lib/use-error-text';
 import { SERVER_ERROR_TYPE } from '../field-message';
-
-type ErrorKey =
-  | 'INVALID_CREDENTIALS'
-  | 'ACCOUNT_LOCKED'
-  | 'PASSWORD_RESET_REQUIRED'
-  | 'RATE_LIMITED'
-  | 'EMAIL_TAKEN'
-  | 'SESSION_EXPIRED'
-  | 'NETWORK'
-  | 'FORBIDDEN'
-  | 'CANNOT_CHANGE_SELF'
-  | 'GENERIC';
-const TOAST_CODES = new Set<string>([
-  'INVALID_CREDENTIALS',
-  'ACCOUNT_LOCKED',
-  'PASSWORD_RESET_REQUIRED',
-  'RATE_LIMITED',
-  'SESSION_EXPIRED',
-  'NETWORK',
-  'FORBIDDEN',
-  'CANNOT_CHANGE_SELF',
-]);
 
 export function useServerErrors<Values extends FieldValues>(
   setError: UseFormSetError<Values>,
   fieldMessages: Partial<Record<Path<Values>, string>>,
 ) {
   const { t } = useTranslation('errors');
+  const errorText = useErrorText();
   return (error: unknown) => {
     const apiError = error instanceof ApiRequestError ? error : undefined;
     if (apiError?.code === 'EMAIL_TAKEN') {
@@ -52,8 +32,6 @@ export function useServerErrors<Values extends FieldValues>(
         setError(field, { type: SERVER_ERROR_TYPE, message: fieldMessages[field] });
       return;
     }
-    const key: ErrorKey =
-      apiError && TOAST_CODES.has(apiError.code) ? (apiError.code as ErrorKey) : 'GENERIC';
-    notify.danger(t(key));
+    notify.danger(errorText(error));
   };
 }

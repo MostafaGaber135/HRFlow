@@ -11,7 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Textarea } from '@/components/ui/input';
 import { notify } from '@/components/ui/toast';
 import { formatShortDateTime } from '@/lib/format';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useSubmitDraft } from '../api/leave-api';
 import { useDecision } from '../hooks/use-decision';
 import { DecisionButtons } from './decision-buttons';
@@ -50,6 +50,7 @@ function DecisionForm({ request }: RequestProps) {
 
 function DraftStatus({ request }: RequestProps) {
   const { t } = useTranslation(['leave', 'errors']);
+  const errorText = useErrorText();
   const { locale } = useLocale();
   const submit = useSubmitDraft();
   const reviewer = request.lineManager?.name[locale] ?? t('companyAdmins');
@@ -59,7 +60,7 @@ function DraftStatus({ request }: RequestProps) {
         notify.success(t('submittedToast'), t('submittedDetail', { name: reviewer }));
       },
       onError: (error) => {
-        notify.danger(t(`errors:${errorKey(error)}`));
+        notify.danger(errorText(error));
       },
     });
   };

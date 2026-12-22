@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/hr/empty-state';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { ApiRequestError } from '@/lib/api-client';
 import { disownSignIn } from '../api/auth-api';
 import { AuthLayout } from '../components/auth-layout';
@@ -39,6 +39,7 @@ function Outcome({ done }: { done: boolean }) {
 
 export function NotMePage() {
   const { t } = useTranslation(['auth', 'errors']);
+  const errorText = useErrorText();
   const token = useRouterState({
     select: ({ location }) => (location.state as NotMeHistoryState).notMeToken,
   });
@@ -58,7 +59,7 @@ export function NotMePage() {
             disown.mutate(token, {
               onError: (error) => {
                 if (!(error instanceof ApiRequestError && error.code === 'LINK_INVALID'))
-                  notify.danger(t(`errors:${errorKey(error)}`));
+                  notify.danger(errorText(error));
               },
             });
           }}

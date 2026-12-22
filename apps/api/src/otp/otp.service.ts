@@ -1,6 +1,7 @@
 // One-time codes: asking for one, making it, checking it. The code exists only in the e-mail; the database keeps an
 // HMAC bound to purpose, address and challenge, and Redis counts how often an address or a network asks.
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   OTP_LENGTH,
@@ -27,6 +28,9 @@ const MILLISECONDS = 1000;
 const LIFETIME_MILLISECONDS = OTP_LIFETIME_MINUTES * MINUTE_IN_SECONDS * MILLISECONDS;
 /** A page left open can still ask for another code for this long. */
 const CHALLENGE_LIFETIME_MILLISECONDS = 24 * HOUR_IN_SECONDS * MILLISECONDS;
+/** How long one question about the code mail may wait for the queue, and how often it looks. */
+const MAIL_WAIT_MILLISECONDS = 20 * MILLISECONDS;
+const MAIL_CHECK_MILLISECONDS = 300;
 const CODE_RANGE = 10 ** OTP_LENGTH;
 /** Separates this key from other uses of the same server secret. */
 const KEY_LABEL = 'hrflow:otp:v1';
@@ -43,7 +47,9 @@ export const otpThrottleKeys = {
   /** Step-up codes wait per action: signing other devices out, then changing the password, is not a resend. */
   resend: (purpose: OtpPurpose, email: string, action?: string | null) =>
     `otp:resend:${purpose}${action ? `:${action}` : ''}:${digestOf(email)}`,
-  email: (email: string) => `otp:email:${digestOf(email)}`,
+  /** Step-up codes have an hourly count of their own: a forgotten-password code does not use it up, or the reverse. */
+  email: (purpose: OtpPurpose, email: string) =>
+    `otp:email:${purpose === 'step_up' ? 'step_up:' : ''}${digestOf(email)}`,
   ip: (ip: string) => `otp:ip:${ip}`,
   checks: (ip: string) => `otp:check:ip:${ip}`,
 };
@@ -113,19 +119,35 @@ export class OtpService {
     });
   }
 
+  /**
+   * Reads the state and changes nothing, so asking again is harmless. While the mail is still in the queue the answer
+   * waits for it, so the code screen asks once instead of every two seconds.
+   */
   async mailState(challengeId: string, clientIp: string): Promise<OtpMailState> {
     const { allowed, retryAfterSeconds } = await this.limiter.hit(
       throttleKeys.codeMailIp(clientIp),
       AUTH_RATE_RULES.codeMailChecksPerIp,
     );
     if (!allowed) throw new ApiException('RATE_LIMITED', undefined, retryAfterSeconds);
+    const deadline = Date.now() + MAIL_WAIT_MILLISECONDS;
+    let state = await this.readMailState(challengeId);
+    if (state === 'finished') throw new ApiException('OTP_EXPIRED');
+    while (state === 'pending' && Date.now() < deadline) {
+      await delay(MAIL_CHECK_MILLISECONDS, undefined, { ref: false });
+      state = await this.readMailState(challengeId);
+    }
+    // The code was used while we waited, so it did arrive.
+    return { mail: state === 'finished' ? 'sent' : state };
+  }
+
+  private async readMailState(challengeId: string): Promise<OtpMailState['mail'] | 'finished'> {
     const challenge = await this.prisma.otpChallenge.findUnique({
       where: { id: challengeId },
       select: { mailSentAt: true, mailFailedAt: true, consumedAt: true },
     });
-    if (!challenge || challenge.consumedAt) throw new ApiException('OTP_EXPIRED');
-    if (challenge.mailSentAt) return { mail: 'sent' };
-    return { mail: challenge.mailFailedAt ? 'failed' : 'pending' };
+    if (!challenge || challenge.consumedAt) return 'finished';
+    if (challenge.mailSentAt) return 'sent';
+    return challenge.mailFailedAt ? 'failed' : 'pending';
   }
 
   /** Makes a fresh code for a challenge and returns it once, for the mail. Null when it was used meanwhile. */
@@ -208,7 +230,7 @@ export class OtpService {
     const resendKey = otpThrottleKeys.resend(purpose, email, action);
     assertAllowed(await this.limiter.hit(resendKey, OTP_RATE_RULES.resend));
     assertAllowed(
-      await this.limiter.hit(otpThrottleKeys.email(email), OTP_RATE_RULES.sendsPerEmail),
+      await this.limiter.hit(otpThrottleKeys.email(purpose, email), OTP_RATE_RULES.sendsPerEmail),
     );
   }
 

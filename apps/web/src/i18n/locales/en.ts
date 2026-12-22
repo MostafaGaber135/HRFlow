@@ -2,6 +2,10 @@
 // Add a key here first: its shape is the type every other locale must satisfy.
 export const en = {
   common: {
+    tryAgainSeconds_one: 'Try again in {{count}} second',
+    tryAgainSeconds_other: 'Try again in {{count}} seconds',
+    tryAgainMinutes_one: 'Try again in {{count}} minute',
+    tryAgainMinutes_other: 'Try again in {{count}} minutes',
     codeDigit: 'Digit {{number}} of {{total}}',
     showPassword: 'Show password',
     countryCode: 'Country code',
@@ -221,8 +225,9 @@ export const en = {
   },
   errors: {
     INVALID_CREDENTIALS: 'Email or password is incorrect.',
-    ACCOUNT_LOCKED: 'Too many failed attempts. Try again in 15 minutes.',
-    RATE_LIMITED: 'Too many requests. Try again shortly.',
+    ACCOUNT_DEACTIVATED: 'This account is deactivated. Contact your company admin',
+    ACCOUNT_LOCKED: 'Too many failed attempts',
+    RATE_LIMITED: 'Too many requests',
     EMAIL_TAKEN: 'An account with this email already exists.',
     OTP_INVALID: 'This code is not correct. Check it and try again.',
     OTP_EXPIRED: 'This code has expired. Ask for a new one.',

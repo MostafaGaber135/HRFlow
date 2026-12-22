@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Note } from '@/components/ui/note';
 import { notify } from '@/components/ui/toast';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useImportHolidays } from '../api/holidays-api';
 
 /** Long files list only their first problems; the rest are counted. */
@@ -80,7 +80,7 @@ function ReadyRow({
 
 export function HolidayImport() {
   const { t } = useTranslation('settings');
-  const { t: tErrors } = useTranslation('errors');
+  const errorText = useErrorText();
   const inputId = useId();
   const [parsed, setParsed] = useState<HolidayCsvResult | null>(null);
   const importRows = useImportHolidays();
@@ -91,7 +91,7 @@ export function HolidayImport() {
         notify.success(t('holidaysAdded', { count: result.added, skipped: result.skipped }));
         setParsed(null);
       },
-      onError: (error) => notify.danger(tErrors(errorKey(error))),
+      onError: (error) => notify.danger(errorText(error)),
     });
   };
   return (

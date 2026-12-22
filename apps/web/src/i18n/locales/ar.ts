@@ -4,6 +4,18 @@ import type { Messages } from './en';
 
 export const ar = {
   common: {
+    tryAgainSeconds_zero: 'حاول مرة أخرى الآن',
+    tryAgainSeconds_one: 'حاول مرة أخرى بعد ثانية واحدة',
+    tryAgainSeconds_two: 'حاول مرة أخرى بعد ثانيتين',
+    tryAgainSeconds_few: 'حاول مرة أخرى بعد {{count}} ثوانٍ',
+    tryAgainSeconds_many: 'حاول مرة أخرى بعد {{count}} ثانية',
+    tryAgainSeconds_other: 'حاول مرة أخرى بعد {{count}} ثانية',
+    tryAgainMinutes_zero: 'حاول مرة أخرى الآن',
+    tryAgainMinutes_one: 'حاول مرة أخرى بعد دقيقة واحدة',
+    tryAgainMinutes_two: 'حاول مرة أخرى بعد دقيقتين',
+    tryAgainMinutes_few: 'حاول مرة أخرى بعد {{count}} دقائق',
+    tryAgainMinutes_many: 'حاول مرة أخرى بعد {{count}} دقيقة',
+    tryAgainMinutes_other: 'حاول مرة أخرى بعد {{count}} دقيقة',
     codeDigit: 'الرقم {{number}} من {{total}}',
     showPassword: 'إظهار كلمة المرور',
     countryCode: 'كود الدولة',
@@ -225,8 +237,9 @@ export const ar = {
   },
   errors: {
     INVALID_CREDENTIALS: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
-    ACCOUNT_LOCKED: 'محاولات كثيرة غير ناجحة. حاول مرة أخرى بعد 15 دقيقة.',
-    RATE_LIMITED: 'طلبات كثيرة. حاول مرة أخرى بعد قليل.',
+    ACCOUNT_DEACTIVATED: 'هذا الحساب موقوف. تواصل مع مدير الشركة',
+    ACCOUNT_LOCKED: 'محاولات كثيرة غير ناجحة',
+    RATE_LIMITED: 'طلبات كثيرة',
     EMAIL_TAKEN: 'يوجد حساب بهذا البريد الإلكتروني.',
     OTP_INVALID: 'الرمز غير صحيح. راجعه وحاول مرة أخرى.',
     OTP_EXPIRED: 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.',

@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { notify } from '@/components/ui/toast';
 import { useCan } from '@/features/authorization/can';
-import { ApiRequestError } from '@/lib/api-client';
+import { useErrorText } from '@/lib/use-error-text';
 import {
   useEmployeeFormOptions,
   useEmployees,
@@ -50,7 +50,8 @@ function PageHeader({ onAdd }: { onAdd?: () => void }) {
 }
 
 function useToggleActive() {
-  const { t } = useTranslation(['employees', 'errors']);
+  const { t } = useTranslation('employees');
+  const errorText = useErrorText();
   const { locale } = useLocale();
   const setActive = useSetEmployeeActive();
   const [confirming, setConfirming] = useState<EmployeeRow | null>(null);
@@ -63,16 +64,7 @@ function useToggleActive() {
           if (active) notify.success(t('activated'), name);
           else notify.warning(t('deactivated'), name);
         },
-        onError: (error) => {
-          const code = error instanceof ApiRequestError ? error.code : undefined;
-          notify.danger(
-            t(
-              code === 'CANNOT_CHANGE_SELF' || code === 'FORBIDDEN'
-                ? `errors:${code}`
-                : 'errors:GENERIC',
-            ),
-          );
-        },
+        onError: (error) => notify.danger(errorText(error)),
       },
     );
   };
@@ -87,19 +79,15 @@ function useToggleActive() {
   return { confirming, setConfirming, onToggleActive, confirm };
 }
 
-const LINK_ERRORS = ['FORBIDDEN', 'RATE_LIMITED', 'NETWORK'] as const;
-
 function useResetPassword() {
-  const { t } = useTranslation(['employees', 'errors']);
+  const { t } = useTranslation('employees');
+  const errorText = useErrorText();
   const { locale } = useLocale();
   const sendLink = useSendPasswordLink();
   return (employee: EmployeeRow) => {
     sendLink.mutate(employee.id, {
       onSuccess: () => notify.success(t('resetLinkSent'), employee.name[locale]),
-      onError: (error) => {
-        const code = error instanceof ApiRequestError ? error.code : undefined;
-        notify.danger(t(`errors:${LINK_ERRORS.find((known) => known === code) ?? 'GENERIC'}`));
-      },
+      onError: (error) => notify.danger(errorText(error)),
     });
   };
 }

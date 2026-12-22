@@ -17,7 +17,7 @@ import { Note } from '@/components/ui/note';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useEmployeeSensitive, useSaveEmployeeSensitive } from '../api/employee-leave-api';
 import { EmployeesError } from './employees-table';
 
@@ -140,6 +140,7 @@ function PriorServiceField({ form }: { form: UseFormReturn<EmployeeSensitive> })
 
 function SensitiveForm({ employeeId, saved }: { employeeId: string; saved: EmployeeSensitive }) {
   const { t } = useTranslation(['employees', 'errors']);
+  const errorText = useErrorText();
   const save = useSaveEmployeeSensitive(employeeId);
   const form = useForm<EmployeeSensitive>({
     resolver: zodResolver(employeeSensitiveSchema),
@@ -151,7 +152,7 @@ function SensitiveForm({ employeeId, saved }: { employeeId: string; saved: Emplo
         notify.success(t('sensitive.saved'));
       },
       onError: (error) => {
-        notify.danger(t(`errors:${errorKey(error)}`));
+        notify.danger(errorText(error));
       },
     });
   });

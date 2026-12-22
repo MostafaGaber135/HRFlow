@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { notify } from '@/components/ui/toast';
 import { isolateNumbers } from '@/lib/bidi';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useSaveAvatar } from '../api/profile-api';
 import { CropDrawer } from './crop-drawer';
 
@@ -27,6 +27,7 @@ async function decode(file: File): Promise<HTMLImageElement | null> {
 
 function usePicture() {
   const { t } = useTranslation(['profile', 'errors']);
+  const errorText = useErrorText();
   const [picture, setPicture] = useState<HTMLImageElement | null>(null);
   const save = useSaveAvatar();
   const close = () => {
@@ -46,7 +47,7 @@ function usePicture() {
         close();
         notify.success(square ? t('pictureSaved') : t('pictureRemoved'));
       },
-      onError: (error) => notify.danger(t(`errors:${errorKey(error)}`)),
+      onError: (error) => notify.danger(errorText(error)),
     });
   };
   return { picture, choose, close, store, saving: save.isPending };

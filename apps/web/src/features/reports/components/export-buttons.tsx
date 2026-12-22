@@ -6,7 +6,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { notify } from '@/components/ui/toast';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useExportReport, type ReportFilters } from '../api/reports-api';
 
 const FORMATS: readonly { format: ReportFormat; label: string }[] = [
@@ -21,6 +21,7 @@ interface ExportButtonsProps {
 
 export function ExportButtons({ filters, period }: ExportButtonsProps) {
   const { t } = useTranslation(['reports', 'errors']);
+  const errorText = useErrorText();
   const { locale } = useLocale();
   const exporting = useExportReport();
   const download = (format: ReportFormat) => {
@@ -34,7 +35,7 @@ export function ExportButtons({ filters, period }: ExportButtonsProps) {
           notify.success(t('fileReady'), fileName);
         },
         onError: (error) => {
-          notify.danger(t(`errors:${errorKey(error)}`));
+          notify.danger(errorText(error));
         },
       },
     );

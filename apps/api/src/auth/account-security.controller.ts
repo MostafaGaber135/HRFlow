@@ -112,7 +112,7 @@ export class AccountSecurityController {
   ): Promise<Session> {
     const owner = ownerOf(user);
     const persistent = await this.sessions.isPersistent(owner, refreshTokenOf(request));
-    await this.passwords.assertCurrent(user, input.currentPassword);
+    await this.passwords.assertCurrent(user, input.currentPassword, 'change_password');
     await this.stepUp.verify(user, 'change_password', input.stepUp, clientIpOf(request));
     await this.passwords.change(user, input);
     const started = await this.sessions.startAgain(owner, {

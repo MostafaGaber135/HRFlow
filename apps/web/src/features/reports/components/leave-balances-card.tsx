@@ -20,7 +20,7 @@ import { ResponsiveTable, TableCell, TableHead, TableRow, TableWrap } from '@/co
 import { notify } from '@/components/ui/toast';
 import { useCan } from '@/features/authorization/can';
 import { formatIsoDate } from '@/lib/calendar-format';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import {
   ALL_DEPARTMENTS,
   useExportLeaveBalances,
@@ -82,6 +82,7 @@ function ExportBalances({
   year: number | undefined;
 }) {
   const { t } = useTranslation(['reports', 'errors']);
+  const errorText = useErrorText();
   const { locale } = useLocale();
   const exporting = useExportLeaveBalances();
   const download = () => {
@@ -95,7 +96,7 @@ function ExportBalances({
           notify.success(t('fileReady'), fileName);
         },
         onError: (error) => {
-          notify.danger(t(`errors:${errorKey(error)}`));
+          notify.danger(errorText(error));
         },
       },
     );
