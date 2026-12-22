@@ -22,6 +22,7 @@ const PASSWORD_PAGES: readonly ScreenCase[] = [
 /** Screens added after the design, with no reference picture to compare against. */
 const LATER_PAGES: readonly ScreenCase[] = [
   { screen: 'MyBalances', path: '/leave/balances', role: 'employee' },
+  { screen: 'ActivityLog', path: '/admin/audit', role: 'admin' },
   { screen: 'ManagerReports', path: '/reports', role: 'manager' },
 ];
 

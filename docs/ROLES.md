@@ -9,22 +9,23 @@ has every permission and cannot be edited.
 
 ## Defaults
 
-| Key         | Allows                                                       | Employee | Manager | Company Admin |
-| ----------- | ------------------------------------------------------------ | :------: | :-----: | :-----------: |
-| `att.self`  | Check in and out, see your own attendance                    |   yes    |   yes   |      yes      |
-| `att.team`  | Dashboard and team attendance                                |          |   yes   |      yes      |
-| `att.edit`  | Correct attendance records                                   |          |         |      yes      |
-| `lv.req`    | Request leave, see your own requests and balances            |   yes    |   yes   |      yes      |
-| `lv.team`   | Approve the leave of your direct reports, see their balances |          |   yes   |      yes      |
-| `lv.all`    | Approve leave in the whole company, see all balances         |          |         |      yes      |
-| `lv.pol`    | Leave policy, leave accounts and corrections                 |          |         |      yes      |
-| `pp.view`   | See the employee list                                        |          |   yes   |      yes      |
-| `pp.edit`   | Add, edit, invite, deactivate people                         |          |         |      yes      |
-| `pp.roles`  | Change this matrix                                           |          |         |      yes      |
-| `pp.sens`   | Sensitive details used by the leave rules                    |          |         |      yes      |
-| `rp.view`   | Open Reports                                                 |          |   yes   |      yes      |
-| `rp.export` | Download reports                                             |          |   yes   |      yes      |
-| `co.set`    | Company settings, departments, holidays                      |          |         |      yes      |
+| Key          | Allows                                                       | Employee | Manager | Company Admin |
+| ------------ | ------------------------------------------------------------ | :------: | :-----: | :-----------: |
+| `att.self`   | Check in and out, see your own attendance                    |   yes    |   yes   |      yes      |
+| `att.team`   | Dashboard and team attendance                                |          |   yes   |      yes      |
+| `att.edit`   | Correct attendance records                                   |          |         |      yes      |
+| `lv.req`     | Request leave, see your own requests and balances            |   yes    |   yes   |      yes      |
+| `lv.team`    | Approve the leave of your direct reports, see their balances |          |   yes   |      yes      |
+| `lv.all`     | Approve leave in the whole company, see all balances         |          |         |      yes      |
+| `lv.pol`     | Leave policy, leave accounts and corrections                 |          |         |      yes      |
+| `pp.view`    | See the employee list                                        |          |   yes   |      yes      |
+| `pp.edit`    | Add, edit, invite, deactivate people                         |          |         |      yes      |
+| `pp.roles`   | Change this matrix                                           |          |         |      yes      |
+| `pp.sens`    | Sensitive details used by the leave rules                    |          |         |      yes      |
+| `rp.view`    | Open Reports                                                 |          |   yes   |      yes      |
+| `rp.export`  | Download reports                                             |          |   yes   |      yes      |
+| `co.set`     | Company settings, departments, holidays                      |          |         |      yes      |
+| `audit.view` | Activity log                                                 |          |         |      yes      |
 
 Nobody can hand out, or manage a person with, a permission they do not hold themselves.
 
@@ -43,6 +44,12 @@ section a person may not load is not shown at all.
 
 So an Employee who is given only `rp.view` sees attendance and holidays, without the leave balances and without download
 buttons.
+
+## Activity log
+
+`/admin/audit` and `GET /audit` need `audit.view`. It shows the whole company, so give it only to people who may know what
+everybody did. An entry names the details that changed, never their values, and which sensitive detail changed is named
+only to people who also have `pp.sens`; the others read "sensitive details".
 
 ## The owner
 

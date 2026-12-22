@@ -4,13 +4,14 @@
 import type { CompanySettings } from '@hrflow/shared';
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { LoadError } from '@/components/hr/load-error';
 import { PageHeader } from '@/components/hr/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AuditLink } from '@/features/audit/components/audit-link';
 import { useCan } from '@/features/authorization/can';
 import { useCompanySettings } from '../api/settings-api';
 import { HolidaysCard } from '@/features/holidays/components/holidays-card';
@@ -29,6 +30,7 @@ function SettingsFormView({ settings }: { settings: CompanySettings }) {
   const { t } = useTranslation('settings');
   const { form, submit, saving } = useSettingsForm(settings);
   const canManage = useCan('co.set');
+  const canSeeAudit = useCan('audit.view');
   return (
     <>
       <form noValidate onSubmit={(event) => void submit(event)}>
@@ -55,6 +57,11 @@ function SettingsFormView({ settings }: { settings: CompanySettings }) {
           <DepartmentsCard />
           <HolidaysCard initialYear={new Date().getFullYear()} />
         </div>
+      ) : null}
+      {canSeeAudit ? (
+        <p className="mb-0 mt-5 text-body-sm text-ink-muted">
+          <Trans t={t} i18nKey="auditNote" components={{ a: <AuditLink /> }} />
+        </p>
       ) : null}
     </>
   );

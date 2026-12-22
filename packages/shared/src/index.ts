@@ -3,6 +3,7 @@
 export * from './account-security.js';
 export * from './api-errors.js';
 export * from './attendance-rules.js';
+export * from './audit.js';
 export * from './auth.js';
 export * from './default-names.js';
 export * from './domain.js';

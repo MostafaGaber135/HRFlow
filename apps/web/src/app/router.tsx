@@ -56,6 +56,7 @@ const appPageRoutes = [
   createPageRoute(appLayoutRoute, '/admin/employees', pages.EmployeesPage),
   createPageRoute(appLayoutRoute, '/admin/roles', pages.RolesPermissionsPage),
   createPageRoute(appLayoutRoute, '/admin/settings', pages.CompanySettingsPage),
+  createPageRoute(appLayoutRoute, '/admin/audit', pages.AuditPage),
   createProfileRoute(appLayoutRoute),
 ] as const;
 

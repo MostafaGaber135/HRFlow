@@ -55,11 +55,13 @@ describe('requirePermissionFor', () => {
       '/reports',
       '/admin/employees',
       '/admin/settings',
+      '/admin/audit',
     ] as const)
       expect(guardTarget(path)).toBe('/home');
     signInWith(DEFAULT_ROLE_PERMISSIONS.manager);
     expect(guardTarget('/approvals')).toBeNull();
     expect(guardTarget('/admin/settings')).toBe('/dashboard');
+    expect(guardTarget('/admin/audit')).toBe('/dashboard');
   });
 
   it('sends a user with no usable screen to sign-in instead of looping', () => {

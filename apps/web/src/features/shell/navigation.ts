@@ -9,6 +9,7 @@ import {
   House,
   LayoutDashboard,
   Plus,
+  ScrollText,
   ShieldCheck,
   SlidersVertical,
   Users,
@@ -27,7 +28,8 @@ export type AppPath =
   | '/reports'
   | '/admin/employees'
   | '/admin/roles'
-  | '/admin/settings';
+  | '/admin/settings'
+  | '/admin/audit';
 
 export type ShellLabelKey =
   | 'home'
@@ -40,7 +42,8 @@ export type ShellLabelKey =
   | 'reports'
   | 'employees'
   | 'roles'
-  | 'settings';
+  | 'settings'
+  | 'audit';
 
 export interface NavItem {
   path: AppPath;
@@ -110,6 +113,12 @@ const ITEMS = {
     icon: SlidersVertical,
     permissions: ['co.set', 'lv.pol'],
   },
+  audit: {
+    path: '/admin/audit',
+    labelKey: 'audit',
+    icon: ScrollText,
+    permissions: ['audit.view'],
+  },
 } as const satisfies Record<string, NavItem>;
 
 const SELF_SERVICE_ITEMS: readonly NavItem[] = [
@@ -126,7 +135,12 @@ const OVERVIEW_ITEMS: readonly NavItem[] = [
   ITEMS.reports,
   ...SELF_SERVICE_ITEMS,
 ];
-const ADMINISTRATION_ITEMS: readonly NavItem[] = [ITEMS.employees, ITEMS.roles, ITEMS.settings];
+const ADMINISTRATION_ITEMS: readonly NavItem[] = [
+  ITEMS.employees,
+  ITEMS.roles,
+  ITEMS.settings,
+  ITEMS.audit,
+];
 
 export function navigationFor(permissions: readonly PermissionKey[]): NavGroup[] {
   const visible = (items: readonly NavItem[]) =>

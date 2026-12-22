@@ -8,7 +8,7 @@ export const PERMISSION_GROUPS = [
   { group: 'lv', keys: ['lv.req', 'lv.team', 'lv.all', 'lv.pol'] },
   { group: 'pp', keys: ['pp.view', 'pp.edit', 'pp.roles', 'pp.sens'] },
   { group: 'rp', keys: ['rp.view', 'rp.export'] },
-  { group: 'co', keys: ['co.set'] },
+  { group: 'co', keys: ['co.set', 'audit.view'] },
 ] as const;
 
 export type PermissionGroup = (typeof PERMISSION_GROUPS)[number]['group'];
@@ -29,6 +29,7 @@ export const PERMISSION_KEYS = [
   'rp.view',
   'rp.export',
   'co.set',
+  'audit.view',
 ] as const;
 
 export const permissionKeySchema = z.enum(PERMISSION_KEYS);
