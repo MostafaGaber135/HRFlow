@@ -11,6 +11,7 @@ export const STEP_UP_ACTIONS = [
   'sign_out_device',
   'change_password',
   'change_email',
+  'transfer_ownership',
 ] as const;
 export const stepUpActionSchema = z.enum(STEP_UP_ACTIONS);
 export type StepUpAction = z.infer<typeof stepUpActionSchema>;
@@ -31,6 +32,10 @@ export type StepUpProof = z.infer<typeof stepUpProofSchema>;
 
 export const sessionSignOutSchema = z.object({ stepUp: stepUpProofSchema });
 export type SessionSignOutInput = z.infer<typeof sessionSignOutSchema>;
+
+/** The owner makes another active Company Admin the owner; the id is in the path. */
+export const ownershipTransferSchema = z.object({ stepUp: stepUpProofSchema });
+export type OwnershipTransferInput = z.infer<typeof ownershipTransferSchema>;
 
 /** The token of the "This wasn't me" link: 32 random bytes, base64url. */
 export const signInAlertSchema = z.object({

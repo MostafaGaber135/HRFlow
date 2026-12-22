@@ -18,15 +18,45 @@ function codeSamples(name: string) {
   };
 }
 
-/** The alerts about sign-ins, devices, the address and the role. */
-function securitySamples(
+type SampleArguments = [
   arabic: boolean,
   person: { name: string; company: string },
   page: (path: string) => string,
-) {
-  const time = arabic
-    ? '17 ديسمبر 2026، 21:05 (Africa/Cairo)'
-    : '17 December 2026, 21:05 (Africa/Cairo)';
+];
+const sampleTime = (arabic: boolean) =>
+  arabic ? '17 ديسمبر 2026، 21:05 (Africa/Cairo)' : '17 December 2026, 21:05 (Africa/Cairo)';
+
+/** The notices about a changed address, role or owner. */
+function accountSamples(...[arabic, person, page]: SampleArguments) {
+  const time = sampleTime(arabic);
+  return {
+    emailChanged: {
+      ...person,
+      newEmail: 'mona.new@example.test',
+      isAdmin: true,
+      url: page('/forgot-password'),
+    },
+    ownershipChanged: {
+      ...person,
+      received: true,
+      otherName: arabic ? 'هدى فتحي' : 'Hoda Fathy',
+      time,
+      url: page('/login'),
+    },
+    roleChanged: {
+      ...person,
+      change: 'adminAdded' as const,
+      formerRole: arabic ? 'موظف' : 'Employee',
+      role: arabic ? 'مدير الشركة' : 'Company Admin',
+      time,
+      url: page('/login'),
+    },
+  };
+}
+
+/** The alerts about sign-ins and devices. */
+function securitySamples(...[arabic, person, page]: SampleArguments) {
+  const time = sampleTime(arabic);
   return {
     newSignIn: {
       ...person,
@@ -39,20 +69,6 @@ function securitySamples(
       device: arabic ? 'Safari على iPhone' : 'Safari on iPhone',
       time,
       url: page('/forgot-password#mona%40example.test'),
-    },
-    emailChanged: {
-      ...person,
-      newEmail: 'mona.new@example.test',
-      isAdmin: true,
-      url: page('/forgot-password'),
-    },
-    roleChanged: {
-      ...person,
-      change: 'adminAdded' as const,
-      formerRole: arabic ? 'موظف' : 'Employee',
-      role: arabic ? 'مدير الشركة' : 'Company Admin',
-      time,
-      url: page('/login'),
     },
   };
 }
@@ -75,6 +91,7 @@ export function mailSamples(locale: Locale, webAppUrl: string): MailData {
     ...codeSamples(name),
     accountExists: { name, url: page('/login') },
     ...securitySamples(arabic, person, page),
+    ...accountSamples(arabic, person, page),
     welcome: { ...person, url: page('/login') },
     passwordChanged: { ...person, url: page('/forgot-password#mona%40example.test') },
     invite: { ...person, url: page(`/accept-invite#${SAMPLE_INVITE_TOKEN}`), validFor: leave.days },

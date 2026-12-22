@@ -1,30 +1,15 @@
 // The employees table from the prototype's `empBody`: person (avatar, name, email), department, role and
 // status badges, hire date and a row menu; plus the skeleton, empty and error states and the "N of M" footer.
 import type { EmployeeList, EmployeeRow } from '@hrflow/shared';
-import {
-  Check,
-  Ellipsis,
-  Lock,
-  Pencil,
-  Plus,
-  RotateCw,
-  Send,
-  ShieldCheck,
-  TriangleAlert,
-  Users,
-  X,
-} from 'lucide-react';
-import { useState, type ComponentProps } from 'react';
+import { Crown, Plus, RotateCw, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { EmptyState } from '@/components/hr/empty-state';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useIsSelf } from '../hooks/use-is-self';
-import { DropdownMenu } from '@/components/ui/dropdown-menu';
 import { Icon } from '@/components/ui/icon';
-import { IconButton } from '@/components/ui/icon-button';
 import {
   ResponsiveTable,
   TableCell,
@@ -37,19 +22,12 @@ import {
 import { Ltr } from '@/lib/bidi';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/cn';
+import { EmployeeRowMenu, type RowActions } from './employee-row-menu';
 
 const LOADING_ROWS = 6;
 /** Name bars of 120, 140 and 160px, then the prototype's 90/60/60/70px bars. */
 const NAME_BAR_WIDTHS = ['w-30', 'w-35', 'w-40'] as const;
 const OTHER_BARS = ['w-22.5', 'w-15', 'w-15', 'w-17.5'] as const;
-
-export interface RowActions {
-  onEdit: (employee: EmployeeRow) => void;
-  onToggleActive: (employee: EmployeeRow) => void;
-  onResetPassword: (employee: EmployeeRow) => void;
-  onResendInvite: (employee: EmployeeRow) => void;
-  onCancelInvite: (employee: EmployeeRow) => void;
-}
 
 const STATUS_TONE = { active: 'success', invited: 'warning', inactive: 'neutral' } as const;
 
@@ -68,84 +46,6 @@ function TableHeader() {
         </TableHead>
       </TableRow>
     </thead>
-  );
-}
-
-/** Someone still invited can be invited again or removed; they have no password to reset yet. */
-function InvitedMenu({ employee, actions }: { employee: EmployeeRow; actions: RowActions }) {
-  const { t } = useTranslation('employees');
-  type InviteKey = 'edit' | 'resendInvite' | 'cancelInvite';
-  const item = (key: InviteKey, onSelect: (row: EmployeeRow) => void) => ({
-    key,
-    label: t(key),
-    onSelect: () => {
-      onSelect(employee);
-    },
-  });
-  return (
-    <RowMenuTrigger
-      items={[
-        { ...item('edit', actions.onEdit), icon: Pencil },
-        { ...item('resendInvite', actions.onResendInvite), icon: Send },
-        { ...item('cancelInvite', actions.onCancelInvite), icon: X, tone: 'danger' },
-      ]}
-    />
-  );
-}
-
-function RowMenu({ employee, actions }: { employee: EmployeeRow; actions: RowActions }) {
-  const { t } = useTranslation('employees');
-  const isSelf = useIsSelf()(employee.id);
-  if (employee.status === 'invited') return <InvitedMenu employee={employee} actions={actions} />;
-  const active = employee.status === 'active';
-  const edit = {
-    key: 'edit',
-    label: t('edit'),
-    icon: Pencil,
-    onSelect: () => {
-      actions.onEdit(employee);
-    },
-  };
-  const resetPassword = {
-    key: 'reset-password',
-    label: t('resetPassword'),
-    icon: Lock,
-    onSelect: () => {
-      actions.onResetPassword(employee);
-    },
-  };
-  const common = active ? [edit, resetPassword] : [edit];
-  // Your own account cannot be deactivated (or reactivated) from here.
-  if (isSelf) return <RowMenuTrigger items={common} />;
-  return (
-    <RowMenuTrigger
-      items={[
-        ...common,
-        {
-          key: 'toggle',
-          label: active ? t('deactivate') : t('activate'),
-          icon: active ? X : Check,
-          tone: active ? 'danger' : 'default',
-          onSelect: () => {
-            actions.onToggleActive(employee);
-          },
-        },
-      ]}
-    />
-  );
-}
-
-function RowMenuTrigger({ items }: { items: ComponentProps<typeof DropdownMenu>['items'] }) {
-  const { t } = useTranslation('employees');
-  return (
-    <DropdownMenu
-      trigger={
-        <IconButton label={t('actions')}>
-          <Icon icon={Ellipsis} />
-        </IconButton>
-      }
-      items={items}
-    />
   );
 }
 
@@ -170,11 +70,28 @@ function StatusCell({ employee }: { employee: EmployeeRow }) {
   );
 }
 
+function RoleBadges({ employee }: { employee: EmployeeRow }) {
+  const { t } = useTranslation('employees');
+  const { locale } = useLocale();
+  const isAdmin = employee.role.key === 'admin';
+  return (
+    <>
+      <Badge tone={isAdmin ? 'info' : 'neutral'} icon={isAdmin ? ShieldCheck : undefined}>
+        {employee.role.name[locale]}
+      </Badge>
+      {employee.isOwner ? (
+        <Badge tone="neutral" icon={Crown} className="ms-1.5">
+          {t('owner')}
+        </Badge>
+      ) : null}
+    </>
+  );
+}
+
 function EmployeeTableRow({ employee, actions }: { employee: EmployeeRow; actions: RowActions }) {
   const { t } = useTranslation('employees');
   const { locale } = useLocale();
   const name = employee.name[locale];
-  const isAdmin = employee.role.key === 'admin';
   return (
     <TableRow>
       <TableCell card="title">
@@ -192,9 +109,7 @@ function EmployeeTableRow({ employee, actions }: { employee: EmployeeRow; action
         {employee.department?.name[locale] ?? '—'}
       </TableCell>
       <TableCell label={t('columnRole')}>
-        <Badge tone={isAdmin ? 'info' : 'neutral'} icon={isAdmin ? ShieldCheck : undefined}>
-          {employee.role.name[locale]}
-        </Badge>
+        <RoleBadges employee={employee} />
       </TableCell>
       <TableCell label={t('columnStatus')}>
         <StatusCell employee={employee} />
@@ -203,7 +118,7 @@ function EmployeeTableRow({ employee, actions }: { employee: EmployeeRow; action
         {formatDate(new Date(`${employee.joinedOn}T12:00:00Z`), locale)}
       </TableCell>
       <TableCell card="end" className="w-14">
-        <RowMenu employee={employee} actions={actions} />
+        <EmployeeRowMenu employee={employee} actions={actions} />
       </TableCell>
     </TableRow>
   );
@@ -273,6 +188,7 @@ export function EmployeesEmpty({ onAdd }: { onAdd?: () => void }) {
 
 export function EmployeesTable({ list, actions }: { list: EmployeeList; actions: RowActions }) {
   const { t } = useTranslation('employees');
+  const offered = list.viewerIsOwner ? actions : { ...actions, onTransferOwnership: undefined };
   return (
     <>
       <TableWrap className={TABLE_EDGE_INSET}>
@@ -280,7 +196,7 @@ export function EmployeesTable({ list, actions }: { list: EmployeeList; actions:
           <TableHeader />
           <tbody>
             {list.items.map((employee) => (
-              <EmployeeTableRow key={employee.id} employee={employee} actions={actions} />
+              <EmployeeTableRow key={employee.id} employee={employee} actions={offered} />
             ))}
           </tbody>
         </ResponsiveTable>

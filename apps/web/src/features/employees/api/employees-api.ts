@@ -5,6 +5,7 @@ import {
   employeeListSchema,
   employeeRowSchema,
   type EmployeeInput,
+  type StepUpProof,
 } from '@hrflow/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
@@ -87,6 +88,15 @@ export function useSetEmployeeActive() {
       }),
     onSuccess: refresh,
   });
+}
+
+/** The owner makes this admin the owner, with a code from their own mailbox. */
+export function useTransferOwnership() {
+  const refresh = useRefreshEmployees();
+  return async (id: string, stepUp: StepUpProof) => {
+    await apiRequest(`/employees/${id}/transfer-ownership`, { method: 'POST', body: { stepUp } });
+    await refresh();
+  };
 }
 
 /** A new invite e-mail; the link in the previous one stops working. */

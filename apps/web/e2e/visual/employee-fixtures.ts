@@ -75,6 +75,8 @@ const SAMPLE_EMPLOYEES: EmployeeRow[] = EMPLOYEES.map((person) => {
     },
     role: { id: role.id, key: role.key, name: role.name },
     status: person.active ? 'active' : 'inactive',
+    // Not marked, so the screens stay comparable to the prototype, which has no owner badge (flows cover it).
+    isOwner: false,
     inviteExpiresAt: null,
     joinedOn: person.joinedOn,
     jobTitle: null,
@@ -85,6 +87,7 @@ export const SAMPLE_EMPLOYEE_LIST: EmployeeList = {
   items: SAMPLE_EMPLOYEES,
   total: SAMPLE_EMPLOYEES.length,
   companyTotal: SAMPLE_EMPLOYEES.length,
+  viewerIsOwner: false,
 };
 
 /** Nothing recorded yet: every detail is optional and unknown until HR fills it in. */

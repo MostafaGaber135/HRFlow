@@ -191,6 +191,8 @@ model User {
   roleId                  String         @db.Uuid
   managerId               String?        @db.Uuid
   status                  EmployeeStatus @default(active)
+  /// The company's owner; at most one per company (partial unique index in 20261222100000_company_owner).
+  isOwner                 Boolean        @default(false)
   joinedOn                DateTime       @db.Date
   failedLoginAttempts     Int            @default(0)
   lockedUntil             DateTime?
@@ -204,9 +206,9 @@ model User {
   locale                  Locale?
   /// Switched-off notifications per topic (packages/shared/src/notification-preferences.ts).
   notificationPreferences Json           @default("{}")
-  /// Random file name of the picture; null shows initials.
   /// Free text, optional; shown on the profile page.
   jobTitle                String?        @db.VarChar(100)
+  /// Random file name of the picture; null shows initials.
   avatarKey               String?        @db.VarChar(64)
   /// Sensitive (pp.sens only; changes audited by field name, never value). Each feeds one leave rule of
   /// Law 14 of 2025: the 50th birthday (Art. 124), maternity leave (Art. 54), 45 days for disability

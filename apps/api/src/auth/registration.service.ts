@@ -136,6 +136,7 @@ export class RegistrationService {
         nameAr: fullName,
         nameEn: fullName,
         roleId: adminRoleId,
+        isOwner: true,
         locale,
         emailVerifiedAt: new Date(),
         joinedOn: new Date(`${today}T00:00:00Z`),
