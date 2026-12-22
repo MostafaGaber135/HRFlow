@@ -19,7 +19,7 @@ import { knownPermissions } from '../auth/known-permissions.js';
 import { PasswordHasher } from '../auth/password-hasher.js';
 import { departmentWhere } from '../common/department-filter.js';
 import { ApiException } from '../common/api-exception.js';
-import { isUniqueViolation } from '../common/prisma-errors.js';
+import { isMissingRecord, isUniqueViolation } from '../common/prisma-errors.js';
 import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { MailQueue } from '../mail/mail.queue.js';
@@ -28,6 +28,7 @@ import { RateLimiter } from '../security/rate-limiter.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { assertCanManageRole } from './employee-access.js';
+import { assertOwnerKept } from './company-owner.js';
 import { auditEmployee } from './employee-audit.js';
 import { EmployeeInvites } from './employee-invites.js';
 import { EMPLOYEE_ROW_SELECT, toEmployeeRow } from './employee-mapper.js';
@@ -101,9 +102,9 @@ export class EmployeesService {
     private readonly invites: EmployeeInvites,
   ) {}
 
-  async list(query: EmployeeListQuery): Promise<EmployeeList> {
+  async list(query: EmployeeListQuery, viewer: AuthenticatedUser): Promise<EmployeeList> {
     const where = listFilter(query);
-    const [users, total, companyTotal] = await Promise.all([
+    const [users, total, companyTotal, owned] = await Promise.all([
       this.tenant.db.user.findMany({
         where,
         select: EMPLOYEE_ROW_SELECT,
@@ -112,8 +113,9 @@ export class EmployeesService {
       }),
       this.tenant.db.user.count({ where }),
       this.tenant.db.user.count(),
+      this.tenant.db.user.count({ where: { id: viewer.id, isOwner: true } }),
     ]);
-    return { items: users.map(toEmployeeRow), total, companyTotal };
+    return { items: users.map(toEmployeeRow), total, companyTotal, viewerIsOwner: owned > 0 };
   }
 
   async formOptions(): Promise<EmployeeFormOptions> {
@@ -170,12 +172,14 @@ export class EmployeesService {
     const changesOwnAccess =
       before.role.id !== input.roleId || (before.status !== 'inactive') !== input.active;
     if (id === actor.id && changesOwnAccess) throw new ApiException('CANNOT_CHANGE_SELF');
+    assertOwnerKept(before, input, actor);
     await this.assertReferences(input, actor);
     const mailChanged = before.email !== input.email;
     try {
       const row = await this.tenant.db.$transaction(async (tx) => {
         const updated = await tx.user.update({
-          where: { id },
+          // Somebody who became the owner since the check above no longer matches.
+          where: { id, isOwner: before.isOwner },
           data: storedFields(input),
           select: EMPLOYEE_ROW_SELECT,
         });
@@ -190,6 +194,7 @@ export class EmployeesService {
       if (before.role.id !== row.role.id) await this.tellAboutRole(id, before.role.id, row.role.id);
       return row;
     } catch (error) {
+      if (isMissingRecord(error)) throw new ApiException('OWNER_PROTECTED');
       if (isUniqueViolation(error)) throw new ApiException('EMAIL_TAKEN');
       throw error;
     }
@@ -206,26 +211,34 @@ export class EmployeesService {
   async setActive(id: string, active: boolean, actor: AuthenticatedUser): Promise<EmployeeRow> {
     if (id === actor.id) throw new ApiException('CANNOT_CHANGE_SELF');
     const before = await this.manageable(id, actor);
-    const row = await this.tenant.db.$transaction(async (tx) => {
-      const updated = await tx.user.update({
-        where: { id },
-        data: { status: active ? 'active' : 'inactive' },
-        select: EMPLOYEE_ROW_SELECT,
-      });
-      if (!active) await this.revokeSessions(tx, id);
-      const action = active ? 'employee.activated' : 'employee.deactivated';
-      await this.audit(
-        tx,
-        actor,
-        action,
-        id,
-        { status: before.status },
-        { status: updated.status },
+    assertOwnerKept(before, { active }, actor);
+    try {
+      const row = await this.tenant.db.$transaction((tx) =>
+        this.storeActive(tx, before, active, actor),
       );
-      return toEmployeeRow(updated);
+      if (active) await this.invites.startIfWaiting(id);
+      return row;
+    } catch (error) {
+      if (isMissingRecord(error)) throw new ApiException('OWNER_PROTECTED');
+      throw error;
+    }
+  }
+
+  private async storeActive(
+    tx: TenantTransaction,
+    { id, status, isOwner }: EmployeeRow,
+    active: boolean,
+    actor: AuthenticatedUser,
+  ): Promise<EmployeeRow> {
+    const updated = await tx.user.update({
+      where: { id, isOwner },
+      data: { status: active ? 'active' : 'inactive' },
+      select: EMPLOYEE_ROW_SELECT,
     });
-    if (active) await this.invites.startIfWaiting(id);
-    return row;
+    if (!active) await this.revokeSessions(tx, id);
+    const action = active ? 'employee.activated' : 'employee.deactivated';
+    await this.audit(tx, actor, action, id, { status }, { status: updated.status });
+    return toEmployeeRow(updated);
   }
 
   /**

@@ -30,6 +30,8 @@ export const employeeRowSchema = z.object({
   department: z.object({ id: z.uuid(), name: bilingualSchema }).nullable(),
   role: z.object({ id: z.uuid(), key: roleKeySchema, name: bilingualSchema }),
   status: employeeStatusSchema,
+  /** Created the company, or received it from who did; other admins cannot change their role, status or address. */
+  isOwner: z.boolean(),
   /** For invited people: when their invite link stops working (null for invites sent before links expired). */
   inviteExpiresAt: z.iso.datetime().nullable(),
   joinedOn: isoDateSchema,
@@ -43,6 +45,8 @@ export const employeeListSchema = z.object({
   total: z.number().int().nonnegative(),
   /** All employees in the company, for the "N of M" footer. */
   companyTotal: z.number().int().nonnegative(),
+  /** The person asking is the owner, so "Transfer ownership" is offered. */
+  viewerIsOwner: z.boolean(),
 });
 export type EmployeeList = z.infer<typeof employeeListSchema>;
 

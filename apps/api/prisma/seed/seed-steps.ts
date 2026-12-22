@@ -132,6 +132,8 @@ export async function createUsers(tx: Transaction, references: UserReferences): 
         phone: employee.phone,
         departmentId: requireId(references.departmentIds, employee.department),
         roleId: requireId(references.roleIds, employee.role satisfies RoleKey),
+        // The sample company has one admin, who is also its owner.
+        isOwner: employee.role === 'admin',
         emailVerifiedAt: new Date(),
         status: employee.active ? 'active' : 'inactive',
         joinedOn: asDate(employee.joinedOn),

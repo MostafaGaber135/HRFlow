@@ -81,7 +81,7 @@ export function EmployeeDrawer(props: EmployeeDrawerProps) {
         <EmployeeForm
           key={employee?.id ?? 'new'}
           defaults={initialValues(options, employee ?? undefined, locale)}
-          employeeId={employee?.id}
+          employee={employee ?? undefined}
           options={options}
           onDone={onClose}
         />
@@ -109,23 +109,45 @@ function LeaveDetails({ employeeId }: { employeeId: string }) {
 
 interface EmployeeFormProps {
   defaults: EmployeeInput;
-  employeeId: string | undefined;
+  /** The person being edited; undefined while adding one. */
+  employee: EmployeeRow | undefined;
   options: EmployeeFormOptions;
   onDone: () => void;
 }
 
-function EmployeeForm({ defaults, employeeId, options, onDone }: EmployeeFormProps) {
-  const { form, submit, messages } = useEmployeeForm(defaults, employeeId, onDone);
-  const isSelf = useIsSelf()(employeeId);
+/** Why a field is shown but cannot be changed; undefined leaves it open. The server refuses the same changes. */
+interface AccessLocks {
+  email?: string;
+  role?: string;
+  status?: string;
+}
+
+function useAccessLocks(employee: EmployeeRow | undefined): AccessLocks {
+  const { t } = useTranslation('employees');
+  const isSelf = useIsSelf()(employee?.id);
+  if (isSelf) return { role: t('ownRoleLocked'), status: t('ownAccountLocked') };
+  if (!employee?.isOwner) return {};
+  const reason = t('ownerLocked');
+  return { email: reason, role: reason, status: reason };
+}
+
+function EmployeeForm({ defaults, employee, options, onDone }: EmployeeFormProps) {
+  const { form, submit, messages } = useEmployeeForm(defaults, employee?.id, onDone);
+  const locks = useAccessLocks(employee);
   const { errors } = form.formState;
   return (
     <form id={FORM_ID} noValidate className="grid gap-4" onSubmit={(event) => void submit(event)}>
       <NameFields form={form} messages={messages} errors={errors} />
-      <ContactFields form={form} messages={messages} errors={errors} />
+      <ContactFields form={form} messages={messages} errors={errors} locked={locks.email} />
       <div className="grid grid-cols-2 gap-4">
-        <OrganisationFields form={form} messages={messages} options={options} isSelf={isSelf} />
+        <OrganisationFields form={form} messages={messages} options={options} locked={locks.role} />
       </div>
-      <HireAndStatusFields form={form} messages={messages} isSelf={isSelf} isNew={!employeeId} />
+      <HireAndStatusFields
+        form={form}
+        messages={messages}
+        locked={locks.status}
+        isNew={!employee}
+      />
     </form>
   );
 }
@@ -138,6 +160,9 @@ interface FieldGroupProps {
   messages: Messages;
   errors: Form['formState']['errors'];
 }
+
+/** `locked`: the reason the field cannot be changed, if it cannot. */
+type Lockable<Props> = Props & { locked: string | undefined };
 
 function NameFields({ form, messages, errors }: FieldGroupProps) {
   const { t } = useTranslation(['employees', 'common']);
@@ -166,15 +191,18 @@ function NameFields({ form, messages, errors }: FieldGroupProps) {
   );
 }
 
-function ContactFields({ form, messages, errors }: FieldGroupProps) {
+function ContactFields({ form, messages, errors, locked }: Lockable<FieldGroupProps>) {
   const { t } = useTranslation('employees');
   return (
     <>
-      <Field label={t('email')} error={fieldMessage(errors.email, messages.email)}>
+      <Field label={t('email')} help={locked} error={fieldMessage(errors.email, messages.email)}>
         {(control) => (
           <Input
             {...control}
             {...form.register('email')}
+            // Not `disabled`: the form would leave the address out of what it sends.
+            readOnly={locked !== undefined}
+            className="read-only:bg-muted read-only:text-ink-muted"
             type="email"
             dir="ltr"
             placeholder={t('emailPlaceholder')}
@@ -195,11 +223,11 @@ interface OptionFieldsProps extends FieldsProps {
   options: EmployeeFormOptions | undefined;
 }
 
-function OrganisationFields({ isSelf, ...props }: OptionFieldsProps & { isSelf: boolean }) {
+function OrganisationFields({ locked, ...props }: Lockable<OptionFieldsProps>) {
   return (
     <>
       <DepartmentField {...props} />
-      <RoleField {...props} isSelf={isSelf} />
+      <RoleField {...props} locked={locked} />
     </>
   );
 }
@@ -254,7 +282,7 @@ function DepartmentField({ form, messages, options }: OptionFieldsProps) {
   );
 }
 
-function RoleField({ form, messages, options, isSelf }: OptionFieldsProps & { isSelf: boolean }) {
+function RoleField({ form, messages, options, locked }: Lockable<OptionFieldsProps>) {
   const { t } = useTranslation('employees');
   const { locale } = useLocale();
   return (
@@ -264,14 +292,14 @@ function RoleField({ form, messages, options, isSelf }: OptionFieldsProps & { is
       render={({ field, fieldState }) => (
         <Field
           label={t('role')}
-          help={isSelf ? t('ownRoleLocked') : undefined}
+          help={locked}
           error={fieldMessage(fieldState.error, messages.roleId)}
         >
           {(control) => (
-            // Your own role is shown but locked, so the form keeps sending the current one unchanged.
+            // Your own role, and the owner's, is shown but locked, so the form keeps sending the current one unchanged.
             <Select
               {...control}
-              disabled={isSelf}
+              disabled={locked !== undefined}
               value={field.value}
               onValueChange={field.onChange}
               placeholder={t('rolePlaceholder')}
@@ -357,12 +385,9 @@ function HireDateField({ form, messages }: FieldsProps) {
 function HireAndStatusFields({
   form,
   messages,
-  isSelf,
+  locked,
   isNew,
-}: FieldsProps & {
-  isSelf: boolean;
-  isNew: boolean;
-}) {
+}: Lockable<FieldsProps> & { isNew: boolean }) {
   const { t } = useTranslation('employees');
   return (
     <>
@@ -376,14 +401,12 @@ function HireAndStatusFields({
             <Switch
               className="mt-px"
               checked={field.value}
-              disabled={isSelf}
+              disabled={locked !== undefined}
               onCheckedChange={field.onChange}
             />
             <span className="grid leading-[1.4]">
               <b>{t('activeAccount')}</b>
-              <small className="text-ink-muted">
-                {isSelf ? t('ownAccountLocked') : t('activeAccountHelp')}
-              </small>
+              <small className="text-ink-muted">{locked ?? t('activeAccountHelp')}</small>
             </span>
           </label>
         )}

@@ -13,24 +13,30 @@ import {
   Post,
   Put,
   Query,
+  Req,
 } from '@nestjs/common';
 import {
   employeeIdSchema,
   employeeInputSchema,
   employeeListQuerySchema,
   employeeSensitiveSchema,
+  ownershipTransferSchema,
   type EmployeeFormOptions,
   type EmployeeInput,
   type EmployeeList,
   type EmployeeListQuery,
   type EmployeeRow,
   type EmployeeSensitive,
+  type OwnershipTransferInput,
 } from '@hrflow/shared';
 import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.js';
+import type { Request } from 'express';
 import { RequirePermissions } from '../authorization/authorization-policy.js';
+import { clientIpOf } from '../common/request-details.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { EmployeeSensitiveService } from './employee-sensitive.service.js';
 import { EmployeesService } from './employees.service.js';
+import { OwnershipService } from './ownership.service.js';
 
 const idPipe = new ZodValidationPipe(employeeIdSchema);
 const inputPipe = new ZodValidationPipe(employeeInputSchema);
@@ -40,14 +46,16 @@ export class EmployeesController {
   constructor(
     private readonly employees: EmployeesService,
     private readonly sensitive: EmployeeSensitiveService,
+    private readonly ownership: OwnershipService,
   ) {}
 
   @Get()
   @RequirePermissions('pp.view')
   list(
     @Query(new ZodValidationPipe(employeeListQuerySchema)) query: EmployeeListQuery,
+    @CurrentUser() actor: AuthenticatedUser,
   ): Promise<EmployeeList> {
-    return this.employees.list(query);
+    return this.employees.list(query, actor);
   }
 
   @Get('form-options')
@@ -126,6 +134,19 @@ export class EmployeesController {
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<EmployeeRow> {
     return this.employees.setActive(id, true, actor);
+  }
+
+  /** Only the owner, with their password and a mailed code (POST auth/step-up, action transfer_ownership). */
+  @Post(':id/transfer-ownership')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions('pp.edit')
+  transferOwnership(
+    @Param('id', idPipe) id: string,
+    @Body(new ZodValidationPipe(ownershipTransferSchema)) { stepUp }: OwnershipTransferInput,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Req() request: Request,
+  ): Promise<void> {
+    return this.ownership.transfer(actor, id, stepUp, clientIpOf(request));
   }
 
   @Get(':id/sensitive')

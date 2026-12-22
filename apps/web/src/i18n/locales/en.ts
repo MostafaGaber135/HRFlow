@@ -245,6 +245,8 @@ export const en = {
     DEPARTMENT_IN_USE: 'People still belong to this department.',
     DEPARTMENT_NAME_TAKEN: 'Another department already has this name.',
     CANNOT_CHANGE_SELF: "You can't change your own role or deactivate your own account.",
+    OWNER_PROTECTED: "Only the owner can change the owner's role, status or email",
+    NEW_OWNER_NOT_ADMIN: 'Ownership can only go to an active Company Admin',
     OUTSIDE_OFFICE_ZONE: 'Move closer to the office to check in.',
     LOCATION_INACCURATE:
       "Your location isn't precise enough to check in. Turn on precise location and try again.",
@@ -1103,6 +1105,13 @@ export const en = {
     activeAccountHelp: 'The employee can sign in and check in.',
     ownRoleLocked: 'You can’t change your own role.',
     ownAccountLocked: 'You can’t deactivate your own account.',
+    owner: 'Owner',
+    ownerLocked: 'Only the owner can change this',
+    transferOwnership: 'Transfer ownership',
+    transferTitle: 'Transfer ownership to {{name}}',
+    transferBody:
+      '{{name}} becomes the owner of the company, and you stay a Company Admin. Only the new owner can undo this.',
+    transferred: 'Ownership transferred',
     cancel: 'Cancel',
     submitAdd: 'Add and send invite',
     submitSave: 'Save',

@@ -25,6 +25,15 @@ export interface MailData {
   passwordChanged: { name: string; company: string; url: string };
   /** `isAdmin`: there may be no other admin to turn to, so the message leads to a password reset (`url`) instead. */
   emailChanged: { name: string; company: string; newEmail: string; isAdmin: boolean; url: string };
+  /** `received`: this person is the new owner; otherwise they handed it over. `otherName` is the other person. */
+  ownershipChanged: {
+    name: string;
+    company: string;
+    received: boolean;
+    otherName: string;
+    time: string;
+    url: string;
+  };
   /** `formerRole` and `role` are names in the reader's language. */
   roleChanged: {
     name: string;
@@ -76,12 +85,14 @@ const ARABIC_ACTIONS: Record<StepUpAction, string> = {
   sign_out_device: 'تسجيل الخروج من أحد أجهزتك',
   change_password: 'تغيير كلمة المرور',
   change_email: 'تغيير البريد الإلكتروني للحساب',
+  transfer_ownership: 'نقل ملكية الشركة إلى شخص آخر',
 };
 const ENGLISH_ACTIONS: Record<StepUpAction, string> = {
   sign_out_others: 'sign out of your other devices',
   sign_out_device: 'sign out one of your devices',
   change_password: 'change your password',
   change_email: "change your account's email address",
+  transfer_ownership: 'transfer the ownership of your company',
 };
 
 const ar: Copy = {
@@ -205,6 +216,23 @@ const ar: Copy = {
           ignore: 'إذا لم تكن أنت من غيّره، فأعد تعيين كلمة مرورك الآن.',
         }
       : { ignore: 'إذا لم تكن أنت من غيّره، فتواصل مع مدير الشركة فورًا.' }),
+    company,
+  }),
+  ownershipChanged: ({ name, company, received, otherName, time, url }) => ({
+    subject: received ? `أصبحت مالك ${company} في HRFlow` : `تم نقل ملكية ${company} في HRFlow`,
+    preheader: received ? `نقل إليك ${otherName} ملكية الشركة.` : `المالك الجديد: ${otherName}`,
+    title: 'تم نقل ملكية الشركة',
+    name,
+    paragraphs: received
+      ? [
+          `نقل إليك ${otherName} ملكية ${company}. لا يمكن لأي مدير آخر الآن تغيير دورك أو بريدك أو تعطيل حسابك.`,
+        ]
+      : [`نقلت ملكية ${company} إلى ${otherName}. ما زلت مدير شركة بكل الصلاحيات المعتادة.`],
+    facts: [{ label: 'الوقت', value: time }],
+    button: { label: received ? 'افتح HRFlow' : 'إعادة تعيين كلمة المرور', url },
+    ignore: received
+      ? 'إذا لم تكن تتوقع ذلك، فتواصل مع المالك السابق.'
+      : 'إذا لم تكن أنت من فعل ذلك، فأعد تعيين كلمة مرورك الآن وتواصل مع المالك الجديد.',
     company,
   }),
   roleChanged: ({ name, company, change, formerRole, role, time, url }) => ({
@@ -440,6 +468,29 @@ const en: Copy = {
           ignore: "If this wasn't you, reset your password now.",
         }
       : { ignore: "If it wasn't you, contact your company admin right away." }),
+    company,
+  }),
+  ownershipChanged: ({ name, company, received, otherName, time, url }) => ({
+    subject: received
+      ? `You are now the owner of ${company} on HRFlow`
+      : `The ownership of ${company} on HRFlow was transferred`,
+    preheader: received
+      ? `${otherName} transferred the company's ownership to you.`
+      : `The new owner: ${otherName}`,
+    title: 'Company ownership was transferred',
+    name,
+    paragraphs: received
+      ? [
+          `${otherName} transferred the ownership of ${company} to you. No other admin can now change your role or email, or deactivate your account.`,
+        ]
+      : [
+          `You transferred the ownership of ${company} to ${otherName}. You are still a Company Admin with the usual permissions.`,
+        ],
+    facts: [{ label: 'Time', value: time }],
+    button: { label: received ? 'Open HRFlow' : 'Reset my password', url },
+    ignore: received
+      ? 'If you did not expect this, contact the former owner.'
+      : "If this wasn't you, reset your password now and contact the new owner.",
     company,
   }),
   roleChanged: ({ name, company, change, formerRole, role, time, url }) => ({

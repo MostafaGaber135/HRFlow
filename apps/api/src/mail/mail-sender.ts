@@ -39,6 +39,7 @@ const RECIPIENT_SELECT = {
   locale: true,
   status: true,
   awaitingPassword: true,
+  isOwner: true,
   role: { select: { key: true } },
   company: { select: { nameAr: true, nameEn: true, defaultLocale: true, timeZone: true } },
 } as const;
@@ -207,6 +208,8 @@ export class MailSender {
         // Somebody who has not accepted their invite has no access that could have changed.
         if (user.awaitingPassword) return false;
         return this.sendRoleChange(task, user, locale);
+      case 'ownershipChanged':
+        return this.sendOwnershipChange(task, user, locale);
       case 'invite':
         return this.sendInvite(task.userId, email, locale, person);
       case 'passwordChanged':
@@ -242,6 +245,28 @@ export class MailSender {
       device: endedDevice === undefined ? null : formatDevice(describeDevice(endedDevice), locale),
       time: momentOf(task, user, locale),
       url: this.links.pageFor('/forgot-password', user.email),
+    });
+  }
+
+  /** Who has the company now decides the wording, so the queued task cannot say it to the wrong person. */
+  private async sendOwnershipChange(
+    task: AccountTask,
+    user: Recipient,
+    locale: Locale,
+  ): Promise<boolean> {
+    const other = await this.prisma.user.findUnique({
+      where: { id: task.otherUserId ?? '' },
+      select: { nameAr: true, nameEn: true },
+    });
+    if (!other) return false;
+    return this.send(user.email, 'ownershipChanged', locale, {
+      ...personIn(user, locale),
+      received: user.isOwner,
+      otherName: nameIn(other, locale),
+      time: momentOf(task, user, locale),
+      url: user.isOwner
+        ? this.links.page('/login')
+        : this.links.pageFor('/forgot-password', user.email),
     });
   }
 

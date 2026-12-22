@@ -26,8 +26,9 @@ import {
   EmployeesError,
   EmployeesSkeleton,
   EmployeesTable,
-  type RowActions,
 } from '../components/employees-table';
+import type { RowActions } from '../components/employee-row-menu';
+import { TransferOwnershipDrawer } from '../components/transfer-ownership-drawer';
 import { useEmployeeFilters } from '../hooks/use-employee-filters';
 import { CancelInviteDialog, useInviteActions } from '../hooks/use-invite-actions';
 
@@ -139,14 +140,39 @@ function useRowActions(
   onEdit: (employee: EmployeeRow) => void,
   toggle: ReturnType<typeof useToggleActive>,
   invites: ReturnType<typeof useInviteActions>,
+  onTransferOwnership: (employee: EmployeeRow) => void,
 ): RowActions {
   return {
     onEdit,
+    onTransferOwnership,
     onToggleActive: toggle.onToggleActive,
     onResetPassword: useResetPassword(),
     onResendInvite: invites.onResendInvite,
     onCancelInvite: invites.onCancelInvite,
   };
+}
+
+interface PageDialogsProps {
+  toggle: ReturnType<typeof useToggleActive>;
+  invites: ReturnType<typeof useInviteActions>;
+  newOwner: EmployeeRow | null;
+  onNewOwner: (employee: EmployeeRow | null) => void;
+}
+
+/** What the row menus open besides the edit drawer. */
+function PageDialogs({ toggle, invites, newOwner, onNewOwner }: PageDialogsProps) {
+  return (
+    <>
+      <TransferOwnershipDrawer
+        to={newOwner}
+        onClose={() => {
+          onNewOwner(null);
+        }}
+      />
+      <DeactivateDialog toggle={toggle} />
+      <CancelInviteDialog actions={invites} />
+    </>
+  );
 }
 
 export function EmployeesPage() {
@@ -155,6 +181,7 @@ export function EmployeesPage() {
   const { filters, applied, update } = useEmployeeFilters();
   const options = useEmployeeFormOptions();
   const [editing, setEditing] = useState<EmployeeRow | null | undefined>(undefined);
+  const [newOwner, setNewOwner] = useState<EmployeeRow | null>(null);
   const toggle = useToggleActive();
   const invites = useInviteActions();
   const onAdd = canEdit
@@ -162,7 +189,7 @@ export function EmployeesPage() {
         setEditing(null);
       }
     : undefined;
-  const actions = useRowActions(setEditing, toggle, invites);
+  const actions = useRowActions(setEditing, toggle, invites, setNewOwner);
   return (
     <>
       <PageHeader onAdd={onAdd} />
@@ -182,8 +209,7 @@ export function EmployeesPage() {
           setEditing(undefined);
         }}
       />
-      <DeactivateDialog toggle={toggle} />
-      <CancelInviteDialog actions={invites} />
+      <PageDialogs toggle={toggle} invites={invites} newOwner={newOwner} onNewOwner={setNewOwner} />
     </>
   );
 }

@@ -8,6 +8,8 @@ export type AccountMailType =
   | 'resetRequested'
   /** Their role changed, being made or removed as a Company Admin included. */
   | 'roleChanged'
+  /** Company ownership moved: one to the new owner and one to the former one. */
+  | 'ownershipChanged'
   /** "New sign-in to your account", with the "This wasn't me" link of `alertId`. */
   | 'newSignIn'
   /** Other devices, or one named device (`deviceLabel`), were signed out. */
@@ -32,7 +34,9 @@ export type MailTask =
       /** Only for roleChanged: the roles before and after; their names are looked up by the worker. */
       formerRoleId?: string;
       roleId?: string;
-      /** For sessionsEnded and roleChanged: when it happened (ISO). */
+      /** Only for ownershipChanged: the other person of the two. */
+      otherUserId?: string;
+      /** For sessionsEnded, roleChanged and ownershipChanged: when it happened (ISO). */
       at?: string;
     }
   | { kind: 'notification'; notificationId: string };

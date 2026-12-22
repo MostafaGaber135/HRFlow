@@ -25,6 +25,10 @@ export const API_ERROR_CODES = [
   'NOT_FOUND',
   'ROLE_LOCKED',
   'CANNOT_CHANGE_SELF',
+  /** Only the owner may change the owner's role, status or address. */
+  'OWNER_PROTECTED',
+  /** Ownership goes only to an active Company Admin who has accepted their invite. */
+  'NEW_OWNER_NOT_ADMIN',
   /** People still belong to it; deleting it again with unassign=true leaves them without a department. */
   'DEPARTMENT_IN_USE',
   /** Another department already has this Arabic or English name. */

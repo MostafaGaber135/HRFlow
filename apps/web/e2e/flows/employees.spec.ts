@@ -297,7 +297,12 @@ async function withInvites(page: Page): Promise<{ invited: EmployeeRow; expired:
   invited.inviteExpiresAt = '2099-12-20T09:00:00.000Z';
   const expired = { ...(items[3] as EmployeeRow), status: 'invited' as const };
   expired.inviteExpiresAt = '2020-01-01T09:00:00.000Z';
-  const list = { items: [items[0], items[1], invited, expired], total: 4, companyTotal: 4 };
+  const list = {
+    items: [items[0], items[1], invited, expired],
+    total: 4,
+    companyTotal: 4,
+    viewerIsOwner: false,
+  };
   await page.route('**/api/employees', (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: list }) : route.fallback(),
   );
