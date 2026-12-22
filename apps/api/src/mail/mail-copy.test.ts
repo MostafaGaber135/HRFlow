@@ -122,4 +122,39 @@ describe('the frame settings', () => {
     );
     expect(arabic.text).not.toContain('للمساعدة');
   });
+
+  it.each([
+    ['en', /please don't reply/, /You can reply to it/],
+    ['ar', /من فضلك لا ترد عليها/, /يمكنك الرد عليها/],
+  ] as const)('BUG-I2 the %s footer says what replying does', (locale, closed, open) => {
+    const sample = mailContent('welcome', locale, mailSamples(locale, BASE).welcome);
+    const footer = (MAIL_REPLY_TO?: string) =>
+      renderMail(sample, locale, mailFrame({ WEB_APP_URL: BASE, MAIL_REPLY_TO }));
+    for (const part of ['text', 'html'] as const) {
+      expect(footer()[part].replace(/&#39;/g, "'")).toMatch(closed);
+      expect(footer('replies@example.test')[part]).toMatch(open);
+      expect(footer('replies@example.test')[part]).not.toContain('replies@example.test');
+    }
+  });
+});
+
+describe('the address-changed notice', () => {
+  const notice = (locale: Locale, isAdmin: boolean) =>
+    renderMail(
+      mailContent('emailChanged', locale, { ...mailSamples(locale, BASE).emailChanged, isAdmin }),
+      locale,
+      FRAME,
+    ).text;
+
+  it('sends an admin to a password reset, not to themselves', () => {
+    expect(notice('en', true)).toContain("If this wasn't you, reset your password now");
+    expect(notice('en', true)).not.toMatch(/company admin/);
+    expect(notice('ar', true)).toContain('فأعد تعيين كلمة مرورك الآن');
+    expect(notice('ar', true)).not.toContain('مدير الشركة');
+  });
+
+  it('sends everybody else to their company admin', () => {
+    expect(notice('en', false)).toContain('contact your company admin');
+    expect(notice('ar', false)).toContain('فتواصل مع مدير الشركة');
+  });
 });

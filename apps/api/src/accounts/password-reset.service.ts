@@ -92,7 +92,7 @@ export class PasswordResetService {
     await this.otp.cancelOpen(pass.userId);
     await this.limiter.reset(throttleKeys.signInEmail(pass.user.email));
     const type = pass.purpose === 'invite' ? 'welcome' : 'passwordChanged';
-    await this.mails.addQuietly([{ kind: 'account', type, userId: pass.userId, locale }]);
+    await this.mails.addQuietly([{ kind: 'account', type, userId: pass.userId }]);
   }
 
   private async store(

@@ -69,6 +69,8 @@ export interface MailFrame {
   logoUrl?: string;
   /** The help address in the footer (MAIL_SUPPORT_ADDRESS); without it that line is left out. */
   supportAddress?: string;
+  /** Replies reach somebody (MAIL_REPLY_TO is set); otherwise the footer asks people not to reply. */
+  repliesRead?: boolean;
   /** Notification mails link to the switches that turn them off. */
   settingsUrl?: string;
 }
@@ -123,7 +125,7 @@ class HtmlWriter {
     const words = FRAME[this.locale];
     const lines = [
       ...(this.content.company ? [words.sentFor(this.content.company)] : []),
-      words.automated,
+      words.automated(this.frame.repliesRead ?? false),
       ...(this.supportAddress ? [words.support(this.supportAddress)] : []),
       words.product,
     ];
@@ -183,7 +185,7 @@ function toText(content: MailContent, locale: Locale, frame: MailFrame): string 
     '—',
     [
       ...(content.company ? [words.sentFor(content.company)] : []),
-      words.automated,
+      words.automated(frame.repliesRead ?? false),
       ...(supportAddress ? [words.support(supportAddress)] : []),
       words.product,
       ...(settingsUrl ? [`${words.settings}: ${settingsUrl}`] : []),

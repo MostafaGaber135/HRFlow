@@ -1,6 +1,6 @@
 # E-mail delivery / إرسال البريد
 
-HRFlow sends 17 kinds of e-mail (codes, invites, password and address changes, new sign-in and signed-out-device
+HRFlow sends 18 kinds of e-mail (codes, invites, password, address and role changes, new sign-in and signed-out-device
 alerts, leave notices, the monthly report, the check-in reminder) in Arabic and English. Every message has an HTML part with inline styles and a plain-text part.
 
 - [English](#english)
@@ -17,7 +17,7 @@ alerts, leave notices, the monthly report, the check-in reminder) in Arabic and 
 | `mailpit` (default) | Mailpit on your computer (<http://localhost:8025>) | Development, demos, end-to-end tests |
 | `smtp`              | Your provider, through `SMTP_URL` (real inboxes)   | Production, and deliverability tests |
 
-In `smtp` mode the API refuses to start unless `SMTP_URL`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` and `MAIL_REPLY_TO`
+In `smtp` mode the API refuses to start unless `SMTP_URL`, `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME`
 are all set; the error names the missing variables, never their values. Production (`NODE_ENV=production`) refuses
 any mode but `smtp`.
 
@@ -53,7 +53,7 @@ MAIL_MODE=smtp
 SMTP_URL=smtps://USER:PASSWORD@smtp.provider.example:465
 MAIL_FROM_ADDRESS=no-reply@hr.yourcompany.com
 MAIL_FROM_NAME=HRFlow
-MAIL_REPLY_TO=hr-replies@yourcompany.com
+MAIL_REPLY_TO=   # optional; a shared mailbox such as hr-replies@yourcompany.com
 MAIL_SUPPORT_ADDRESS=hr-support@yourcompany.com   # optional
 MAIL_LOGO_URL=https://hr.yourcompany.com/email/logo.png   # optional
 WEB_APP_URL=https://hr.yourcompany.com
@@ -70,8 +70,11 @@ which Gmail and Outlook do not show), https in production; when set, it replaces
   reputation is separate from your staff's own mail.
 - Verify that domain in the provider's console. Free mailbox domains (gmail.com, outlook.com, …) cannot be used as
   `MAIL_FROM_ADDRESS`: other servers will reject or junk them.
-- `MAIL_REPLY_TO` should be a mailbox someone reads. It is only the Reply-To header; the messages never show it, so a
-  personal address is not exposed.
+- `MAIL_REPLY_TO` (optional) is the only source of the Reply-To header; nothing in the code, the seeds or the examples
+  sets one. Use a shared mailbox somebody reads, **never a person's own address**: every recipient can see it in the
+  message headers. Empty means no Reply-To header.
+- The footer follows it: without `MAIL_REPLY_TO` it says _"please don't reply"_, with it _"You can reply to it if you
+  need help"_.
 - `MAIL_SUPPORT_ADDRESS` (optional) is the help address the footer names: _"Need help? Write to …"_. Use a shared
   mailbox such as `hr-support@`. Without it the footer has no help line.
 
@@ -106,7 +109,7 @@ Add the records the provider gives you to your DNS, then wait for the console to
 4. Try at least Gmail and Outlook, on the web and on a phone, in light and dark mode.
 5. Watch the provider's dashboard for bounces and complaints during the first days.
 
-Locally, `pnpm mail:preview` writes all 17 kinds in both languages to `apps/api/mail-preview/` without sending, and
+Locally, `pnpm mail:preview` writes all 18 kinds in both languages to `apps/api/mail-preview/` without sending, and
 `pnpm mail:test` checks the queue, the mail server and the running API.
 
 ### 7. When sending fails
@@ -125,6 +128,21 @@ Locally, `pnpm mail:preview` writes all 17 kinds in both languages to `apps/api/
 
 Rotate at least once a year, whenever someone with access leaves, and at once if the URL was ever exposed.
 
+### 9. Languages and security notices
+
+- **Language:** every message about an account, codes included, is in the language that person saved on their profile.
+  An invite is in the language chosen for the invited person, which is saved with their account. Without a saved
+  language the company's default counts. Only the sign-up code, sent before any account exists, uses the language on
+  screen. Arabic messages are right to left.
+- **New sign-in:** sent for every new session, from a known browser too. The one exception is the session that comes
+  with creating the company account, which the welcome message announces.
+- **Role changed:** sent to the person when their role changes, including being made or removed as a Company Admin.
+  People who have not accepted their invite yet get none.
+- **Address changed:** goes to the old address. Employees are told to contact their company admin; an admin is told to
+  reset their password, because there may be no other admin to turn to.
+- **Deactivated or activated: no e-mail, on purpose.** Telling people is the company's own conversation to have, and
+  the sign-in page already says that an account is deactivated to whoever has its password.
+
 ---
 
 ## العربية
@@ -136,7 +154,7 @@ Rotate at least once a year, whenever someone with access leaves, and at once if
 | `mailpit` (الافتراضي) | Mailpit على جهازك (<http://localhost:8025>)         | التطوير والعروض واختبارات e2e |
 | `smtp`                | مزوّد البريد عن طريق `SMTP_URL` (صناديق بريد حقيقية) | الإنتاج واختبار وصول الرسائل  |
 
-في وضع `smtp` الـ API مش بيشتغل إلا لو `SMTP_URL` و`MAIL_FROM_ADDRESS` و`MAIL_FROM_NAME` و`MAIL_REPLY_TO` كلهم
+في وضع `smtp` الـ API مش بيشتغل إلا لو `SMTP_URL` و`MAIL_FROM_ADDRESS` و`MAIL_FROM_NAME` كلهم
 موجودين؛ رسالة الخطأ بتذكر أسماء المتغيرات الناقصة بس، من غير قيمها. وفي الإنتاج (`NODE_ENV=production`) لازم الوضع
 يكون `smtp`.
 
@@ -172,7 +190,7 @@ MAIL_MODE=smtp
 SMTP_URL=smtps://USER:PASSWORD@smtp.provider.example:465
 MAIL_FROM_ADDRESS=no-reply@hr.yourcompany.com
 MAIL_FROM_NAME=HRFlow
-MAIL_REPLY_TO=hr-replies@yourcompany.com
+MAIL_REPLY_TO=   # اختياري؛ صندوق مشترك زي hr-replies@yourcompany.com
 MAIL_SUPPORT_ADDRESS=hr-support@yourcompany.com   # اختياري
 MAIL_LOGO_URL=https://hr.yourcompany.com/email/logo.png   # اختياري
 WEB_APP_URL=https://hr.yourcompany.com
@@ -189,8 +207,10 @@ Windows بيرسم المربع من غير حواف مستديرة. `MAIL_LOGO_
   الموظفين نفسه.
 - وثّق النطاق ده في لوحة المزوّد. نطاقات البريد المجانية (gmail.com وoutlook.com …) ماتنفعش تكون
   `MAIL_FROM_ADDRESS`، لأن السيرفرات التانية هترفضها أو تحطها في الـ spam.
-- `MAIL_REPLY_TO` لازم يكون صندوق بريد حد بيقرأه. ده الـ Reply-To header بس، والرسائل نفسها مش بتعرضه، فالعنوان
-  الشخصي مش بيظهر لحد.
+- `MAIL_REPLY_TO` (اختياري) هو المصدر الوحيد للـ Reply-To header؛ مفيش قيمة ليه في الكود ولا الـ seeds ولا الأمثلة.
+  استخدم صندوق مشترك حد بيقرأه، و**مش عنوان شخصي أبدًا**، لأن أي مستلم يقدر يشوفه في الـ headers. لو فاضي مفيش
+  Reply-To.
+- آخر الرسالة بيمشي معاه: من غيره بيقول _"من فضلك لا ترد عليها"_، ومعاه بيقول _"يمكنك الرد عليها إذا احتجت إلى مساعدة"_.
 - `MAIL_SUPPORT_ADDRESS` (اختياري) هو عنوان المساعدة اللي بيظهر في آخر الرسالة: _"للمساعدة راسلنا على …"_. استخدم
   صندوق مشترك زي `hr-support@`. من غيره آخر الرسالة مش هيبقى فيه سطر المساعدة.
 
@@ -225,7 +245,7 @@ Windows بيرسم المربع من غير حواف مستديرة. `MAIL_LOGO_
 4. جرّب على الأقل Gmail وOutlook، على الويب والموبايل، في الوضع الفاتح والداكن.
 5. تابع لوحة المزوّد للرسائل المرتدة والشكاوى في الأيام الأولى.
 
-محليًا: `pnpm mail:preview` بيكتب الـ 17 نوع باللغتين في `apps/api/mail-preview/` من غير إرسال، و`pnpm mail:test`
+محليًا: `pnpm mail:preview` بيكتب الـ 18 نوع باللغتين في `apps/api/mail-preview/` من غير إرسال، و`pnpm mail:test`
 بيفحص الطابور (queue) وسيرفر البريد والـ API الشغّال.
 
 ### 7. لما الإرسال يفشل
@@ -243,3 +263,15 @@ Windows بيرسم المربع من غير حواف مستديرة. `MAIL_LOGO_
 4. امسح الـ credential القديم من اللوحة.
 
 غيّرها مرة في السنة على الأقل، وكل ما حد عنده صلاحية يسيب الشغل، وفورًا لو الرابط اتكشف في أي وقت.
+
+### 9. اللغة ورسائل الأمان
+
+- **اللغة:** كل رسالة عن الحساب، ومعاها الرموز، بلغة الشخص المحفوظة في ملفه. الدعوة بلغة المدعو اللي اتحددت وقت
+  إضافته واتحفظت مع حسابه. ولو مفيش لغة محفوظة بنستخدم لغة الشركة الافتراضية. رمز التسجيل بس، قبل ما يكون فيه حساب،
+  بلغة الشاشة. الرسائل العربية من اليمين للشمال.
+- **تسجيل دخول جديد:** بتتبعت مع كل جلسة جديدة، حتى من متصفح معروف. الاستثناء الوحيد الجلسة اللي بتيجي مع إنشاء حساب
+  الشركة، لأن رسالة الترحيب بتقوم بالدور ده.
+- **تغيير الدور:** بتتبعت للشخص لما دوره يتغير، ومنها لما يبقى مدير شركة أو يبطل يكون. اللي لسه ماقبلش الدعوة مابيوصلوش.
+- **تغيير البريد:** بتروح للعنوان القديم. الموظف بنقوله يتواصل مع مدير الشركة، والمدير بنقوله يعيد تعيين كلمة المرور.
+- **إيقاف الحساب أو تفعيله: مفيش رسالة، وده مقصود.** إبلاغ الشخص مسؤولية الشركة، وصفحة الدخول بتوضح إن الحساب موقوف
+  للي معاه كلمة المرور الصحيحة.

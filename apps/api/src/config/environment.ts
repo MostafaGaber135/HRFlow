@@ -28,12 +28,7 @@ const DEFAULT_WEB_APP_URL = 'http://localhost:5173';
 /** Their development defaults would send people to the wrong site in production. */
 const REQUIRED_IN_PRODUCTION = ['WEB_APP_URL'] as const;
 /** Real delivery needs all of these; the API names the missing ones and does not start. */
-const REQUIRED_FOR_SMTP = [
-  'SMTP_URL',
-  'MAIL_FROM_ADDRESS',
-  'MAIL_FROM_NAME',
-  'MAIL_REPLY_TO',
-] as const;
+const REQUIRED_FOR_SMTP = ['SMTP_URL', 'MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME'] as const;
 
 const optionalEmail = z.union([z.literal('').transform(() => undefined), z.email()]).optional();
 
@@ -65,7 +60,7 @@ export const environmentSchema = z.object({
     .optional(),
   MAIL_FROM_ADDRESS: z.email().default(DEFAULT_MAIL_FROM_ADDRESS),
   MAIL_FROM_NAME: z.string().trim().min(1).default(DEFAULT_MAIL_FROM_NAME),
-  /** Where replies to e-mails go (the Reply-To header). Not shown in the messages. */
+  /** Where replies to e-mails go. Empty: no Reply-To header, and the footer asks people not to reply. */
   MAIL_REPLY_TO: optionalEmail,
   /** The help address in every footer ("Need help? Write to …"). Without it that line is left out. */
   MAIL_SUPPORT_ADDRESS: optionalEmail,
@@ -110,7 +105,7 @@ function isSafeAddress(address: string): boolean {
   return protocol === 'https:' || hostname === 'localhost';
 }
 
-/** Real delivery without a server, sender or reply address would fail later and quietly; it fails here instead. */
+/** Real delivery without a server or sender address would fail later and quietly; it fails here instead. */
 function smtpProblems(source: NodeJS.ProcessEnv, environment: Environment): string[] {
   if (environment.MAIL_MODE !== 'smtp') return [];
   return REQUIRED_FOR_SMTP.filter((name) => !source[name]?.trim()).map(

@@ -1,15 +1,17 @@
-// Turns a queued task into one e-mail in one language for one person. Account messages use the language the person
-// had on screen; notifications use the one saved by the person who receives them.
+// Turns a queued task into one e-mail in one language for one person: the language that person saved (an invite's
+// language is saved with the invited account), else the company's. Only a sign-up, which has no account yet, uses
+// the language on screen.
 import { Inject, Injectable } from '@nestjs/common';
 import {
   describeDevice,
+  LOCKED_ROLE_KEY,
   notificationParamsSchema,
   stepUpActionSchema,
   type Locale,
 } from '@hrflow/shared';
 import { ENVIRONMENT, type Environment } from '../config/environment.js';
 import { PrismaService } from '../database/prisma.service.js';
-import type { OtpChallenge } from '../generated/prisma/client.js';
+import type { OtpChallenge, Prisma } from '../generated/prisma/client.js';
 import { OtpService } from '../otp/otp.service.js';
 import { mailContent, type MailData, type MailType } from './mail-copy.js';
 import {
@@ -36,6 +38,8 @@ const RECIPIENT_SELECT = {
   nameEn: true,
   locale: true,
   status: true,
+  awaitingPassword: true,
+  role: { select: { key: true } },
   company: { select: { nameAr: true, nameEn: true, defaultLocale: true, timeZone: true } },
 } as const;
 
@@ -44,6 +48,16 @@ interface Names {
   nameEn: string;
 }
 const nameIn = ({ nameAr, nameEn }: Names, locale: Locale) => (locale === 'ar' ? nameAr : nameEn);
+
+type Recipient = Prisma.UserGetPayload<{ select: typeof RECIPIENT_SELECT }>;
+
+const personIn = (user: Recipient, locale: Locale) => ({
+  name: nameIn(user, locale),
+  company: nameIn(user.company, locale),
+});
+/** When it happened, in the company's time zone. */
+const momentOf = (task: AccountTask, user: Recipient, locale: Locale) =>
+  formatMoment(new Date(task.at ?? Date.now()), locale, user.company.timeZone);
 
 const NOTIFICATION_MAIL: Partial<Record<string, MailType>> = {
   'leave.submitted': 'leaveSubmitted',
@@ -130,17 +144,21 @@ export class MailSender {
     const pending = await this.prisma.otpChallenge.findUnique({ where: { id: challengeId } });
     if (!pending) return 'nobody';
     // A new address that already has an account: its owner is told, and no code is made.
-    const { purpose, email, locale, userId } = pending;
+    const { purpose, email, userId } = pending;
     if (purpose === 'sign_up' || purpose === 'email_change') {
-      const owner = await this.prisma.user.findUnique({ where: { email } });
+      const owner = await this.prisma.user.findUnique({
+        where: { email },
+        select: RECIPIENT_SELECT,
+      });
       if (owner) {
-        const data = { name: nameIn(owner, locale), url: this.links.page('/login') };
-        return delivered(await this.send(email, 'accountExists', locale, data));
+        const ownerLocale = recipientLocale(owner.locale, owner.company.defaultLocale);
+        const data = { name: nameIn(owner, ownerLocale), url: this.links.page('/login') };
+        return delivered(await this.send(email, 'accountExists', ownerLocale, data));
       }
     } else if (!userId) return 'nobody';
     const issued = await this.otp.issueCode(challengeId);
     if (!issued) return 'nobody';
-    const { name, invited } = await this.personBehind(pending);
+    const { name, invited, locale } = await this.personBehind(pending);
     if (purpose === 'step_up') {
       const action = stepUpActionSchema.safeParse(pending.stepUpAction);
       if (!action.success) return 'nobody';
@@ -154,19 +172,21 @@ export class MailSender {
   private async personBehind({
     userId,
     registrationId,
-    locale,
-  }: OtpChallenge): Promise<{ name: string | null; invited: boolean }> {
+    locale: onScreen,
+  }: OtpChallenge): Promise<{ name: string | null; invited: boolean; locale: Locale }> {
     if (userId) {
-      const user = await this.prisma.user.findUnique({ where: { id: userId } });
-      return {
-        name: user ? nameIn(user, locale) : null,
-        invited: user?.awaitingPassword ?? false,
-      };
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: RECIPIENT_SELECT,
+      });
+      if (!user) return { name: null, invited: false, locale: onScreen };
+      const locale = recipientLocale(user.locale, user.company.defaultLocale);
+      return { name: nameIn(user, locale), invited: user.awaitingPassword, locale };
     }
     const registration = registrationId
       ? await this.prisma.pendingRegistration.findUnique({ where: { id: registrationId } })
       : null;
-    return { name: registration?.fullName ?? null, invited: false };
+    return { name: registration?.fullName ?? null, invited: false, locale: onScreen };
   }
 
   private async sendAccountMail(task: AccountTask): Promise<boolean> {
@@ -175,15 +195,18 @@ export class MailSender {
       select: RECIPIENT_SELECT,
     });
     if (user?.status !== 'active') return false;
-    const locale = task.locale ?? recipientLocale(user.locale, user.company.defaultLocale);
-    const person = { name: nameIn(user, locale), company: nameIn(user.company, locale) };
+    const locale = recipientLocale(user.locale, user.company.defaultLocale);
+    const person = personIn(user, locale);
     const { email } = user;
     switch (task.type) {
       case 'welcome':
         return this.send(email, 'welcome', locale, { ...person, url: this.links.page('/login') });
       case 'emailChanged':
-        if (!task.formerEmail) return false;
-        return this.send(task.formerEmail, 'emailChanged', locale, { ...person, newEmail: email });
+        return this.sendEmailChanged(task, user, locale);
+      case 'roleChanged':
+        // Somebody who has not accepted their invite has no access that could have changed.
+        if (user.awaitingPassword) return false;
+        return this.sendRoleChange(task, user, locale);
       case 'invite':
         return this.sendInvite(task.userId, email, locale, person);
       case 'passwordChanged':
@@ -198,16 +221,57 @@ export class MailSender {
           timeZone: user.company.timeZone,
         });
       case 'sessionsEnded':
-        return this.send(email, 'sessionsEnded', locale, {
-          ...person,
-          device:
-            task.endedDevice === undefined
-              ? null
-              : formatDevice(describeDevice(task.endedDevice), locale),
-          time: formatMoment(new Date(task.at ?? Date.now()), locale, user.company.timeZone),
-          url: this.links.pageFor('/forgot-password', email),
-        });
+        return this.sendSessionsEnded(task, user, locale);
     }
+  }
+
+  private async sendEmailChanged(task: AccountTask, user: Recipient, locale: Locale) {
+    if (!task.formerEmail) return false;
+    return this.send(task.formerEmail, 'emailChanged', locale, {
+      ...personIn(user, locale),
+      newEmail: user.email,
+      isAdmin: user.role.key === LOCKED_ROLE_KEY,
+      url: this.links.page('/forgot-password'),
+    });
+  }
+
+  private sendSessionsEnded(task: AccountTask, user: Recipient, locale: Locale): Promise<boolean> {
+    const { endedDevice } = task;
+    return this.send(user.email, 'sessionsEnded', locale, {
+      ...personIn(user, locale),
+      device: endedDevice === undefined ? null : formatDevice(describeDevice(endedDevice), locale),
+      time: momentOf(task, user, locale),
+      url: this.links.pageFor('/forgot-password', user.email),
+    });
+  }
+
+  private async sendRoleChange(
+    task: AccountTask,
+    user: Recipient,
+    locale: Locale,
+  ): Promise<boolean> {
+    const { formerRoleId, roleId } = task;
+    const roles = await this.prisma.role.findMany({
+      where: { id: { in: [formerRoleId, roleId].filter((id) => id !== undefined) } },
+      select: { id: true, key: true, nameAr: true, nameEn: true },
+    });
+    const former = roles.find((role) => role.id === formerRoleId);
+    const current = roles.find((role) => role.id === roleId);
+    if (!former || !current) return false;
+    const change =
+      current.key === LOCKED_ROLE_KEY
+        ? 'adminAdded'
+        : former.key === LOCKED_ROLE_KEY
+          ? 'adminRemoved'
+          : 'other';
+    return this.send(user.email, 'roleChanged', locale, {
+      ...personIn(user, locale),
+      time: momentOf(task, user, locale),
+      change,
+      formerRole: nameIn(former, locale),
+      role: nameIn(current, locale),
+      url: this.links.page('/login'),
+    });
   }
 
   /** Each attempt makes a new token, so only the latest mail's "This wasn't me" link works; only its hash is kept. */
@@ -225,13 +289,13 @@ export class MailSender {
     if (saved.count === 0) return false;
     const alert = await this.prisma.signInAlert.findUniqueOrThrow({
       where: { id: alertId },
-      include: { device: { select: { userAgent: true, firstSeenAt: true } } },
+      include: { device: { select: { userAgent: true } } },
     });
     return this.send(email, 'newSignIn', locale, {
       name: person.name,
       company: person.company,
       device: formatDevice(describeDevice(alert.device.userAgent), locale),
-      time: formatMoment(alert.device.firstSeenAt, locale, person.timeZone),
+      time: formatMoment(alert.createdAt, locale, person.timeZone),
       url: this.links.page(`/not-me#${token}`),
     });
   }

@@ -32,7 +32,7 @@ export class PasswordChangeService {
 
   async change(
     actor: AuthenticatedUser,
-    { currentPassword, newPassword, locale }: PasswordChangeInput,
+    { currentPassword, newPassword }: PasswordChangeInput,
   ): Promise<void> {
     await this.assertCurrent(actor, currentPassword, 'change_password');
     const passwordHash = await this.hasher.hash(newPassword);
@@ -52,6 +52,6 @@ export class PasswordChangeService {
         },
       }),
     ]);
-    await this.mails.addQuietly([{ kind: 'account', type: 'passwordChanged', userId, locale }]);
+    await this.mails.addQuietly([{ kind: 'account', type: 'passwordChanged', userId }]);
   }
 }
