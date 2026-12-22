@@ -54,7 +54,6 @@ const currentPassword = currentPasswordSchema;
 export const passwordChangeSchema = z.object({
   currentPassword,
   newPassword: newPasswordSchema,
-  locale: localeSchema.optional(),
   stepUp: stepUpProofSchema,
 });
 export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;

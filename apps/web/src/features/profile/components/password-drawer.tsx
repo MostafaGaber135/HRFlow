@@ -6,7 +6,6 @@ import { passwordChangeSchema } from '@hrflow/shared';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
-import { useLocale } from '@/app/providers/locale-provider';
 import { NewPasswordField } from '@/components/ui/new-password-field';
 import { notify } from '@/components/ui/toast';
 import { fieldMessage } from '@/features/auth/field-message';
@@ -14,7 +13,7 @@ import { useChangePassword } from '../api/profile-api';
 import { FormDrawer } from './form-drawer';
 import { CurrentPasswordField, StepUpCodeDrawer, useStepUpRequest } from './step-up-drawer';
 
-const formSchema = passwordChangeSchema.omit({ locale: true, stepUp: true });
+const formSchema = passwordChangeSchema.omit({ stepUp: true });
 type Values = z.infer<typeof formSchema>;
 
 interface FieldsProps {
@@ -46,7 +45,6 @@ const usePasswordForm = () =>
 
 export function PasswordDrawer({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation(['profile', 'auth', 'validation']);
-  const { locale } = useLocale();
   const form = usePasswordForm();
   const messages = {
     currentPassword: t('validation:passwordRequired'),
@@ -62,7 +60,7 @@ export function PasswordDrawer({ onClose }: { onClose: () => void }) {
         onBack={step.back}
         onClose={onClose}
         verify={async (stepUp) => {
-          await change({ ...form.getValues(), locale, stepUp });
+          await change({ ...form.getValues(), stepUp });
           notify.success(t('passwordChanged'), t('passwordChangedDetail'));
           onClose();
         }}

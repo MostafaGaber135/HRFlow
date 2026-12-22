@@ -187,11 +187,20 @@ export class EmployeesService {
         return row;
       });
       if (mailChanged || before.status === 'inactive') await this.invites.startIfWaiting(id);
+      if (before.role.id !== row.role.id) await this.tellAboutRole(id, before.role.id, row.role.id);
       return row;
     } catch (error) {
       if (isUniqueViolation(error)) throw new ApiException('EMAIL_TAKEN');
       throw error;
     }
+  }
+
+  /** A security notice to the person. Being deactivated or activated sends none, on purpose (docs/EMAIL.md). */
+  private async tellAboutRole(userId: string, formerRoleId: string, roleId: string): Promise<void> {
+    const at = this.clock.now().toISOString();
+    await this.mails.addQuietly([
+      { kind: 'account', type: 'roleChanged', userId, formerRoleId, roleId, at },
+    ]);
   }
 
   async setActive(id: string, active: boolean, actor: AuthenticatedUser): Promise<EmployeeRow> {

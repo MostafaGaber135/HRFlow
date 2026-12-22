@@ -18,7 +18,7 @@ function codeSamples(name: string) {
   };
 }
 
-/** The new-device and signed-out-device alerts. */
+/** The alerts about sign-ins, devices, the address and the role. */
 function securitySamples(
   arabic: boolean,
   person: { name: string; company: string },
@@ -39,6 +39,20 @@ function securitySamples(
       device: arabic ? 'Safari على iPhone' : 'Safari on iPhone',
       time,
       url: page('/forgot-password#mona%40example.test'),
+    },
+    emailChanged: {
+      ...person,
+      newEmail: 'mona.new@example.test',
+      isAdmin: true,
+      url: page('/forgot-password'),
+    },
+    roleChanged: {
+      ...person,
+      change: 'adminAdded' as const,
+      formerRole: arabic ? 'موظف' : 'Employee',
+      role: arabic ? 'مدير الشركة' : 'Company Admin',
+      time,
+      url: page('/login'),
     },
   };
 }
@@ -63,7 +77,6 @@ export function mailSamples(locale: Locale, webAppUrl: string): MailData {
     ...securitySamples(arabic, person, page),
     welcome: { ...person, url: page('/login') },
     passwordChanged: { ...person, url: page('/forgot-password#mona%40example.test') },
-    emailChanged: { ...person, newEmail: 'mona.new@example.test' },
     invite: { ...person, url: page(`/accept-invite#${SAMPLE_INVITE_TOKEN}`), validFor: leave.days },
     resetRequested: { ...person, url: page('/forgot-password#mona%40example.test') },
     leaveSubmitted: {

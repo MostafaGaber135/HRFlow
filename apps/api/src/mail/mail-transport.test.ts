@@ -87,6 +87,12 @@ describe('MailTransport', () => {
     expect(raw).not.toMatch(/Content-Disposition: (inline|attachment)/);
   });
 
+  it('BUG-I2 has no Reply-To header without MAIL_REPLY_TO', async () => {
+    await transportWith({ MAIL_REPLY_TO: undefined }).send(message('mona@company.com'));
+    expect(received).toHaveLength(1);
+    expect(received[0]).not.toMatch(/^Reply-To:/im);
+  });
+
   it('refuses demo addresses during real delivery outside production, and says so without the address', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     expect(await transportWith().send(message('mona@example.com'))).toBe('refused');

@@ -45,7 +45,6 @@ describe('loadEnvironment', () => {
     SMTP_URL: 'smtps://mail.example.com:465',
     MAIL_FROM_ADDRESS: 'hr@example.com',
     MAIL_FROM_NAME: 'HRFlow',
-    MAIL_REPLY_TO: 'support@example.com',
     WEB_APP_URL: 'https://hr.example.com',
   };
 
@@ -63,7 +62,9 @@ describe('loadEnvironment', () => {
     } catch (error) {
       message = String(error);
     }
-    expect(message).toMatch(/MAIL_FROM_ADDRESS[^]*MAIL_FROM_NAME[^]*MAIL_REPLY_TO/);
+    expect(message).toMatch(/MAIL_FROM_ADDRESS[^]*MAIL_FROM_NAME/);
+    // BUG-I2: a reply address is optional and never filled in for anybody.
+    expect(message).not.toContain('MAIL_REPLY_TO');
     expect(message).not.toContain('SMTP_URL');
     expect(message).not.toContain('smtp-password-1');
     expect(() => loadEnvironment({ ...validSource, MAIL_MODE: 'smtp' })).toThrow(/SMTP_URL/);

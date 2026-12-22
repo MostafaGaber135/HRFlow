@@ -23,7 +23,18 @@ export interface MailData {
   accountExists: { name: string | null; url: string };
   welcome: { name: string; company: string; url: string };
   passwordChanged: { name: string; company: string; url: string };
-  emailChanged: { name: string; company: string; newEmail: string };
+  /** `isAdmin`: there may be no other admin to turn to, so the message leads to a password reset (`url`) instead. */
+  emailChanged: { name: string; company: string; newEmail: string; isAdmin: boolean; url: string };
+  /** `formerRole` and `role` are names in the reader's language. */
+  roleChanged: {
+    name: string;
+    company: string;
+    change: 'adminAdded' | 'adminRemoved' | 'other';
+    formerRole: string;
+    role: string;
+    time: string;
+    url: string;
+  };
   /** `validFor` is already worded, e.g. "3 days" or "3 أيام". */
   invite: { name: string; company: string; url: string; validFor: string };
   resetRequested: { name: string; company: string; url: string };
@@ -117,7 +128,7 @@ const ar: Copy = {
     preheader: `${device} · ${time}`,
     title: 'تسجيل دخول جديد إلى حسابك',
     name,
-    paragraphs: ['تم تسجيل الدخول إلى حسابك من جهاز لم نره من قبل.'],
+    paragraphs: ['بدأت جلسة جديدة في حسابك للتو.'],
     facts: [
       { label: 'الجهاز', value: device },
       { label: 'الوقت', value: time },
@@ -181,14 +192,44 @@ const ar: Copy = {
     ignore: 'إذا كنت أنت من غيّرها، فلا حاجة إلى أي إجراء.',
     company,
   }),
-  emailChanged: ({ name, company, newEmail }) => ({
+  emailChanged: ({ name, company, newEmail, isAdmin, url }) => ({
     subject: 'تم تغيير البريد الإلكتروني لحسابك في HRFlow',
     preheader: 'لم يعد هذا العنوان هو بريد حسابك.',
     title: 'تم تغيير البريد الإلكتروني',
     name,
     paragraphs: ['تم تغيير بريد حسابك، ولن يُستخدم هذا العنوان لتسجيل الدخول بعد الآن.'],
     facts: [{ label: 'العنوان الجديد', value: newEmail }],
-    ignore: 'إذا لم تكن أنت من غيّره، فتواصل مع مدير الشركة فورًا.',
+    ...(isAdmin
+      ? {
+          button: { label: 'إعادة تعيين كلمة المرور', url },
+          ignore: 'إذا لم تكن أنت من غيّره، فأعد تعيين كلمة مرورك الآن.',
+        }
+      : { ignore: 'إذا لم تكن أنت من غيّره، فتواصل مع مدير الشركة فورًا.' }),
+    company,
+  }),
+  roleChanged: ({ name, company, change, formerRole, role, time, url }) => ({
+    subject: {
+      adminAdded: 'أصبحت لديك صلاحيات مدير الشركة في HRFlow',
+      adminRemoved: 'لم تعد لديك صلاحيات مدير الشركة في HRFlow',
+      other: 'تم تغيير دورك في HRFlow',
+    }[change],
+    preheader: `الدور الجديد: ${role}`,
+    title: 'تم تغيير دورك',
+    name,
+    paragraphs: [
+      {
+        adminAdded: `أصبحت لديك صلاحيات مدير الشركة في ${company}: يمكنك إدارة الموظفين والأدوار والإعدادات.`,
+        adminRemoved: `لم تعد لديك صلاحيات مدير الشركة في ${company}.`,
+        other: `تم تغيير دورك في ${company}، وقد تتغير معه الصفحات المتاحة لك.`,
+      }[change],
+    ],
+    facts: [
+      { label: 'الدور السابق', value: formerRole },
+      { label: 'الدور الجديد', value: role },
+      { label: 'الوقت', value: time },
+    ],
+    button: { label: 'افتح HRFlow', url },
+    ignore: 'إذا لم تكن تتوقع هذا التغيير، فتواصل مع مدير الشركة.',
     company,
   }),
   invite: ({ name, company, url, validFor }) => ({
@@ -318,7 +359,7 @@ const en: Copy = {
     preheader: `${device} · ${time}`,
     title: 'New sign-in to your account',
     name,
-    paragraphs: ['Your account was signed in to from a device we have not seen before.'],
+    paragraphs: ['A new session was just started in your account.'],
     facts: [
       { label: 'Device', value: device },
       { label: 'Time', value: time },
@@ -384,7 +425,7 @@ const en: Copy = {
     ignore: 'If you changed it yourself, there is nothing to do.',
     company,
   }),
-  emailChanged: ({ name, company, newEmail }) => ({
+  emailChanged: ({ name, company, newEmail, isAdmin, url }) => ({
     subject: 'Your HRFlow email address was changed',
     preheader: 'This is no longer the address of your account.',
     title: 'Your email address was changed',
@@ -393,7 +434,37 @@ const en: Copy = {
       'The address of your account was changed. This one no longer works for signing in.',
     ],
     facts: [{ label: 'New address', value: newEmail }],
-    ignore: "If it wasn't you, contact your company admin right away.",
+    ...(isAdmin
+      ? {
+          button: { label: 'Reset my password', url },
+          ignore: "If this wasn't you, reset your password now.",
+        }
+      : { ignore: "If it wasn't you, contact your company admin right away." }),
+    company,
+  }),
+  roleChanged: ({ name, company, change, formerRole, role, time, url }) => ({
+    subject: {
+      adminAdded: 'You are now a Company Admin on HRFlow',
+      adminRemoved: 'You are no longer a Company Admin on HRFlow',
+      other: 'Your HRFlow role was changed',
+    }[change],
+    preheader: `New role: ${role}`,
+    title: 'Your role was changed',
+    name,
+    paragraphs: [
+      {
+        adminAdded: `You are now a Company Admin of ${company}: you can manage people, roles and settings.`,
+        adminRemoved: `You are no longer a Company Admin of ${company}.`,
+        other: `Your role at ${company} was changed, so the pages you can open may have changed too.`,
+      }[change],
+    ],
+    facts: [
+      { label: 'Previous role', value: formerRole },
+      { label: 'New role', value: role },
+      { label: 'Time', value: time },
+    ],
+    button: { label: 'Open HRFlow', url },
+    ignore: 'If you did not expect this change, contact your company admin.',
     company,
   }),
   invite: ({ name, company, url, validFor }) => ({
