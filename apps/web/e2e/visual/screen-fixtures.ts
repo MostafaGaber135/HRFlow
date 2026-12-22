@@ -83,7 +83,7 @@ export function sessionUserId(role: RoleKey): string {
   return PEOPLE[role].id;
 }
 
-function sessionFor(role: RoleKey): Session {
+export function sessionFor(role: RoleKey): Session {
   const person = PEOPLE[role];
   return {
     accessToken: 'visual-test-access-token',
