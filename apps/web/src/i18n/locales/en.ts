@@ -812,7 +812,8 @@ export const en = {
     passwordChangedDetail: 'Your other devices were signed out.',
     sessions: 'Signed-in devices',
     unknownDevice: 'Unknown device',
-    lastUsed: 'Last used {{time}}',
+    lastActive: 'Last active {{time}}',
+    activeNow: 'Active now',
     thisDevice: 'This device',
     signOutOthers: 'Sign out of other devices',
     othersSignedOut: 'Other devices were signed out',
@@ -820,7 +821,7 @@ export const en = {
     signOutDeviceNamed: 'Sign out {{device}}',
     deviceSignedOut: 'Device signed out',
     deviceOn: '{{browser}} on {{system}}',
-    firstSignIn: 'Signed in {{time}}',
+    sessionLabel: '{{device}} · signed in {{time}}',
     stepUpTitle: {
       sign_out_others: 'Sign out of other devices',
       sign_out_device: 'Sign out {{device}}',

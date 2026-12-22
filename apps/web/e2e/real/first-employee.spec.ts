@@ -1,8 +1,9 @@
 // A brand-new company adds and invites its first employee, with nothing mocked, even when it has no departments:
 // the admin removes every department in Company settings, adds the first person without one, creates a department
 // from the empty list for the second, and both accept their invites and sign in. Before that, every page opens and
-// several tabs share one session (here, because the server takes only five sign-ups an hour from one address).
-import { type BrowserContext, expect, type Page } from '@playwright/test';
+// several tabs share one session; at the end one of the two is deactivated while using the app. All in one story,
+// because the server takes only five sign-ups an hour from one address.
+import { type Browser, type BrowserContext, expect, type Page } from '@playwright/test';
 import {
   acceptInvite,
   newAccount,
@@ -91,6 +92,31 @@ async function addWithNewDepartment(page: Page, person: Account): Promise<void> 
   await expect(page.getByText(/An invite was sent/)).toBeVisible();
 }
 
+/** F-21: a person at work in the app is deactivated; their very next click ends at the sign-in page. */
+async function deactivationCutsOff(browser: Browser, page: Page, admin: Account, person: Account) {
+  const context = await browser.newContext();
+  await speakEnglish(context);
+  const tab = await context.newPage();
+  await signIn(tab, person);
+  await signIn(page, admin);
+  await page.goto('/admin/employees');
+  const row = page.getByRole('row').filter({ hasText: person.email });
+  await row.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Deactivate' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Deactivate' }).click();
+  await expect(page.getByText('Account deactivated')).toBeVisible();
+  const refused = tab.waitForResponse((response) => response.status() === 401);
+  // No reload: the access token in this tab's memory is still inside its 15 minutes.
+  await tab.getByRole('link', { name: 'My requests' }).first().click();
+  await refused;
+  await expect(tab).toHaveURL(/\/login/);
+  await tab.getByRole('textbox', { name: 'Email' }).fill(person.email);
+  await tab.getByRole('textbox', { name: 'Password', exact: true }).fill(person.password);
+  await tab.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(tab.getByText(/This account is deactivated/)).toBeVisible();
+  await context.close();
+}
+
 test('a brand-new company adds and invites its first employee, with or without departments', async ({
   page,
   browser,
@@ -121,4 +147,5 @@ test('a brand-new company adds and invites its first employee, with or without d
     await expect(tab).toHaveURL(/\/home$/);
     await context.close();
   }
+  await deactivationCutsOff(browser, page, admin, second);
 });

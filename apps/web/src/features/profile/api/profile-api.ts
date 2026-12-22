@@ -24,6 +24,7 @@ const PROFILE_KEY = ['profile'] as const;
 const SESSIONS_KEY = ['active-sessions'] as const;
 const PICTURES_KEY = ['avatars'] as const;
 const SESSIONS_PATH = '/auth/sessions';
+const SESSIONS_REFRESH_MILLISECONDS = 10_000;
 
 export function useProfile() {
   return useQuery({
@@ -57,6 +58,10 @@ export function useActiveSessions() {
   return useQuery({
     queryKey: SESSIONS_KEY,
     queryFn: () => apiRequest(SESSIONS_PATH, { schema: activeSessionListSchema }),
+    // A sign-in elsewhere shows up without a reload: this list is where people look for one they do not know.
+    staleTime: 0,
+    refetchOnWindowFocus: 'always',
+    refetchInterval: SESSIONS_REFRESH_MILLISECONDS,
   });
 }
 

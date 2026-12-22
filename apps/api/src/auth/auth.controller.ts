@@ -68,15 +68,19 @@ export class AuthController {
   ) {}
 
   /** The session's cookies, and the device cookie of a browser that is now known for this person. */
-  private async enter(request: Request, response: Response, started: StartedSession) {
-    const { userId, companyId, familyId } = started.refresh;
+  private async enter(
+    request: Request,
+    response: Response,
+    started: StartedSession,
+    accountCreated = false,
+  ) {
+    const { userId, companyId } = started.refresh;
     const seen = await this.devices.arrive(
       { userId, companyId },
       {
         deviceToken: readCookie(request, AUTH_COOKIE_NAMES.device),
         userAgent: deviceOf(request),
-        familyId,
-        locale: localeOf(request, undefined),
+        accountCreated,
       },
     );
     setDeviceCookie(response, seen.token);
@@ -102,11 +106,12 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<Session> {
-    return this.enter(
-      request,
-      response,
-      await this.registrations.confirm(input, clientIpOf(request), deviceOf(request)),
+    const { started, accountCreated } = await this.registrations.confirm(
+      input,
+      clientIpOf(request),
+      deviceOf(request),
     );
+    return this.enter(request, response, started, accountCreated);
   }
 
   /** Another code for any open challenge: sign-up, password reset or a new address. */

@@ -1,7 +1,6 @@
-// Browsers a person signed in from, and what happens when a new one appears: a "New sign-in to your account" e-mail
-// whose "This wasn't me" link (single-use) ends every session and locks the password until a reset by code.
+// Browsers a person signed in from, and the "New sign-in to your account" e-mail every new session sends, from a known
+// browser too, whose "This wasn't me" link (single-use) ends every session and locks the password until a reset by code.
 import { Injectable } from '@nestjs/common';
-import type { Locale } from '@hrflow/shared';
 import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { MailQueue } from '../mail/mail.queue.js';
@@ -18,17 +17,14 @@ const DEVICE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 export interface SeenDevice {
   /** For the device cookie: the same id again, or a new one. */
   token: string;
-  isNew: boolean;
 }
 
 export interface Arrival {
   /** The id in the browser's device cookie, if any. */
   deviceToken: string | undefined;
   userAgent: string | null;
-  /** The sign-in that has just started; older ones say whether this account was used before. */
-  familyId: string;
-  /** The language of the e-mail: what the person had on screen. */
-  locale: Locale;
+  /** The session that came with creating the account: the welcome e-mail announces that one. */
+  accountCreated?: boolean;
 }
 
 @Injectable()
@@ -39,47 +35,23 @@ export class KnownDevicesService {
     private readonly otp: OtpService,
   ) {}
 
-  /**
-   * Remembers this browser for the person. A browser not seen before sends the new-sign-in e-mail, except on an
-   * account's very first sign-in, which has nobody else to warn about.
-   */
-  async arrive(owner: SessionOwner, arrival: Arrival, alert = true): Promise<SeenDevice> {
+  /** Remembers this browser for the person and tells them about the new session. */
+  async arrive(owner: SessionOwner, arrival: Arrival): Promise<SeenDevice> {
     const known = arrival.deviceToken && DEVICE_TOKEN.test(arrival.deviceToken);
     const token = known && arrival.deviceToken ? arrival.deviceToken : newOpaqueToken();
     const deviceHash = digestOf(token);
     const { userId, companyId } = owner;
-    const now = new Date();
-    const seen = await this.prisma.knownDevice.findUnique({
+    const device = await this.prisma.knownDevice.upsert({
       where: { userId_deviceHash: { userId, deviceHash } },
+      update: { lastSeenAt: new Date(), userAgent: arrival.userAgent },
+      create: { companyId, userId, deviceHash, userAgent: arrival.userAgent },
       select: { id: true },
     });
-    if (seen) {
-      await this.prisma.knownDevice.update({
-        where: { id: seen.id },
-        data: { lastSeenAt: now, userAgent: arrival.userAgent },
-      });
-      return { token, isNew: false };
-    }
-    const usedBefore = await this.usedBefore(userId, arrival.familyId);
-    const device = await this.prisma.knownDevice.create({
-      data: { companyId, userId, deviceHash, userAgent: arrival.userAgent },
-      select: { id: true },
-    });
-    if (alert && usedBefore) await this.warn(owner, device.id, arrival.locale);
-    return { token, isNew: true };
+    if (!arrival.accountCreated) await this.warn(owner, device.id);
+    return { token };
   }
 
-  /** Any other sign-in or known browser before this one. */
-  private async usedBefore(userId: string, familyId: string): Promise<boolean> {
-    const devices = await this.prisma.knownDevice.count({ where: { userId } });
-    if (devices > 0) return true;
-    const sessions = await this.prisma.refreshToken.count({
-      where: { userId, familyId: { not: familyId } },
-    });
-    return sessions > 0;
-  }
-
-  private async warn(owner: SessionOwner, deviceId: string, locale: Locale): Promise<void> {
+  private async warn(owner: SessionOwner, deviceId: string): Promise<void> {
     const alert = await this.prisma.signInAlert.create({
       data: {
         ...owner,
@@ -89,7 +61,7 @@ export class KnownDevicesService {
       select: { id: true },
     });
     await this.mails.addQuietly([
-      { kind: 'account', type: 'newSignIn', userId: owner.userId, alertId: alert.id, locale },
+      { kind: 'account', type: 'newSignIn', userId: owner.userId, alertId: alert.id },
     ]);
   }
 
