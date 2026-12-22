@@ -14,6 +14,7 @@ import {
   summaryOf,
   todayAttendance,
 } from './attendance-fixtures';
+import { SAMPLE_AUDIT_ACTORS, sampleAudit } from './audit-fixtures';
 import { codeFlowResponse } from './account-fixtures';
 import {
   AHMED_BALANCES,
@@ -195,6 +196,9 @@ function administrationResponse(route: Route, path: string, role: RoleKey) {
   }
   if (role !== 'admin') return undefined;
   if (path === '/api/company/settings') return json(route, 200, SAMPLE_SETTINGS);
+  if (path === '/api/audit')
+    return json(route, 200, sampleAudit(new URL(route.request().url()).searchParams));
+  if (path === '/api/audit/actors') return json(route, 200, SAMPLE_AUDIT_ACTORS);
   if (path === '/api/roles') return json(route, 200, SAMPLE_ROLES);
   if (path === '/api/employees') return json(route, 200, SAMPLE_EMPLOYEE_LIST);
   if (path === '/api/employees/form-options') return json(route, 200, SAMPLE_FORM_OPTIONS);

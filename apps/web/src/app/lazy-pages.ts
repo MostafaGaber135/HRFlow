@@ -78,3 +78,7 @@ export const CompanySettingsPage = lazyRouteComponent(
   () => import('@/features/settings/pages/company-settings-page'),
   'CompanySettingsPage',
 );
+export const AuditPage = lazyRouteComponent(
+  () => import('@/features/audit/pages/audit-page'),
+  'AuditPage',
+);

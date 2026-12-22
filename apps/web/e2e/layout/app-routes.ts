@@ -18,5 +18,6 @@ export const APP_ROUTES: readonly { path: string; role: RoleKey }[] = [
   { path: '/admin/employees', role: 'admin' },
   { path: '/admin/roles', role: 'admin' },
   { path: '/admin/settings', role: 'admin' },
+  { path: '/admin/audit', role: 'admin' },
   { path: '/profile', role: 'employee' },
 ];

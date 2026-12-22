@@ -33,7 +33,7 @@ describe('navigationFor', () => {
   it('gives a company admin every screen', () => {
     expect(labels(DEFAULT_ROLE_PERMISSIONS.admin)).toEqual([
       ['groupOverview', [...TEAM, ...SELF]],
-      ['groupAdministration', ['employees', 'roles', 'settings']],
+      ['groupAdministration', ['employees', 'roles', 'settings', 'audit']],
     ]);
     expect(homePathFor(DEFAULT_ROLE_PERMISSIONS.admin)).toBe('/dashboard');
   });
@@ -46,6 +46,11 @@ describe('navigationFor', () => {
   it.each(['co.set', 'lv.pol'] as const)('shows Company settings to anyone with %s', (key) => {
     expect(labels([key])).toEqual([['groupAdministration', ['settings']]]);
     expect(permissionsForPath('/admin/settings')).toContain(key);
+  });
+
+  it('BUG-F5 shows the activity log to anyone with audit.view', () => {
+    expect(labels(['audit.view'])).toEqual([['groupAdministration', ['audit']]]);
+    expect(homePathFor(['audit.view'])).toBe('/admin/audit');
   });
 
   it('shows Request leave to anyone with lv.req, whatever else they hold', () => {

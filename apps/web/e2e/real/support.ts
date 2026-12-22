@@ -196,6 +196,7 @@ export const ADMIN_PAGES = [
   '/admin/employees',
   '/admin/roles',
   '/admin/settings',
+  '/admin/audit',
   '/home',
   '/leave/new',
   '/requests',

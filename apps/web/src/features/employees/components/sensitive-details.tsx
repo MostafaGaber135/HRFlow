@@ -8,7 +8,7 @@ import {
 } from '@hrflow/shared';
 import { ShieldCheck } from 'lucide-react';
 import { Controller, useForm, type Control, type UseFormReturn } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
 import { Field } from '@/components/ui/field';
@@ -17,6 +17,7 @@ import { Note } from '@/components/ui/note';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
+import { AuditLink } from '@/features/audit/components/audit-link';
 import { useErrorText } from '@/lib/use-error-text';
 import { useEmployeeSensitive, useSaveEmployeeSensitive } from '../api/employee-leave-api';
 import { EmployeesError } from './employees-table';
@@ -183,7 +184,7 @@ export function SensitiveDetails({ employeeId }: { employeeId: string }) {
         {t('sensitive.title')}
       </h3>
       <Note tone="info" icon={ShieldCheck}>
-        {t('sensitive.privacy')}
+        <Trans t={t} i18nKey="sensitive.privacy" components={{ a: <AuditLink /> }} />
       </Note>
       {query.isSuccess ? (
         <SensitiveForm employeeId={employeeId} saved={query.data} />
