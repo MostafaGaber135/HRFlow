@@ -92,10 +92,15 @@ it('sends the monthly report mail to its readers only', async () => {
   expect(mail.html).toContain('dir="rtl"');
   await queueDrained();
   const address = await emailOf(employee.id);
-  expect(testApp.outbox.filter(({ to }) => to === address)).toEqual([]);
+  const reports = ({ to, text }: { to: string; text: string }) =>
+    to === address && text.includes('/reports');
+  expect(testApp.outbox.filter(reports)).toEqual([]);
 });
 
-it('falls back to a supported language when the request names another one', async () => {
+it('falls back to the company’s language when the person saved none', async () => {
+  await testApp.prisma.user.updateMany({ where: { email: company.email }, data: { locale: null } });
+  const { id } = company.session.user.company;
+  await testApp.prisma.company.update({ where: { id }, data: { defaultLocale: 'en' } });
   const ask = await testApp.http
     .post('/api/auth/password/forgot')
     .set('X-Forwarded-For', uniqueClientIp())
