@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { notify } from '@/components/ui/toast';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useDecideLeave, type LeaveDecision } from '../api/leave-api';
 
 interface DecidableRequest {
@@ -23,6 +23,7 @@ export interface LastActed {
 
 export function useDecision(request: DecidableRequest, lastActed?: LastActed) {
   const { t } = useTranslation(['leave', 'errors']);
+  const errorText = useErrorText();
   const { locale } = useLocale();
   const decide = useDecideLeave();
   const [comment, setComment] = useState('');
@@ -41,7 +42,7 @@ export function useDecision(request: DecidableRequest, lastActed?: LastActed) {
       else notify.warning(t('rejectedToast'), detail);
     };
     const onError = (failure: Error) => {
-      notify.danger(t(`errors:${errorKey(failure)}`));
+      notify.danger(errorText(failure));
     };
     decide.mutate({ id: request.id, outcome, comment }, { onSuccess, onError });
   };

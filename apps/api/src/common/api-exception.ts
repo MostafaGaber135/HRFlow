@@ -6,6 +6,7 @@ import type { ApiErrorCode } from '@hrflow/shared';
 const STATUS_BY_CODE: Record<ApiErrorCode, HttpStatus> = {
   VALIDATION_FAILED: HttpStatus.BAD_REQUEST,
   INVALID_CREDENTIALS: HttpStatus.UNAUTHORIZED,
+  ACCOUNT_DEACTIVATED: HttpStatus.FORBIDDEN,
   ACCOUNT_LOCKED: HttpStatus.TOO_MANY_REQUESTS,
   RATE_LIMITED: HttpStatus.TOO_MANY_REQUESTS,
   EMAIL_TAKEN: HttpStatus.CONFLICT,
@@ -57,6 +58,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, HttpStatus> = {
 const MESSAGE_BY_CODE: Record<ApiErrorCode, string> = {
   VALIDATION_FAILED: 'The request is not valid.',
   INVALID_CREDENTIALS: 'Email or password is incorrect.',
+  ACCOUNT_DEACTIVATED: 'This account is deactivated. Contact your company admin.',
   ACCOUNT_LOCKED: 'Too many failed attempts. Try again later.',
   RATE_LIMITED: 'Too many requests. Try again later.',
   EMAIL_TAKEN: 'An account with this email already exists.',
@@ -119,7 +121,7 @@ export class ApiException extends HttpException {
   constructor(
     readonly code: ApiErrorCode,
     readonly fields?: Record<string, string>,
-    /** Seconds the client should wait (RATE_LIMITED, ACCOUNT_LOCKED); sent as Retry-After. */
+    /** Seconds the client should wait (RATE_LIMITED, ACCOUNT_LOCKED); sent in the body and as Retry-After. */
     readonly retryAfterSeconds?: number,
   ) {
     super(messageOf(code), statusOf(code));

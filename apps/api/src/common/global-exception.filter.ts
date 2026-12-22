@@ -13,6 +13,9 @@ import type { Response } from 'express';
 import { ApiException, messageOf, statusOf } from './api-exception.js';
 
 const FIRST_SERVER_ERROR_STATUS = 500;
+const TOO_MANY_REQUESTS: number = HttpStatus.TOO_MANY_REQUESTS;
+/** For a 429 that did not come from our own limiter and so names no wait. */
+const DEFAULT_RETRY_SECONDS = 60;
 
 const CODE_BY_HTTP_STATUS: Partial<Record<number, ApiErrorCode>> = {
   [HttpStatus.BAD_REQUEST]: 'VALIDATION_FAILED',
@@ -24,6 +27,11 @@ const CODE_BY_HTTP_STATUS: Partial<Record<number, ApiErrorCode>> = {
   [HttpStatus.TOO_MANY_REQUESTS]: 'RATE_LIMITED',
 };
 
+interface ApiFailure {
+  status: number;
+  body: ApiError;
+}
+
 /** Body-parser errors (malformed JSON, too large) carry an HTTP status but are not HttpExceptions. */
 function statusOfParserError(exception: unknown): number | undefined {
   if (typeof exception !== 'object' || exception === null || !('status' in exception))
@@ -32,21 +40,24 @@ function statusOfParserError(exception: unknown): number | undefined {
   return typeof status === 'number' ? status : undefined;
 }
 
-export function toApiError(exception: unknown): {
-  status: number;
-  body: ApiError;
-  retryAfter?: number;
-} {
+/** Every 429 says how long to wait, at least one second. */
+function withWait(status: number, body: ApiError, retryAfterSeconds?: number): ApiFailure {
+  if (status !== TOO_MANY_REQUESTS) return { status, body };
+  const wait = Math.max(1, Math.ceil(retryAfterSeconds ?? DEFAULT_RETRY_SECONDS));
+  return { status, body: { ...body, retryAfterSeconds: wait } };
+}
+
+export function toApiError(exception: unknown): ApiFailure {
   if (exception instanceof ApiException) {
     const body: ApiError = { error: messageOf(exception.code), code: exception.code };
     if (exception.fields) body.fields = exception.fields;
-    return { status: statusOf(exception.code), body, retryAfter: exception.retryAfterSeconds };
+    return withWait(statusOf(exception.code), body, exception.retryAfterSeconds);
   }
   const status =
     exception instanceof HttpException ? exception.getStatus() : statusOfParserError(exception);
   const code = status === undefined ? undefined : CODE_BY_HTTP_STATUS[status];
   if (status !== undefined && code) {
-    return { status, body: { error: messageOf(code), code } };
+    return withWait(status, { error: messageOf(code), code });
   }
   return {
     status: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -60,11 +71,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
-    const { status, body, retryAfter } = toApiError(exception);
+    const { status, body } = toApiError(exception);
     if (status >= FIRST_SERVER_ERROR_STATUS) {
       this.logger.error(exception instanceof Error ? exception.stack : String(exception));
     }
-    if (retryAfter !== undefined) response.setHeader('Retry-After', String(retryAfter));
+    if (body.retryAfterSeconds !== undefined)
+      response.setHeader('Retry-After', String(body.retryAfterSeconds));
     response.status(status).json(body);
   }
 }

@@ -13,6 +13,7 @@ import { AuthController } from './auth.controller.js';
 import { CsrfGuard } from './csrf.guard.js';
 import { KnownDevicesService } from './known-devices.service.js';
 import { PasswordChangeService } from './password-change.service.js';
+import { StepUpAttempts } from './step-up-attempts.js';
 import { PasswordHasher } from './password-hasher.js';
 import { RefreshTokenService } from './refresh-token.service.js';
 import { RegistrationService } from './registration.service.js';
@@ -34,6 +35,7 @@ import { StepUpService } from './step-up.service.js';
     RegistrationService,
     ActiveSessionsService,
     PasswordChangeService,
+    StepUpAttempts,
     StepUpService,
     KnownDevicesService,
     CsrfGuard,

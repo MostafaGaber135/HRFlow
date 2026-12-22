@@ -9,7 +9,7 @@ import {
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { notify } from '@/components/ui/toast';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useSaveCompanySettings } from '../api/settings-api';
 
 export type SettingsForm = UseFormReturn<UpdateCompanySettings>;
@@ -31,6 +31,7 @@ function toFormValues({ workplace, leavePolicy }: CompanySettings): UpdateCompan
 
 export function useSettingsForm(settings: CompanySettings) {
   const { t } = useTranslation(['settings', 'errors']);
+  const errorText = useErrorText();
   const save = useSaveCompanySettings();
   const form: SettingsForm = useForm<UpdateCompanySettings>({
     resolver: zodResolver(updateCompanySettingsSchema),
@@ -43,7 +44,7 @@ export function useSettingsForm(settings: CompanySettings) {
         notify.success(t('saved'), t('savedDetail'));
       },
       onError: (error) => {
-        notify.danger(t(`errors:${errorKey(error)}`));
+        notify.danger(errorText(error));
       },
     });
   });

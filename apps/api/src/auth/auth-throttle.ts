@@ -1,5 +1,6 @@
 // Brute-force limits for the auth endpoints and the keys they count under. Emails are hashed before they
 // become Redis keys, so no address is stored in Redis.
+import type { StepUpAction } from '@hrflow/shared';
 import type { RateRule } from '../security/rate-limiter.js';
 import { digestOf } from './token-hash.js';
 
@@ -16,8 +17,8 @@ export const AUTH_RATE_RULES = {
   signUpPerIp: { limit: 5, windowSeconds: HOUR },
   refreshPerIp: { limit: 600, windowSeconds: MINUTE },
   passwordResetPerIp: { limit: 20, windowSeconds: 15 * MINUTE },
-  /** Wrong "current password" answers on the profile page. */
-  passwordChecksPerUser: { limit: 5, windowSeconds: 15 * MINUTE },
+  /** Wrong passwords and wrong codes for one sensitive change; right answers are not counted. */
+  stepUpFailuresPerAction: { limit: 5, windowSeconds: 15 * MINUTE },
   avatarUploadsPerUser: { limit: 20, windowSeconds: HOUR },
   /** Reset messages an admin sends to one employee. */
   adminLinksPerUser: { limit: 5, windowSeconds: HOUR },
@@ -36,7 +37,7 @@ export const throttleKeys = {
   signUpIp: (ip: string) => `sign-up:ip:${ip}`,
   refreshIp: (ip: string) => `refresh:ip:${ip}`,
   resetIp: (ip: string) => `password-reset:ip:${ip}`,
-  passwordCheck: (userId: string) => `password-check:user:${userId}`,
+  stepUpFailures: (userId: string, action: StepUpAction) => `step-up:failures:${action}:${userId}`,
   avatarUpload: (userId: string) => `avatar:user:${userId}`,
   adminLink: (userId: string) => `admin-link:user:${userId}`,
   inviteIp: (ip: string) => `invite:ip:${ip}`,

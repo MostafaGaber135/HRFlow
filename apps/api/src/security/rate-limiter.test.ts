@@ -33,4 +33,15 @@ describe('RateLimiter', () => {
     await limiter.reset('k');
     expect((await limiter.isBlocked('k', RULE)).allowed).toBe(true);
   });
+
+  it('forgives a counted attempt, but only while its window is open', async () => {
+    const { limiter, advanceSeconds } = limiterWithClock();
+    for (let attempt = 0; attempt < RULE.limit; attempt += 1) await limiter.hit('k', RULE);
+    await limiter.forgive('k');
+    expect((await limiter.hit('k', RULE)).allowed).toBe(true);
+    advanceSeconds(RULE.windowSeconds);
+    await limiter.forgive('k');
+    for (let attempt = 0; attempt < RULE.limit; attempt += 1) await limiter.hit('k', RULE);
+    expect((await limiter.hit('k', RULE)).allowed).toBe(false);
+  });
 });

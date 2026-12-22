@@ -5,6 +5,8 @@ import { z } from 'zod';
 export const API_ERROR_CODES = [
   'VALIDATION_FAILED',
   'INVALID_CREDENTIALS',
+  /** The right password for an account an admin deactivated. A wrong one stays INVALID_CREDENTIALS. */
+  'ACCOUNT_DEACTIVATED',
   'ACCOUNT_LOCKED',
   'RATE_LIMITED',
   'EMAIL_TAKEN',
@@ -64,5 +66,7 @@ export const apiErrorSchema = z.object({
   code: apiErrorCodeSchema,
   /** Field-level problems, only for VALIDATION_FAILED. Messages are codes, never echoed input. */
   fields: z.record(z.string(), z.string()).optional(),
+  /** On every 429 (RATE_LIMITED, ACCOUNT_LOCKED): the real wait, the same number as the Retry-After header. */
+  retryAfterSeconds: z.number().int().positive().optional(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;

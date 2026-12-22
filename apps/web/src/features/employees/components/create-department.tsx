@@ -8,10 +8,11 @@ import { notify } from '@/components/ui/toast';
 import { useCan } from '@/features/authorization/can';
 import { useAddDepartment } from '@/features/settings/api/departments-api';
 import { DepartmentNameFields } from '@/features/settings/components/department-name-fields';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 
 export function CreateDepartment({ onCreated }: { onCreated: (id: string) => void }) {
   const { t } = useTranslation(['common', 'errors']);
+  const errorText = useErrorText();
   const allowed = useCan('co.set');
   const [open, setOpen] = useState(false);
   const add = useAddDepartment();
@@ -41,7 +42,7 @@ export function CreateDepartment({ onCreated }: { onCreated: (id: string) => voi
             notify.success(t('departmentCreated'));
             onCreated(department.id);
           },
-          (error: unknown) => notify.danger(t(`errors:${errorKey(error)}`)),
+          (error: unknown) => notify.danger(errorText(error)),
         );
       }}
     />

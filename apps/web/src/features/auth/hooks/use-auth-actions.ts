@@ -3,11 +3,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { OtpCheckInput, Session } from '@hrflow/shared';
-import { useTranslation } from 'react-i18next';
 import { homePathFor } from '@/features/shell/navigation';
 import { notify } from '@/components/ui/toast';
 import { ApiRequestError } from '@/lib/api-client';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { signOut, verifyEmail } from '../api/auth-api';
 import { safeRedirectPath } from '../redirect';
 import { useSessionStore } from '../session-store';
@@ -43,7 +42,7 @@ function mayStillBeSignedIn(error: unknown): boolean {
 }
 
 export function useSignOut() {
-  const { t } = useTranslation('errors');
+  const errorText = useErrorText();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const clearSession = useSessionStore((state) => state.clearSession);
@@ -51,7 +50,7 @@ export function useSignOut() {
     mutationFn: signOut,
     onSettled: (_data, error) => {
       if (mayStillBeSignedIn(error)) {
-        notify.danger(t(errorKey(error)));
+        notify.danger(errorText(error));
         return;
       }
       clearSession();

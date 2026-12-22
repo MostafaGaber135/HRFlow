@@ -17,6 +17,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { notify } from '@/components/ui/toast';
 import { SERVER_ERROR_TYPE, fieldMessage } from '@/features/auth/field-message';
 import { errorKey, type ErrorCopyKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useCreateLeave } from '../api/leave-api';
 import { documentRule, periodProblem, type PickedPeriod } from './leave-period';
 
@@ -95,6 +96,7 @@ function useLeaveFields() {
 
 export function useLeaveForm(options: LeaveFormOptions) {
   const { t } = useTranslation(['leave', 'errors']);
+  const errorText = useErrorText();
   const { locale } = useLocale();
   const { form, ...fields } = useLeaveFields();
   const attachment = useAttachment();
@@ -108,7 +110,9 @@ export function useLeaveForm(options: LeaveFormOptions) {
     else notify.danger(t(`errors:${key}`));
   };
   const onError = (error: Error) => {
-    showProblem(errorKey(error));
+    const key = errorKey(error);
+    if (PERIOD_ERRORS.includes(key) || FILE_ERRORS.includes(key)) showProblem(key);
+    else notify.danger(errorText(error));
   };
   const send = form.handleSubmit((input) => {
     const problem = periodProblem(input.type, input, options);

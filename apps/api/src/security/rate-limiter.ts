@@ -19,10 +19,15 @@ export interface RateLimiterStore {
   /** Adds one to the key and returns the new count and the seconds left in its window. */
   increment(key: string, windowSeconds: number): Promise<{ count: number; secondsLeft: number }>;
   peek(key: string): Promise<{ count: number; secondsLeft: number }>;
+  /** Takes one back from a window that is still open. */
+  decrement(key: string): Promise<void>;
   reset(key: string): Promise<void>;
 }
 
 const KEY_PREFIX = 'hrflow:rate:';
+/** In one step, so a window that ends in between is not brought back without an end. */
+const DECREMENT_IF_OPEN =
+  "if redis.call('EXISTS', KEYS[1]) == 1 then redis.call('DECR', KEYS[1]) end";
 
 @Injectable()
 export class RedisRateLimiterStore implements RateLimiterStore {
@@ -42,6 +47,10 @@ export class RedisRateLimiterStore implements RateLimiterStore {
     const fullKey = KEY_PREFIX + key;
     const [count, ttl] = await Promise.all([this.redis.get(fullKey), this.redis.ttl(fullKey)]);
     return { count: Number(count ?? 0), secondsLeft: Math.max(ttl, 0) };
+  }
+
+  async decrement(key: string) {
+    await this.redis.eval(DECREMENT_IF_OPEN, 1, KEY_PREFIX + key);
   }
 
   async reset(key: string) {
@@ -64,6 +73,11 @@ export class RateLimiter {
   async isBlocked(key: string, rule: RateRule): Promise<RateDecision> {
     const { count, secondsLeft } = await this.store.peek(key);
     return { allowed: count < rule.limit, retryAfterSeconds: secondsLeft };
+  }
+
+  /** Forgets one `hit`, for limits that count failures only: counting first keeps parallel guesses in line. */
+  async forgive(key: string): Promise<void> {
+    await this.store.decrement(key);
   }
 
   async reset(key: string): Promise<void> {

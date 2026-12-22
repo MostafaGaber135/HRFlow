@@ -38,6 +38,12 @@ export class MemoryRateLimiterStore implements RateLimiterStore {
     });
   }
 
+  decrement(key: string) {
+    const window = this.live(key);
+    if (window) window.count -= 1;
+    return Promise.resolve();
+  }
+
   reset(key: string) {
     this.windows.delete(key);
     return Promise.resolve();

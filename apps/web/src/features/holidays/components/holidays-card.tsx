@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
 import { SettingsCard } from '@/features/settings/components/settings-card';
 import { formatIsoDate, weekdayName } from '@/lib/calendar-format';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import {
   useAddHoliday,
   useAddOfficialHolidays,
@@ -29,8 +29,8 @@ import { HolidayFields, type HolidayDraft } from './holiday-fields';
 import { HolidayImport } from './holiday-import';
 
 function useFailure() {
-  const { t } = useTranslation('errors');
-  return (error: unknown) => notify.danger(t(errorKey(error)));
+  const errorText = useErrorText();
+  return (error: unknown) => notify.danger(errorText(error));
 }
 
 function YearSwitch({ year, onChange }: { year: number; onChange: (year: number) => void }) {

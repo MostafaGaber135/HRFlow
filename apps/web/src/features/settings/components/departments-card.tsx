@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import {
   useAddDepartment,
   useDeleteDepartment,
@@ -21,8 +21,8 @@ import { DepartmentNameFields } from './department-name-fields';
 import { SettingsCard } from './settings-card';
 
 function useFailure() {
-  const { t } = useTranslation('errors');
-  return (error: unknown) => notify.danger(t(errorKey(error)));
+  const errorText = useErrorText();
+  return (error: unknown) => notify.danger(errorText(error));
 }
 
 /** People still in the department are left without one: the dialog has just said so. */

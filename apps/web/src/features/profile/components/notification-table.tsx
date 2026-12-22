@@ -11,7 +11,7 @@ import { Switch } from '@/components/ui/checkbox';
 import { notify } from '@/components/ui/toast';
 import { canAny } from '@/features/authorization/can';
 import { useSignedInUser } from '@/features/shell/hooks/use-signed-in-user';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { useSavePreferences } from '../api/profile-api';
 
 const TOPIC_PERMISSIONS: Record<NotificationTopic, readonly PermissionKey[]> = {
@@ -59,6 +59,7 @@ function TopicRow({ topic, channels, disabled, onChange }: TopicRowProps) {
 /** Shows a choice at once, and returns to the stored one if it could not be saved. */
 function useNotificationChoices(saved: NotificationPreferences) {
   const { t } = useTranslation(['profile', 'errors']);
+  const errorText = useErrorText();
   const save = useSavePreferences();
   const shown = (save.isPending ? save.variables.notifications : undefined) ?? saved;
   const change = (topic: NotificationTopic, channel: Channel, on: boolean) => {
@@ -67,7 +68,7 @@ function useNotificationChoices(saved: NotificationPreferences) {
       { notifications },
       {
         onSuccess: () => notify.success(t('choiceSaved')),
-        onError: (error) => notify.danger(t(`errors:${errorKey(error)}`)),
+        onError: (error) => notify.danger(errorText(error)),
       },
     );
   };

@@ -29,7 +29,7 @@ export class EmailChangeService {
     locale: Locale,
     clientIp: string,
   ): Promise<OtpChallenge> {
-    await this.passwords.assertCurrent(actor, currentPassword);
+    await this.passwords.assertCurrent(actor, currentPassword, 'change_email');
     // A code from the current mailbox first: the password alone must not move the account to another address.
     await this.stepUp.verify(actor, 'change_email', stepUp, clientIp);
     const challenge = await this.otp.open(
