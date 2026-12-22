@@ -10,7 +10,7 @@ import {
   type ReportQuery,
 } from '@hrflow/shared';
 import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.js';
-import { RequirePermissions } from '../authorization/authorization-policy.js';
+import { RequireReport } from '../authorization/authorization-policy.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { ReportsService } from './reports.service.js';
 
@@ -24,7 +24,7 @@ export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 
   @Get()
-  @RequirePermissions('rp.view')
+  @RequireReport('attendance')
   attendance(
     @Query(new ZodValidationPipe(reportQuerySchema)) query: ReportQuery,
   ): Promise<AttendanceReport> {
@@ -32,7 +32,7 @@ export class ReportsController {
   }
 
   @Get('export')
-  @RequirePermissions('rp.view', 'rp.export')
+  @RequireReport('attendanceExport')
   async export(
     @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(reportExportQuerySchema)) query: ReportExportQuery,

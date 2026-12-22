@@ -18,7 +18,7 @@ import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ResponsiveTable, TableCell, TableHead, TableRow, TableWrap } from '@/components/ui/table';
 import { notify } from '@/components/ui/toast';
-import { useCan } from '@/features/authorization/can';
+import { useCanOpenReport } from '@/features/authorization/can';
 import { formatIsoDate } from '@/lib/calendar-format';
 import { useErrorText } from '@/lib/use-error-text';
 import {
@@ -120,7 +120,7 @@ function BalanceFilters({
   year,
 }: FilterProps & { year: number | undefined }) {
   const { t } = useTranslation('reports');
-  const canExport = useCan('rp.export');
+  const canExport = useCanOpenReport('leaveBalancesExport');
   return (
     <div className="flex flex-wrap items-end gap-3 px-5 pb-3.5 max-phone:px-4">
       <DepartmentFilter filters={filters} departments={departments} onChange={onChange} />

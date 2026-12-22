@@ -33,6 +33,7 @@ export * from './otp.js';
 export * from './password-rules.js';
 export * from './phone.js';
 export * from './profile.js';
+export * from './report-access.js';
 export * from './reports.js';
 export * from './invites.js';
 export * from './holidays.js';

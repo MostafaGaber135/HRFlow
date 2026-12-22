@@ -1,9 +1,10 @@
 // Reports against a mocked API: the filters reach the server, the same figures show as a chart or as tables, and
 // an export downloads the server's file for the filters on screen. Employees cannot open the page.
 import { expect, test, type Page } from '@playwright/test';
-import { DEFAULT_DEPARTMENTS } from '@hrflow/shared';
+import { DEFAULT_DEPARTMENTS, type PermissionKey } from '@hrflow/shared';
 import { departmentId } from '../visual/employee-fixtures';
-import { mockApi } from '../visual/screen-fixtures';
+import { sampleReport } from '../visual/report-fixtures';
+import { mockApi, sessionFor } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
 import { listField, pick } from './pick';
 
@@ -67,4 +68,40 @@ test('an employee is kept out of reports', async ({ page }) => {
   await prepareApp(page, EN_LIGHT);
   await page.goto('/reports');
   await expect(page).toHaveURL(/\/home$/);
+});
+
+/** Reports as an employee whose role was given these extra permissions. */
+async function openAsEmployeeWith(page: Page, extra: PermissionKey[]): Promise<string[]> {
+  await mockApi(page, 'employee');
+  await page.route('**/api/auth/refresh', async (route) => {
+    const session = sessionFor('employee');
+    session.user.permissions.push(...extra);
+    await route.fulfill({ json: session });
+  });
+  await page.route('**/api/reports/attendance?*', (route) =>
+    route.fulfill({ json: sampleReport(30) }),
+  );
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  await prepareApp(page, EN_LIGHT);
+  await page.goto('/reports');
+  await page.getByRole('group', { name: 'Attendance rate trend' }).waitFor();
+  await expect(page.getByRole('heading', { name: 'Upcoming holidays' })).toBeVisible();
+  return asked;
+}
+
+test('BUG-F4 an employee with "View reports" sees only what the API serves, and no error card', async ({
+  page,
+}) => {
+  const asked = await openAsEmployeeWith(page, ['rp.view']);
+  await expect(page.getByText(/Leave balances/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /PDF|Excel/ })).toHaveCount(0);
+  await expect(page.getByText("Couldn't load the report")).toHaveCount(0);
+  expect(asked).not.toContain('/api/reports/leave-balances');
+});
+
+test('BUG-F4 the leave balances appear with a leave permission', async ({ page }) => {
+  const asked = await openAsEmployeeWith(page, ['rp.view', 'lv.team']);
+  await expect(page.getByText(/Leave balances/).first()).toBeVisible();
+  expect(asked).toContain('/api/reports/leave-balances');
 });
