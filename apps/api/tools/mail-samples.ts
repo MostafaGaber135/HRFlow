@@ -89,6 +89,7 @@ export function mailSamples(locale: Locale, webAppUrl: string): MailData {
   };
   return {
     ...codeSamples(name),
+    addAttempt: { name },
     accountExists: { name, url: page('/login') },
     ...securitySamples(arabic, person, page),
     ...accountSamples(arabic, person, page),

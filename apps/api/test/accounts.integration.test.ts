@@ -114,10 +114,14 @@ describe('forgot password', () => {
     expect(JSON.stringify(rows)).not.toContain(token);
   });
 
-  it('writes to the person in the language of the page, not of the browser', async () => {
+  it('writes to the person in their saved language, not the one of the page or the browser', async () => {
+    const speak = (locale: 'ar' | 'en') =>
+      testApp.prisma.user.update({ where: { email: company.email }, data: { locale } });
+    await speak('ar');
     const ask = testApp.http.post('/api/auth/password/forgot').set('Accept-Language', 'en-US');
-    await ask.send({ email: company.email, locale: 'ar' }).expect(202);
+    await ask.send({ email: company.email, locale: 'en' }).expect(202);
     expect((await mailTo(testApp, company.email, /رمز/)).html).toContain('lang="ar"');
+    await speak('en');
   });
 });
 

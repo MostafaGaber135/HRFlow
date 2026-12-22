@@ -32,6 +32,7 @@ import { assertOwnerKept } from './company-owner.js';
 import { auditEmployee } from './employee-audit.js';
 import { EmployeeInvites } from './employee-invites.js';
 import { EMPLOYEE_ROW_SELECT, toEmployeeRow } from './employee-mapper.js';
+import { ForeignAddressService, Rehearsed, rehearsalAddress } from './foreign-address.service.js';
 
 /** New accounts get an unguessable password nobody knows; the person chooses their own from the invite. */
 const UNUSABLE_PASSWORD_BYTES = 32;
@@ -100,6 +101,7 @@ export class EmployeesService {
     private readonly mails: MailQueue,
     private readonly limiter: RateLimiter,
     private readonly invites: EmployeeInvites,
+    private readonly addresses: ForeignAddressService,
   ) {}
 
   async list(query: EmployeeListQuery, viewer: AuthenticatedUser): Promise<EmployeeList> {
@@ -137,67 +139,121 @@ export class EmployeesService {
     };
   }
 
-  async create(input: EmployeeInput, actor: AuthenticatedUser): Promise<EmployeeRow> {
+  /** An address of another company's person gets the same answer, but nobody is added (BUG-F2, docs/SECURITY.md). */
+  async create(
+    input: EmployeeInput,
+    actor: AuthenticatedUser,
+    clientIp: string,
+  ): Promise<EmployeeRow> {
     await this.assertReferences(input, actor);
+    await this.addresses.countInvite(actor, clientIp);
     const passwordHash = await this.hasher.hash(
       randomBytes(UNUSABLE_PASSWORD_BYTES).toString('base64url'),
     );
-    const companyId = requireCompanyId();
     try {
-      const row = await this.tenant.db.$transaction(async (tx) => {
-        const created = await tx.user.create({
-          data: {
-            ...{ companyId, passwordHash, awaitingPassword: true },
-            inviteExpiresAt: this.invites.expiry(),
-            ...storedFields(input),
-            locale: input.locale ?? (await this.languageOf(tx, actor.id)),
-          },
-          select: EMPLOYEE_ROW_SELECT,
-        });
-        const row = toEmployeeRow(created);
-        await this.audit(tx, actor, 'employee.created', row.id, null, auditView(row));
-        await notifyAboutJoiners(tx, actor.id, this.clock.now());
-        return row;
-      });
+      const row = await this.tenant.db.$transaction((tx) =>
+        this.insert(tx, input, passwordHash, actor),
+      );
       await this.mails.addQuietly([{ kind: 'account', type: 'invite', userId: row.id }]);
       return row;
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ApiException('EMAIL_TAKEN');
+      if (!isUniqueViolation(error)) throw error;
+      const holder = await this.addresses.holderElsewhere(actor, input.email);
+      if (!holder) throw new ApiException('EMAIL_TAKEN');
+      const row = await this.rehearse((tx) =>
+        this.insert(tx, { ...input, email: rehearsalAddress() }, passwordHash, actor),
+      );
+      await this.addresses.report(actor, holder, input.email);
+      return { ...row, email: input.email };
+    }
+  }
+
+  private async insert(
+    tx: TenantTransaction,
+    input: EmployeeInput,
+    passwordHash: string,
+    actor: AuthenticatedUser,
+  ): Promise<EmployeeRow> {
+    const created = await tx.user.create({
+      data: {
+        ...{ companyId: requireCompanyId(), passwordHash, awaitingPassword: true },
+        inviteExpiresAt: this.invites.expiry(),
+        ...storedFields(input),
+        locale: input.locale ?? (await this.languageOf(tx, actor.id)),
+      },
+      select: EMPLOYEE_ROW_SELECT,
+    });
+    const row = toEmployeeRow(created);
+    await this.audit(tx, actor, 'employee.created', row.id, null, auditView(row));
+    await notifyAboutJoiners(tx, actor.id, this.clock.now());
+    return row;
+  }
+
+  /** Does the same work as the real thing and undoes it, so the answer has the same shape and takes as long. */
+  private async rehearse(
+    work: (tx: TenantTransaction) => Promise<EmployeeRow>,
+  ): Promise<EmployeeRow> {
+    try {
+      return await this.tenant.db.$transaction(async (tx) => {
+        throw new Rehearsed(await work(tx));
+      });
+    } catch (error) {
+      if (error instanceof Rehearsed) return error.result as EmployeeRow;
       throw error;
     }
   }
 
-  async update(id: string, input: EmployeeInput, actor: AuthenticatedUser): Promise<EmployeeRow> {
+  async update(
+    id: string,
+    input: EmployeeInput,
+    actor: AuthenticatedUser,
+    clientIp: string,
+  ): Promise<EmployeeRow> {
     const before = await this.manageable(id, actor);
     const changesOwnAccess =
       before.role.id !== input.roleId || (before.status !== 'inactive') !== input.active;
     if (id === actor.id && changesOwnAccess) throw new ApiException('CANNOT_CHANGE_SELF');
     assertOwnerKept(before, input, actor);
     await this.assertReferences(input, actor);
-    const mailChanged = before.email !== input.email;
+    if (before.email !== input.email) await this.addresses.countInvite(actor, clientIp);
     try {
-      const row = await this.tenant.db.$transaction(async (tx) => {
-        const updated = await tx.user.update({
-          // Somebody who became the owner since the check above no longer matches.
-          where: { id, isOwner: before.isOwner },
-          data: storedFields(input),
-          select: EMPLOYEE_ROW_SELECT,
-        });
-        const row = toEmployeeRow(updated);
-        if (!input.active) await this.revokeSessions(tx, id);
-        // A code confirmed with the old address must not open the account any more.
-        if (mailChanged) await tx.passwordToken.deleteMany({ where: { userId: id, usedAt: null } });
-        await this.audit(tx, actor, 'employee.updated', id, auditView(before), auditView(row));
-        return row;
-      });
-      if (mailChanged || before.status === 'inactive') await this.invites.startIfWaiting(id);
-      if (before.role.id !== row.role.id) await this.tellAboutRole(id, before.role.id, row.role.id);
-      return row;
+      return await this.save(before, input, actor);
     } catch (error) {
       if (isMissingRecord(error)) throw new ApiException('OWNER_PROTECTED');
-      if (isUniqueViolation(error)) throw new ApiException('EMAIL_TAKEN');
-      throw error;
+      if (!isUniqueViolation(error)) throw error;
+      const holder = await this.addresses.holderElsewhere(actor, input.email);
+      if (!holder) throw new ApiException('EMAIL_TAKEN');
+      // As when adding: the rest is saved, the address stays, and the answer does not say so.
+      const row = await this.save(before, { ...input, email: before.email }, actor);
+      await this.addresses.report(actor, holder, input.email);
+      return { ...row, email: input.email };
     }
+  }
+
+  private async save(
+    before: EmployeeRow,
+    input: EmployeeInput,
+    actor: AuthenticatedUser,
+  ): Promise<EmployeeRow> {
+    const { id } = before;
+    const mailChanged = before.email !== input.email;
+    const row = await this.tenant.db.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        // Somebody who became the owner since the check in update() no longer matches.
+        where: { id, isOwner: before.isOwner },
+        data: storedFields(input),
+        select: EMPLOYEE_ROW_SELECT,
+      });
+      const row = toEmployeeRow(updated);
+      if (!input.active) await this.revokeSessions(tx, id);
+      // A code confirmed with the old address must not open the account any more.
+      if (mailChanged) await tx.passwordToken.deleteMany({ where: { userId: id, usedAt: null } });
+      await this.audit(tx, actor, 'employee.updated', id, auditView(before), auditView(row));
+      return row;
+    });
+    if (mailChanged || before.status === 'inactive') await this.invites.startIfWaiting(id);
+    if (before.role.id !== row.role.id) await this.tellAboutRole(id, before.role.id, row.role.id);
+    return row;
   }
 
   /** A security notice to the person. Being deactivated or activated sends none, on purpose (docs/EMAIL.md). */
@@ -245,9 +301,9 @@ export class EmployeesService {
    * "Reset password" in the employee's menu: the person confirms a code and chooses; the admin sees neither.
    * Someone still invited gets a new invite instead.
    */
-  async sendPasswordLink(id: string, actor: AuthenticatedUser): Promise<void> {
+  async sendPasswordLink(id: string, actor: AuthenticatedUser, clientIp: string): Promise<void> {
     const employee = await this.manageable(id, actor);
-    if (employee.status === 'invited') return this.invites.resend(employee, actor);
+    if (employee.status === 'invited') return this.resend(employee, actor, clientIp);
     if (employee.status !== 'active') throw new ApiException('NOT_FOUND');
     const sent = await this.limiter.hit(
       throttleKeys.adminLink(id),
@@ -260,8 +316,13 @@ export class EmployeesService {
     );
   }
 
-  async resendInvite(id: string, actor: AuthenticatedUser): Promise<void> {
-    await this.invites.resend(await this.manageable(id, actor), actor);
+  async resendInvite(id: string, actor: AuthenticatedUser, clientIp: string): Promise<void> {
+    await this.resend(await this.manageable(id, actor), actor, clientIp);
+  }
+
+  private async resend(employee: EmployeeRow, actor: AuthenticatedUser, clientIp: string) {
+    await this.addresses.countInvite(actor, clientIp);
+    await this.invites.resend(employee, actor);
   }
 
   async cancelInvite(id: string, actor: AuthenticatedUser): Promise<void> {

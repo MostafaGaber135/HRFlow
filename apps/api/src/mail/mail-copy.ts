@@ -25,6 +25,8 @@ export interface MailData {
   passwordChanged: { name: string; company: string; url: string };
   /** `isAdmin`: there may be no other admin to turn to, so the message leads to a password reset (`url`) instead. */
   emailChanged: { name: string; company: string; newEmail: string; isAdmin: boolean; url: string };
+  /** Names no company: the other one's name would be a stranger's text, and the reader's own had no part in it. */
+  addAttempt: { name: string };
   /** `received`: this person is the new owner; otherwise they handed it over. `otherName` is the other person. */
   ownershipChanged: {
     name: string;
@@ -217,6 +219,18 @@ const ar: Copy = {
         }
       : { ignore: 'إذا لم تكن أنت من غيّره، فتواصل مع مدير الشركة فورًا.' }),
     company,
+  }),
+  addAttempt: ({ name }) => ({
+    subject: 'حاولت شركة أخرى إضافة بريدك في HRFlow',
+    preheader: 'لم يتغير شيء في حسابك.',
+    title: 'محاولة إضافة بريدك إلى شركة أخرى',
+    name,
+    paragraphs: [
+      'حاول مدير شركة أخرى على HRFlow إضافة عنوان بريدك إلى فريقه. لديك حساب بالفعل، لذلك لم نتخذ أي إجراء ولم يتغير شيء في حسابك.',
+      'لم نخبر تلك الشركة بأن لديك حسابًا.',
+    ],
+    ignore:
+      'لا يلزمك فعل أي شيء. إذا كنت تنضم إلى تلك الشركة، فأعطها عنوان بريد آخر، لأن كل عنوان يخص شركة واحدة.',
   }),
   ownershipChanged: ({ name, company, received, otherName, time, url }) => ({
     subject: received ? `أصبحت مالك ${company} في HRFlow` : `تم نقل ملكية ${company} في HRFlow`,
@@ -469,6 +483,18 @@ const en: Copy = {
         }
       : { ignore: "If it wasn't you, contact your company admin right away." }),
     company,
+  }),
+  addAttempt: ({ name }) => ({
+    subject: 'Another company tried to add your email on HRFlow',
+    preheader: 'Nothing changed in your account.',
+    title: 'Another company tried to add your email',
+    name,
+    paragraphs: [
+      'An admin of another company on HRFlow tried to add your email address to their team. You already have an account, so we took no action and nothing changed in it.',
+      'We did not tell that company that you have an account.',
+    ],
+    ignore:
+      'There is nothing you need to do. If you are joining that company, give them another email address: each address belongs to one company.',
   }),
   ownershipChanged: ({ name, company, received, otherName, time, url }) => ({
     subject: received

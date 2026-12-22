@@ -8,6 +8,8 @@ export type AccountMailType =
   | 'resetRequested'
   /** Their role changed, being made or removed as a Company Admin included. */
   | 'roleChanged'
+  /** An admin of another company tried to add this person's address; nothing happened. */
+  | 'addAttempt'
   /** Company ownership moved: one to the new owner and one to the former one. */
   | 'ownershipChanged'
   /** "New sign-in to your account", with the "This wasn't me" link of `alertId`. */
