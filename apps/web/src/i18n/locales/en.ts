@@ -762,6 +762,7 @@ export const en = {
     },
   },
   profile: {
+    nameEnRequired: 'Enter your name in English',
     title: 'My profile',
     subtitle: 'Your details, how you sign in and what we tell you about.',
     personal: 'Personal details',

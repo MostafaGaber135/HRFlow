@@ -37,7 +37,8 @@ export type Profile = z.infer<typeof profileSchema>;
 
 export const profileInputSchema = z.object({
   nameAr: z.string().trim().min(1).max(EMPLOYEE_NAME_MAX_LENGTH),
-  nameEn: z.string().trim().max(EMPLOYEE_NAME_MAX_LENGTH),
+  /** Required here, unlike in the admin's form: an emptied name would silently come back as the Arabic one. */
+  nameEn: z.string().trim().min(1).max(EMPLOYEE_NAME_MAX_LENGTH),
   phone: phoneSchema,
 });
 export type ProfileInput = z.infer<typeof profileInputSchema>;
