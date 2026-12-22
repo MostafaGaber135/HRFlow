@@ -40,6 +40,7 @@ test('the phone bar shows Approvals with its count and the rest under More', asy
     'Employees',
     'Roles & permissions',
     'Company settings',
+    'Activity log',
   ]);
   await page.getByRole('menuitem', { name: 'Request leave' }).click();
   await expect(page).toHaveURL(/\/leave\/new$/);

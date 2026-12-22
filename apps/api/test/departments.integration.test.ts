@@ -94,6 +94,7 @@ describe('managing departments', () => {
     await rename(admin, created.id, { nameAr: 'الجودة', nameEn: 'x' }).expect(409);
     const audit = await testApp.prisma.auditLog.findFirst({
       where: { entityId: created.id, action: 'department.renamed' },
+      orderBy: { createdAt: 'asc' },
     });
     expect(audit?.before).toEqual({ nameAr: 'المشتريات', nameEn: 'Purchasing' });
   });
