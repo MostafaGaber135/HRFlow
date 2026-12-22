@@ -202,6 +202,8 @@ export class MailSender {
     switch (task.type) {
       case 'welcome':
         return this.send(email, 'welcome', locale, { ...person, url: this.links.page('/login') });
+      case 'addAttempt':
+        return this.send(email, 'addAttempt', locale, { name: person.name });
       case 'emailChanged':
         return this.sendEmailChanged(task, user, locale);
       case 'roleChanged':

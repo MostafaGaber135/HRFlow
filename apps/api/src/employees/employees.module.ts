@@ -8,6 +8,7 @@ import { EmployeeInvites } from './employee-invites.js';
 import { EmployeeSensitiveService } from './employee-sensitive.service.js';
 import { EmployeesController } from './employees.controller.js';
 import { EmployeesService } from './employees.service.js';
+import { ForeignAddressService } from './foreign-address.service.js';
 import { OwnershipService } from './ownership.service.js';
 
 @Module({
@@ -17,6 +18,7 @@ import { OwnershipService } from './ownership.service.js';
     EmployeesService,
     EmployeeInvites,
     EmployeeSensitiveService,
+    ForeignAddressService,
     OwnershipService,
     PasswordHasher,
   ],

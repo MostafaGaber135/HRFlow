@@ -1,6 +1,6 @@
 # E-mail delivery / إرسال البريد
 
-HRFlow sends 19 kinds of e-mail (codes, invites, password, address and role changes, new sign-in and signed-out-device
+HRFlow sends 20 kinds of e-mail (codes, invites, password, address and role changes, new sign-in and signed-out-device
 alerts, leave notices, the monthly report, the check-in reminder) in Arabic and English. Every message has an HTML part with inline styles and a plain-text part.
 
 - [English](#english)
@@ -109,7 +109,7 @@ Add the records the provider gives you to your DNS, then wait for the console to
 4. Try at least Gmail and Outlook, on the web and on a phone, in light and dark mode.
 5. Watch the provider's dashboard for bounces and complaints during the first days.
 
-Locally, `pnpm mail:preview` writes all 19 kinds in both languages to `apps/api/mail-preview/` without sending, and
+Locally, `pnpm mail:preview` writes all 20 kinds in both languages to `apps/api/mail-preview/` without sending, and
 `pnpm mail:test` checks the queue, the mail server and the running API.
 
 ### 7. When sending fails
@@ -138,6 +138,8 @@ Rotate at least once a year, whenever someone with access leaves, and at once if
   with creating the company account, which the welcome message announces.
 - **Role changed:** sent to the person when their role changes, including being made or removed as a Company Admin.
   People who have not accepted their invite yet get none.
+- **Another company tried to add you:** when an admin adds an address that has an account in another company. It names no
+  company, and one person gets at most 3 a day.
 - **Ownership transferred:** one message to the new owner and one to the former one.
 - **Address changed:** goes to the old address. Employees are told to contact their company admin; an admin is told to
   reset their password, because there may be no other admin to turn to.
@@ -246,7 +248,7 @@ Windows بيرسم المربع من غير حواف مستديرة. `MAIL_LOGO_
 4. جرّب على الأقل Gmail وOutlook، على الويب والموبايل، في الوضع الفاتح والداكن.
 5. تابع لوحة المزوّد للرسائل المرتدة والشكاوى في الأيام الأولى.
 
-محليًا: `pnpm mail:preview` بيكتب الـ 19 نوع باللغتين في `apps/api/mail-preview/` من غير إرسال، و`pnpm mail:test`
+محليًا: `pnpm mail:preview` بيكتب الـ 20 نوع باللغتين في `apps/api/mail-preview/` من غير إرسال، و`pnpm mail:test`
 بيفحص الطابور (queue) وسيرفر البريد والـ API الشغّال.
 
 ### 7. لما الإرسال يفشل
@@ -273,6 +275,8 @@ Windows بيرسم المربع من غير حواف مستديرة. `MAIL_LOGO_
 - **تسجيل دخول جديد:** بتتبعت مع كل جلسة جديدة، حتى من متصفح معروف. الاستثناء الوحيد الجلسة اللي بتيجي مع إنشاء حساب
   الشركة، لأن رسالة الترحيب بتقوم بالدور ده.
 - **تغيير الدور:** بتتبعت للشخص لما دوره يتغير، ومنها لما يبقى مدير شركة أو يبطل يكون. اللي لسه ماقبلش الدعوة مابيوصلوش.
+- **شركة أخرى حاولت تضيفك:** لما مدير يضيف عنوان له حساب في شركة تانية. الرسالة مابتذكرش اسم أي شركة، وبحد أقصى 3 في اليوم
+  للشخص الواحد.
 - **نقل ملكية الشركة:** رسالة للمالك الجديد ورسالة للمالك السابق.
 - **تغيير البريد:** بتروح للعنوان القديم. الموظف بنقوله يتواصل مع مدير الشركة، والمدير بنقوله يعيد تعيين كلمة المرور.
 - **إيقاف الحساب أو تفعيله: مفيش رسالة، وده مقصود.** إبلاغ الشخص مسؤولية الشركة، وصفحة الدخول بتوضح إن الحساب موقوف

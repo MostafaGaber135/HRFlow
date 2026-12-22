@@ -22,6 +22,11 @@ export const AUTH_RATE_RULES = {
   avatarUploadsPerUser: { limit: 20, windowSeconds: HOUR },
   /** Reset messages an admin sends to one employee. */
   adminLinksPerUser: { limit: 5, windowSeconds: HOUR },
+  /** People an admin adds, re-invites or gives another address: slows down guessing who has an account. */
+  invitesPerAdmin: { limit: 20, windowSeconds: HOUR },
+  invitesPerIp: { limit: 20, windowSeconds: HOUR },
+  /** "A company tried to add you" notices to one person, however many companies try. */
+  addAttemptNoticesPerUser: { limit: 3, windowSeconds: 24 * HOUR },
   /** Invite links opened from one address: a token is 32 random bytes, so this only slows down noise. */
   inviteLookupsPerIp: { limit: 30, windowSeconds: 15 * MINUTE },
   /** "This wasn't me" links opened from one address: 32 random bytes each, so this only slows down noise. */
@@ -40,6 +45,9 @@ export const throttleKeys = {
   stepUpFailures: (userId: string, action: StepUpAction) => `step-up:failures:${action}:${userId}`,
   avatarUpload: (userId: string) => `avatar:user:${userId}`,
   adminLink: (userId: string) => `admin-link:user:${userId}`,
+  invitesByAdmin: (userId: string) => `invites:admin:${userId}`,
+  invitesByIp: (ip: string) => `invites:ip:${ip}`,
+  addAttemptNotice: (userId: string) => `add-attempt:user:${userId}`,
   inviteIp: (ip: string) => `invite:ip:${ip}`,
   codeMailIp: (ip: string) => `code-mail:ip:${ip}`,
   signInAlertIp: (ip: string) => `sign-in-alert:ip:${ip}`,

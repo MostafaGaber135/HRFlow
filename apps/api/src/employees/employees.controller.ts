@@ -69,8 +69,9 @@ export class EmployeesController {
   create(
     @Body(inputPipe) input: EmployeeInput,
     @CurrentUser() actor: AuthenticatedUser,
+    @Req() request: Request,
   ): Promise<EmployeeRow> {
-    return this.employees.create(input, actor);
+    return this.employees.create(input, actor, clientIpOf(request));
   }
 
   @Patch(':id')
@@ -79,8 +80,9 @@ export class EmployeesController {
     @Param('id', idPipe) id: string,
     @Body(inputPipe) input: EmployeeInput,
     @CurrentUser() actor: AuthenticatedUser,
+    @Req() request: Request,
   ): Promise<EmployeeRow> {
-    return this.employees.update(id, input, actor);
+    return this.employees.update(id, input, actor, clientIpOf(request));
   }
 
   /** Asks the employee by e-mail to choose a new password (an invite if they never chose one). */
@@ -90,8 +92,9 @@ export class EmployeesController {
   sendPasswordLink(
     @Param('id', idPipe) id: string,
     @CurrentUser() actor: AuthenticatedUser,
+    @Req() request: Request,
   ): Promise<void> {
-    return this.employees.sendPasswordLink(id, actor);
+    return this.employees.sendPasswordLink(id, actor, clientIpOf(request));
   }
 
   /** A new invite e-mail; the link in the previous one stops working. */
@@ -101,8 +104,9 @@ export class EmployeesController {
   resendInvite(
     @Param('id', idPipe) id: string,
     @CurrentUser() actor: AuthenticatedUser,
+    @Req() request: Request,
   ): Promise<void> {
-    return this.employees.resendInvite(id, actor);
+    return this.employees.resendInvite(id, actor, clientIpOf(request));
   }
 
   /** Removes someone who has not accepted their invite yet. */
