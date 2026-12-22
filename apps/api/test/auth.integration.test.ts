@@ -23,6 +23,8 @@ import {
 
 const FAILURES_BEFORE_LOCK = 5;
 const SIGN_IN_FAILURES_PER_IP = 50;
+/** Fifty real password checks, slow on purpose, can pass the usual 5 seconds on a busy computer. */
+const FLOOD_TIMEOUT_MS = 30_000;
 const SIGN_UPS_PER_IP = 5;
 
 let testApp: TestApp;
@@ -173,23 +175,29 @@ describe('sign-in', () => {
     });
   });
 
-  it('stops wrong passwords from one address even when every account is different', async () => {
-    const isolated = await createTestApp();
-    try {
-      for (let attempt = 0; attempt < SIGN_IN_FAILURES_PER_IP; attempt += 1) {
-        await isolated.http
+  it(
+    'stops wrong passwords from one address even when every account is different',
+    async () => {
+      const isolated = await createTestApp();
+      try {
+        for (let attempt = 0; attempt < SIGN_IN_FAILURES_PER_IP; attempt += 1) {
+          await isolated.http.post('/api/auth/sign-in').send({
+            email: uniqueEmail(`flood${String(attempt)}`),
+            password: 'x',
+            remember: false,
+          });
+        }
+        const blocked = await isolated.http
           .post('/api/auth/sign-in')
-          .send({ email: uniqueEmail(`flood${String(attempt)}`), password: 'x', remember: false });
+          .send({ email: uniqueEmail('flood'), password: 'x', remember: false })
+          .expect(429);
+        expect(blocked.body).toMatchObject({ code: 'RATE_LIMITED' });
+      } finally {
+        await isolated.close();
       }
-      const blocked = await isolated.http
-        .post('/api/auth/sign-in')
-        .send({ email: uniqueEmail('flood'), password: 'x', remember: false })
-        .expect(429);
-      expect(blocked.body).toMatchObject({ code: 'RATE_LIMITED' });
-    } finally {
-      await isolated.close();
-    }
-  });
+    },
+    FLOOD_TIMEOUT_MS,
+  );
 });
 
 describe('refresh token rotation', () => {

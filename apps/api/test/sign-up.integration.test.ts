@@ -227,7 +227,7 @@ describe('signing in before the address is confirmed', () => {
     await finish(result.verification.challengeId, await codeFor(testApp, input.email, 2));
   });
 
-  it('asks an unverified user for a code in the language on screen', async () => {
+  it('asks an unverified user for a code, in the language they saved', async () => {
     const { email, session } = await signUpCompany(testApp);
     await testApp.prisma.user.update({
       where: { id: session.user.id },
@@ -237,8 +237,9 @@ describe('signing in before the address is confirmed', () => {
     expect(response.headers['set-cookie']).toBeUndefined();
     const result = response.body as SignInResult;
     if (!('verification' in result)) throw new Error('Expected a verification step');
-    const mail = await mailTo(testApp, email, /رمز/);
-    expect(mail.html).toContain('dir="rtl"');
+    // They saved English; the page they sign in from is Arabic.
+    const mail = await mailTo(testApp, email, /code/i);
+    expect(mail.html).toContain('dir="ltr"');
     await finish(result.verification.challengeId, await codeFor(testApp, email, 2));
     await signIn(email, TEST_PASSWORD).expect(200);
   });
