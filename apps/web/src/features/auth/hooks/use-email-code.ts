@@ -6,13 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { notify } from '@/components/ui/toast';
 import { EMPTY_CODE } from '@/components/ui/otp-input';
-import { errorKey } from '@/lib/known-error';
+import { useErrorText } from '@/lib/use-error-text';
 import { codeMailState, resendCode } from '../api/auth-api';
 
 const SECOND = 1000;
-/** Asks every two seconds while the mail waits in the queue, for at most a minute. */
-const MAIL_POLL_MILLISECONDS = 2 * SECOND;
-const MAIL_POLL_LIMIT = 30;
+/** The server answers once the mail left its queue or failed; only a queue slower than that is asked again. */
+const MAIL_ASK_AGAIN_MILLISECONDS = 2 * SECOND;
+const MAIL_ASK_LIMIT = 3;
 
 /** True once the server says the e-mail with the latest code could not be sent. `round` changes with each code. */
 function useCodeMailFailed(challengeId: string, round: number): boolean {
@@ -20,9 +20,13 @@ function useCodeMailFailed(challengeId: string, round: number): boolean {
     queryKey: ['code-mail', challengeId, round],
     queryFn: () => codeMailState({ challengeId }),
     retry: false,
+    // One question per code: coming back from the mailbox to type the code must not ask again.
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     refetchInterval: ({ state: { data, dataUpdateCount } }) =>
-      data?.mail === 'pending' && dataUpdateCount < MAIL_POLL_LIMIT
-        ? MAIL_POLL_MILLISECONDS
+      data?.mail === 'pending' && dataUpdateCount < MAIL_ASK_LIMIT
+        ? MAIL_ASK_AGAIN_MILLISECONDS
         : false,
   });
   return state.data?.mail === 'failed';
@@ -45,6 +49,7 @@ function useSecondsUntil(moment: number): number {
 /** Asking for another code, at most once a minute. */
 function useResend({ challengeId, resendInSeconds }: OtpChallenge, onSent: () => void) {
   const { t } = useTranslation(['auth', 'errors']);
+  const errorText = useErrorText();
   const [resendAt, setResendAt] = useState(() => Date.now() + resendInSeconds * SECOND);
   const request = useMutation({
     mutationFn: () => resendCode({ challengeId }),
@@ -53,7 +58,7 @@ function useResend({ challengeId, resendInSeconds }: OtpChallenge, onSent: () =>
       onSent();
       notify.success(t('codeResent'));
     },
-    onError: (error) => notify.danger(t(`errors:${errorKey(error)}`)),
+    onError: (error) => notify.danger(errorText(error)),
   });
   return {
     resend: () => {
@@ -70,7 +75,7 @@ export interface EmailCodeOptions {
 }
 
 export function useEmailCode({ challenge, verify }: EmailCodeOptions) {
-  const { t } = useTranslation(['auth', 'errors']);
+  const errorText = useErrorText();
   const firstBox = useRef<HTMLInputElement>(null);
   const [digits, setDigits] = useState(EMPTY_CODE);
   const [round, setRound] = useState(0);
@@ -100,7 +105,7 @@ export function useEmailCode({ challenge, verify }: EmailCodeOptions) {
     },
     locked: check.isPending || check.isSuccess,
     state: check.isError ? 'error' : check.isSuccess ? 'success' : 'idle',
-    error: check.isError ? t(`errors:${errorKey(check.error)}`) : undefined,
+    error: check.isError ? errorText(check.error) : undefined,
     mailFailed,
     ...resending,
   } as const;

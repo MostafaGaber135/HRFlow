@@ -5,14 +5,17 @@ import { signUpSchema, type OtpCheckInput } from '@hrflow/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { useLocale } from '@/app/providers/locale-provider';
 import { notify } from '@/components/ui/toast';
 import { signUp } from '../api/auth-api';
 import { useConfirmEmail } from './use-auth-actions';
 import { useServerErrors } from './use-server-errors';
 
-const signUpFormSchema = signUpSchema.omit({ locale: true });
+/** The box starts empty, so the form holds a boolean; only a ticked one passes. */
+const signUpFormSchema = signUpSchema
+  .omit({ locale: true })
+  .extend({ acceptTerms: z.boolean().pipe(signUpSchema.shape.acceptTerms) });
 export type SignUpFormInput = z.input<typeof signUpFormSchema>;
 type SignUpFormOutput = z.output<typeof signUpFormSchema>;
 
@@ -27,7 +30,7 @@ export function useSignUpForm() {
       email: '',
       password: '',
       teamSize: '1-10',
-      acceptTerms: true,
+      acceptTerms: false,
     },
   });
   const request = useMutation({ mutationFn: signUp });

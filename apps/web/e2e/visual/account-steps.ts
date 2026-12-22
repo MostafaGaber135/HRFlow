@@ -28,6 +28,7 @@ async function openSignUpCode(page: Page): Promise<void> {
   await page.locator('input[name=fullName]').fill('Mona Ibrahim');
   await page.locator('input[name=email]').fill(EMAIL);
   await page.locator('input[name=password]').fill('A-long-passw0rd');
+  await page.getByRole('checkbox').check();
   await submit(page);
   await boxes(page).first().waitFor();
 }

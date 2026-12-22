@@ -24,7 +24,7 @@ import {
   otpMailStateSchema,
   type OtpMailState,
 } from '@hrflow/shared';
-import { ApiRequestError, apiRequest, connectTokenSource } from '@/lib/api-client';
+import { ApiRequestError, apiRequest, connectTokenSource, readCsrfCookie } from '@/lib/api-client';
 import { useSessionStore } from '../session-store';
 import { inTurn, reloadPage, showsSomeoneElse } from '../session-tabs';
 
@@ -54,8 +54,14 @@ export function codeMailState(input: OtpResendInput): Promise<OtpMailState> {
   return apiRequest('/auth/code-mail', { ...send, body: input, schema: otpMailStateSchema });
 }
 
-export function signOut(): Promise<undefined> {
-  return apiRequest('/auth/sign-out', { method: 'POST', authenticated: false });
+/** Without a session there is nothing to end, and the server would refuse; its "no session" answer means the same. */
+export async function signOut(): Promise<undefined> {
+  if (!readCsrfCookie()) return;
+  try {
+    await apiRequest('/auth/sign-out', { method: 'POST', authenticated: false });
+  } catch (error) {
+    if (!isSessionOver(error)) throw error;
+  }
 }
 
 export function requestPasswordCode(input: ForgotPasswordInput): Promise<OtpChallenge> {
