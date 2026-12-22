@@ -9,7 +9,7 @@ import {
   type StepUpAction,
 } from '@hrflow/shared';
 import type request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   codeFor,
   codesSentTo,
@@ -300,7 +300,7 @@ describe('signing out one device', () => {
 });
 
 describe('new sign-ins', () => {
-  it('are mailed once per new browser, with the device and the time', async () => {
+  it('BUG-B3 are mailed for every new session, from a known browser too', async () => {
     const first = await signIn(company.email, TEST_PASSWORD, CHROME_WINDOWS).expect(200);
     const mail = await mailTo(testApp, company.email, /New sign-in/);
     expect(mail.text).toContain('Chrome on Windows');
@@ -309,10 +309,14 @@ describe('new sign-ins', () => {
     expect(device?.attributes).toMatch(/HttpOnly/i);
     expect(device?.attributes).toMatch(/Path=\/api\/auth/);
     await signIn(company.email, TEST_PASSWORD, CHROME_WINDOWS, device?.value).expect(200);
-    const alerts = testApp.outbox.filter(
-      ({ to, subject }) => to === company.email && /New sign-in/.test(subject),
-    );
-    expect(alerts).toHaveLength(1);
+    const alerts = () =>
+      testApp.outbox.filter(
+        ({ to, subject }) => to === company.email && /New sign-in/.test(subject),
+      );
+    // One each; the session that came with creating the company has the welcome message instead.
+    await vi.waitFor(() => {
+      expect(alerts()).toHaveLength(2);
+    }, 5_000);
     // No IP address is kept for devices.
     const rows = await testApp.prisma.knownDevice.findMany({
       where: { userId: company.session.user.id },

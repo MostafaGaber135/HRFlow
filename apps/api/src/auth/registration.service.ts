@@ -76,15 +76,16 @@ export class RegistrationService {
     input: OtpCheckInput,
     clientIp: string,
     device: string | null,
-  ): Promise<StartedSession> {
+  ): Promise<{ started: StartedSession; accountCreated: boolean }> {
     const challenge = await this.otp.check(input, ['sign_up', 'verify_email'], clientIp);
     const owner = challenge.registrationId
       ? await this.createAccount(challenge.registrationId)
       : await this.confirmAccount(challenge.userId ?? '');
-    await this.mails.addQuietly([
-      { kind: 'account', type: 'welcome', userId: owner.userId, locale: challenge.locale },
-    ]);
-    return this.sessions.start(owner, { persistent: false, device });
+    await this.mails.addQuietly([{ kind: 'account', type: 'welcome', userId: owner.userId }]);
+    return {
+      started: await this.sessions.start(owner, { persistent: false, device }),
+      accountCreated: Boolean(challenge.registrationId),
+    };
   }
 
   private async confirmAccount(userId: string): Promise<SessionOwner> {

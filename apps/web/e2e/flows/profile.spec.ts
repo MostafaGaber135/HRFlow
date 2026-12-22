@@ -212,8 +212,8 @@ test('lists the devices and signs the others out with a code', async ({ page }) 
   await openProfileStep(page, 'page');
   const devices = page.locator('#main section').last().getByRole('listitem');
   await expect(devices).toHaveText([
-    /Chrome on Windows.*Signed in.*This device/,
-    /Safari on iPhone.*Signed in.*Sign out/,
+    /Chrome on Windows.*signed in \W?14\W* Dec \W?08:40\W* AM.*Active now.*This device/,
+    /Safari on iPhone.*signed in \W?10\W* Dec \W?10:00\W* AM.*Last active \W?13\W* Dec.*05:20\W* PM.*Sign out/,
   ]);
   await expect(devices.first().getByRole('button')).toHaveCount(0);
   await page.getByRole('button', { name: 'Sign out of other devices' }).click();
@@ -226,12 +226,37 @@ test('lists the devices and signs the others out with a code', async ({ page }) 
   expect(bodyOf(changes[0])).toMatchObject({ action: 'sign_out_others' });
 });
 
+test('BUG-B4 a new session appears by itself, and no two sessions read alike', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const session = (id: number) => ({
+    id: `00000000-0000-4000-8000-0000000000b${String(id)}`,
+    device: { browser: 'Chrome', system: 'Windows', phone: false },
+    current: id === 1,
+    startedAt: '2026-12-22T02:12:00.000Z',
+    lastUsedAt: '2026-12-22T02:12:00.000Z',
+  });
+  let count = 1;
+  await page.route('**/api/auth/sessions', (route) =>
+    route.fulfill({ json: { items: [1, 2, 3].slice(0, count).map(session) } }),
+  );
+  await openProfileStep(page, 'page');
+  const labels = page.locator('#main section').last().getByRole('listitem').locator('b');
+  await expect(labels).toHaveCount(1);
+  count = 3;
+  // Nothing is clicked or reloaded: the open page asks again by itself.
+  await expect(labels).toHaveCount(3, { timeout: 15_000 });
+  const texts = await labels.allTextContents();
+  expect(new Set(texts).size).toBe(3);
+  for (const text of texts)
+    expect(text).toMatch(/Chrome on Windows.*signed in \W?22\W* Dec \W?04:12\W* AM/);
+});
+
 test('signs one other device out with a code', async ({ page }) => {
   await mockApi(page, 'employee');
   const changes = changesOf(page);
   await openProfileStep(page, 'page');
-  await page.getByRole('button', { name: 'Sign out Safari on iPhone' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Sign out Safari on iPhone');
+  await page.getByRole('button', { name: /^Sign out .*Safari on iPhone.*10\W* Dec/ }).click();
+  await expect(page.getByRole('dialog')).toContainText(/Sign out .*Safari on iPhone.*10\W* Dec/);
   await confirmWithCode(page);
   await expect(page.getByText('Device signed out')).toBeVisible();
   expect(changes.map(({ call }) => call)).toEqual([

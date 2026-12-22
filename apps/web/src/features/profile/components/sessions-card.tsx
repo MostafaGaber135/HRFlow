@@ -1,5 +1,6 @@
-// The devices this person is signed in on: browser and system, first sign-in and last use, a Sign out button on
-// every other device and one for all of them. Each sign-out needs the password and a code from the account's mailbox.
+// The sessions this person has: browser and system with the time of the sign-in, which tells two sessions of one
+// browser apart, and the last activity. A Sign out button on every other one and one for all of them. Each sign-out
+// needs the password and a code from the account's mailbox.
 import type { ActiveSession, Device } from '@hrflow/shared';
 import { LogOut, Monitor, Smartphone } from 'lucide-react';
 import { useState } from 'react';
@@ -13,7 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
 import { SettingsCard } from '@/features/settings/components/settings-card';
 import { isolateLtr, isolateNumbers } from '@/lib/bidi';
-import { formatShortDateTime } from '@/lib/format';
+import { formatShortDate, formatShortDateTime, formatTime } from '@/lib/format';
 import { useActiveSessions, useSignOutDevice, useSignOutOthers } from '../api/profile-api';
 import { StepUpDrawer } from './step-up-drawer';
 
@@ -26,25 +27,43 @@ export function useDeviceName() {
   };
 }
 
-interface SessionRowProps {
+interface LabelledSession {
   session: ActiveSession;
-  onSignOut: (session: ActiveSession) => void;
+  /** "Chrome on Windows · signed in 22 Dec 04:12 AM", different for every session in the list. */
+  label: string;
 }
 
-function SessionRow({ session, onSignOut }: SessionRowProps) {
+/** Two sign-ins within one minute from the same browser would read alike; the later ones get a number. */
+function useLabelledSessions(items: readonly ActiveSession[]): LabelledSession[] {
   const { t } = useTranslation('profile');
   const { locale } = useLocale();
-  const name = useDeviceName()(session.device);
-  const when = (moment: string) => formatShortDateTime(new Date(moment), locale);
+  const deviceName = useDeviceName();
+  const seen = new Map<string, number>();
+  return items.map((session) => {
+    const started = new Date(session.startedAt);
+    const time = `${formatShortDate(started, locale)} ${formatTime(started, locale)}`;
+    const text = t('sessionLabel', { device: isolateLtr(deviceName(session.device)), time });
+    const count = (seen.get(text) ?? 0) + 1;
+    seen.set(text, count);
+    return { session, label: isolateNumbers(count === 1 ? text : `${text} (${String(count)})`) };
+  });
+}
+
+interface SessionRowProps extends LabelledSession {
+  onSignOut: (session: LabelledSession) => void;
+}
+
+function SessionRow({ session, label, onSignOut }: SessionRowProps) {
+  const { t } = useTranslation('profile');
+  const { locale } = useLocale();
+  const lastActive = formatShortDateTime(new Date(session.lastUsedAt), locale);
   return (
     <li className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
       <Icon icon={session.device.phone ? Smartphone : Monitor} className="text-ink-muted" />
       <div className="grid min-w-0 flex-1">
-        <b className="truncate text-label">{isolateLtr(name)}</b>
+        <b className="text-label">{label}</b>
         <small className="text-caption font-normal text-ink-muted">
-          {isolateNumbers(t('firstSignIn', { time: when(session.startedAt) }))}
-          {' · '}
-          {isolateNumbers(t('lastUsed', { time: when(session.lastUsedAt) }))}
+          {session.current ? t('activeNow') : isolateNumbers(t('lastActive', { time: lastActive }))}
         </small>
       </div>
       {session.current ? (
@@ -53,9 +72,9 @@ function SessionRow({ session, onSignOut }: SessionRowProps) {
         <Button
           variant="ghost"
           size="sm"
-          aria-label={t('signOutDeviceNamed', { device: name })}
+          aria-label={t('signOutDeviceNamed', { device: label })}
           onClick={() => {
-            onSignOut(session);
+            onSignOut({ session, label });
           }}
         >
           <LogOut aria-hidden="true" className="rtl:-scale-x-100" />
@@ -66,13 +85,12 @@ function SessionRow({ session, onSignOut }: SessionRowProps) {
   );
 }
 
-type Pending = { kind: 'others' } | { kind: 'device'; session: ActiveSession } | null;
+type Pending = { kind: 'others' } | ({ kind: 'device' } & LabelledSession) | null;
 
 function SignOutDrawers({ pending, onClose }: { pending: Pending; onClose: () => void }) {
   const { t } = useTranslation('profile');
   const signOutOthers = useSignOutOthers();
   const signOutDevice = useSignOutDevice();
-  const deviceName = useDeviceName();
   if (!pending) return null;
   if (pending.kind === 'others')
     return (
@@ -87,11 +105,11 @@ function SignOutDrawers({ pending, onClose }: { pending: Pending; onClose: () =>
         }}
       />
     );
-  const { session } = pending;
+  const { session, label } = pending;
   return (
     <StepUpDrawer
       action="sign_out_device"
-      title={t('stepUpTitle.sign_out_device', { device: deviceName(session.device) })}
+      title={t('stepUpTitle.sign_out_device', { device: label })}
       onClose={onClose}
       perform={async (proof) => {
         await signOutDevice(session.id, proof);
@@ -105,15 +123,17 @@ function SignOutDrawers({ pending, onClose }: { pending: Pending; onClose: () =>
 function SessionItems({ items }: { items: readonly ActiveSession[] }) {
   const { t } = useTranslation('profile');
   const [pending, setPending] = useState<Pending>(null);
+  const sessions = useLabelledSessions(items);
   return (
     <>
       <ul className="m-0 list-none divide-y divide-border p-0">
-        {items.map((session) => (
+        {sessions.map(({ session, label }) => (
           <SessionRow
             key={session.id}
             session={session}
+            label={label}
             onSignOut={(chosen) => {
-              setPending({ kind: 'device', session: chosen });
+              setPending({ kind: 'device', ...chosen });
             }}
           />
         ))}

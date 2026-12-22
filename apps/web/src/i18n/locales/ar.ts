@@ -902,7 +902,8 @@ export const ar = {
     passwordChangedDetail: 'تم تسجيل الخروج من أجهزتك الأخرى.',
     sessions: 'الأجهزة المسجّل الدخول منها',
     unknownDevice: 'جهاز غير معروف',
-    lastUsed: 'آخر استخدام {{time}}',
+    lastActive: 'آخر نشاط {{time}}',
+    activeNow: 'نشط الآن',
     thisDevice: 'هذا الجهاز',
     signOutOthers: 'تسجيل الخروج من الأجهزة الأخرى',
     othersSignedOut: 'تم تسجيل الخروج من الأجهزة الأخرى',
@@ -910,7 +911,7 @@ export const ar = {
     signOutDeviceNamed: 'تسجيل الخروج من {{device}}',
     deviceSignedOut: 'تم تسجيل الخروج من الجهاز',
     deviceOn: '{{browser}} على {{system}}',
-    firstSignIn: 'سُجّل الدخول {{time}}',
+    sessionLabel: '{{device}} · سُجّل الدخول {{time}}',
     stepUpTitle: {
       sign_out_others: 'تسجيل الخروج من الأجهزة الأخرى',
       sign_out_device: 'تسجيل الخروج من {{device}}',
