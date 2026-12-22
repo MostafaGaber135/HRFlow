@@ -92,10 +92,21 @@ describe('own details', () => {
 
   it('refuses a phone that is not a mobile number in international form', async () => {
     const patch = (phone: string) =>
-      testApp.http.patch('/api/me').set(own()).send({ nameAr: 'منى', nameEn: '', phone });
+      testApp.http.patch('/api/me').set(own()).send({ nameAr: 'منى', nameEn: 'Mona', phone });
     for (const phone of ['01000000001', '+20 2 2000 0001', '+20 100 123', 'call me'])
       await patch(phone).expect(400);
     await patch('').expect(200);
+  });
+
+  it('BUG-B1 refuses an empty English name and saves nothing', async () => {
+    const before = (await get('/me')).body as Profile;
+    for (const nameEn of ['', '   ']) {
+      const change = { nameAr: 'اسم آخر', nameEn, phone: '+201000000003' };
+      const answer = await testApp.http.patch('/api/me').set(own()).send(change).expect(400);
+      expect(JSON.stringify(answer.body)).toContain('nameEn');
+    }
+    const after = (await get('/me')).body as Profile;
+    expect([after.name, after.phone]).toEqual([before.name, before.phone]);
   });
 
   it('saves the language at once and refuses others', async () => {
@@ -150,10 +161,10 @@ describe('changing the address', () => {
       .body as OtpChallenge;
     expect(((await get('/me')).body as Profile).email).toBe(company.email);
     const code = await codeFor(testApp, email);
-    expect((await mailTo(testApp, email, /رمز/)).html).toContain('dir="rtl"');
+    // Both mails use the person's saved language, English here, not the Arabic of the page.
+    expect((await mailTo(testApp, email, /code/i)).html).toContain('dir="ltr"');
     await post('/me/email/verify', { challengeId, code }).expect(204);
     expect(((await get('/me')).body as Profile).email).toBe(email);
-    // The notice uses the owner's own language, English here, not the one of the page.
     expect((await mailTo(testApp, company.email, /changed/i)).html).toContain('dir="ltr"');
     await signIn(email, TEST_PASSWORD).expect(200);
   });
@@ -162,7 +173,7 @@ describe('changing the address', () => {
     const other = await signUpCompany(testApp);
     const answer = await ask(other.email, await stepUp('change_email')).expect(202);
     expect(Object.keys(answer.body as object).sort()).toEqual(['challengeId', 'resendInSeconds']);
-    await mailTo(testApp, other.email, /حساب بالفعل/);
+    await mailTo(testApp, other.email, /already/i);
     expect(codesSentTo(testApp, other.email)).toHaveLength(1);
   });
 

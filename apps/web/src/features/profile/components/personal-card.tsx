@@ -24,7 +24,11 @@ function usePersonalForm(profile: Profile) {
   });
   const save = useSaveProfile();
   /** The phone's text is empty: PhoneField names the chosen country in its own text. */
-  const messages = { nameAr: t('employees:nameRequired'), phone: '' };
+  const messages = {
+    nameAr: t('employees:nameRequired'),
+    nameEn: t('nameEnRequired'),
+    phone: '',
+  };
   const showServerError = useServerErrors(form.setError, messages);
   const submit = form.handleSubmit((values) => {
     save.mutate(values, {
@@ -49,7 +53,7 @@ function PersonalFields({ form, messages }: Pick<PersonalForm, 'form' | 'message
       >
         {(control) => <Input {...control} {...form.register('nameAr')} dir="rtl" />}
       </Field>
-      <Field label={t('nameEn')}>
+      <Field label={t('nameEn')} error={fieldMessage(errors.nameEn, messages.nameEn)}>
         {(control) => <Input {...control} {...form.register('nameEn')} dir="ltr" />}
       </Field>
       <PhoneField control={form.control} name="phone" label={t('mobile')} />

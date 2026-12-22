@@ -852,6 +852,7 @@ export const ar = {
     },
   },
   profile: {
+    nameEnRequired: 'اكتب اسمك بالإنجليزية',
     title: 'ملفي الشخصي',
     subtitle: 'بياناتك وطريقة تسجيل دخولك والإشعارات التي تصلك.',
     personal: 'البيانات الشخصية',

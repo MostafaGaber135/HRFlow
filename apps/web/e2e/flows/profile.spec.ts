@@ -66,6 +66,28 @@ test('a new name shows everywhere at once, a wrong phone is refused', async ({ p
   expect(bodyOf(changes[0])).toMatchObject({ phone: '+201100000009' });
 });
 
+test('BUG-B1 an empty English name shows an error under the field and saves nothing', async ({
+  page,
+}) => {
+  await mockApi(page, 'employee');
+  const changes = changesOf(page);
+  await openProfileStep(page, 'page');
+  const name = page.locator('input[name=nameEn]');
+  const save = page.locator('form', { has: name }).getByRole('button', { name: 'Save' });
+  for (const empty of ['', '   ']) {
+    await name.fill(empty);
+    await save.click();
+    await expect(page.getByText('Enter your name in English')).toBeVisible();
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    await expect(name).toHaveValue(empty);
+  }
+  await expect(page.getByText('Profile saved')).toHaveCount(0);
+  expect(changes).toEqual([]);
+  await name.fill('Ahmed Salem');
+  await save.click();
+  await expect(page.getByText('Profile saved')).toBeVisible();
+});
+
 test('the phone follows the chosen country and is stored in international form', async ({
   page,
 }) => {

@@ -51,11 +51,7 @@ export class ProfileService {
 
   async update(actor: AuthenticatedUser, input: ProfileInput): Promise<Profile> {
     const before = await this.read(actor);
-    const data = {
-      nameAr: input.nameAr,
-      nameEn: input.nameEn || input.nameAr,
-      phone: input.phone || null,
-    };
+    const data = { nameAr: input.nameAr, nameEn: input.nameEn, phone: input.phone || null };
     await this.tenant.db.$transaction(async (tx) => {
       await tx.user.update({ where: { id: actor.id }, data });
       await tx.auditLog.create({
