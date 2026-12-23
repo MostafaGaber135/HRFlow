@@ -1,6 +1,6 @@
 // Sticky "Balance preview" card: current days, the days asked for and what would remain after approval, plus
 // who the request goes to. Leave without a balance shows only its days and the rule it follows.
-import type { BalanceImpact, LeaveFormOptions, LeaveTypeKey } from '@hrflow/shared';
+import type { BalanceImpact, LeaveFormOptions, LeaveProblem, LeaveTypeKey } from '@hrflow/shared';
 import { Calendar, CalendarClock, Info, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -12,7 +12,6 @@ import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Note } from '@/components/ui/note';
 import { Progress } from '@/components/ui/progress';
 import { formatDateRange, formatDays, formatIsoDate } from '@/lib/calendar-format';
-import { cn } from '@/lib/cn';
 import {
   annualStartFor,
   balanceFor,
@@ -20,6 +19,7 @@ import {
   countsCalendarDays,
   periodDays,
   periodImpact,
+  periodProblem,
   type LimitedBalance,
   type PickedPeriod,
 } from '../hooks/leave-period';
@@ -82,60 +82,84 @@ function UnlimitedPreview({ type, days }: { type: LeaveTypeKey; days: number }) 
   );
 }
 
+function CurrentBalance({ balance }: Pick<BalanceRowsProps, 'balance'>) {
+  const { t } = useTranslation('leave');
+  return (
+    <div className="flex justify-between py-1.5">
+      <span>{t('currentBalance')}</span>
+      <b>
+        <DayCount days={balance.remainingDays} />
+      </b>
+    </div>
+  );
+}
+
+function RequestedDays({ days }: Pick<BalanceRowsProps, 'days'>) {
+  const { t } = useTranslation('leave');
+  return (
+    <div className="flex justify-between py-1.5">
+      <span>{t('requested')}</span>
+      <b dir="ltr">− {days}</b>
+    </div>
+  );
+}
+
 function BalanceSums({ balance, days }: BalanceRowsProps) {
   const { t } = useTranslation('leave');
-  const after = balance.remainingDays - days;
-  const tint = after < 0 && 'text-danger';
   return (
     <>
-      <div className="flex justify-between py-1.5">
-        <span>{t('currentBalance')}</span>
-        <b>
-          <DayCount days={balance.remainingDays} />
-        </b>
-      </div>
-      <div className="flex justify-between py-1.5">
-        <span>{t('requested')}</span>
-        <b dir="ltr" className={cn(tint)}>
-          − {days}
-        </b>
-      </div>
+      <CurrentBalance balance={balance} />
+      <RequestedDays days={days} />
       <div className="mt-1.5 flex justify-between border-t border-border pt-3 pb-1.5 text-[15px]">
         <span>{t('remainingAfter')}</span>
-        <b dir="ltr" className={cn('text-[24px] leading-7.5', tint)}>
-          {after}
+        <b dir="ltr" className="text-[24px] leading-7.5">
+          {balance.remainingDays - days}
         </b>
       </div>
     </>
   );
 }
 
-function OverBalance() {
-  const { t } = useTranslation('leave');
-  return (
-    <Note tone="danger" icon={TriangleAlert} className="mt-3">
-      {t('overBalance')}
-    </Note>
-  );
-}
-
 function BalanceRows({ balance, days }: BalanceRowsProps) {
   const { t } = useTranslation('leave');
   const used = balance.usedDays + days;
-  const over = days > balance.remainingDays;
   const usedText = t('usedAfter', { used, total: balance.totalDays });
   return (
     <>
       <BalanceSums balance={balance} days={days} />
       <Progress
         className="mt-3"
-        tone={over ? 'danger' : 'success'}
+        tone="success"
         value={used}
         max={balance.totalDays}
         label={usedText}
       />
       <div className="mt-1.5 text-caption font-normal text-ink-muted">{usedText}</div>
-      {over ? <OverBalance /> : null}
+    </>
+  );
+}
+
+interface RefusedProps {
+  problem: LeaveProblem | null;
+  /** The form already says why, next to the dates. */
+  isExplained: boolean;
+  balance: LimitedBalance | undefined;
+  days: number;
+}
+
+/** A request that cannot be sent leaves nothing "after approval": only what there is, what is asked, and why not. */
+function RefusedPreview({ problem, isExplained, balance, days }: RefusedProps) {
+  const { t } = useTranslation(['leave', 'errors']);
+  const isOver = problem === 'INSUFFICIENT_BALANCE';
+  return (
+    <>
+      {balance ? <CurrentBalance balance={balance} /> : null}
+      <RequestedDays days={days} />
+      {problem && (isOver || !isExplained) ? (
+        <Note tone="danger" icon={TriangleAlert} className="mt-3">
+          {isOver ? t('overBalance') : t(`errors:${problem}`)}
+        </Note>
+      ) : null}
     </>
   );
 }
@@ -152,7 +176,6 @@ function SplitPreview({ impact, days }: { impact: BalanceImpact[]; days: number 
       </div>
       <p className="m-0 mb-1 text-body-sm text-ink-muted">{t('splitYears')}</p>
       <ImpactLines impact={impact} />
-      {impact.some(({ after }) => after < 0) ? <OverBalance /> : null}
     </>
   );
 }
@@ -186,12 +209,40 @@ interface BalancePreviewProps {
   type: LeaveTypeKey;
   period: PickedPeriod;
   options: LeaveFormOptions;
+  /** What the form says is wrong with the dates, after a try to send. */
+  refusal?: string;
 }
 
-function PreviewBody({ type, period, options }: BalancePreviewProps) {
-  const { t } = useTranslation('leave');
+/** What the chosen period does to the balance, or why it cannot be sent. */
+function PeriodPreview({ type, period, options, refusal }: BalancePreviewProps) {
   const balance = balanceFor(type, period, options);
   const days = periodDays(type, period, options);
+  const problem = periodProblem(type, period, options);
+  if (problem || refusal)
+    return (
+      <RefusedPreview
+        problem={problem}
+        isExplained={refusal !== undefined}
+        balance={balance}
+        days={days}
+      />
+    );
+  const impact = periodImpact(type, period, options);
+  if (impact.length > 1) return <SplitPreview impact={impact} days={days} />;
+  return balance ? (
+    <>
+      {type === 'annual' || type === 'casual' ? (
+        <Deduction type={type} period={period} options={options} days={days} />
+      ) : null}
+      <BalanceRows balance={balance} days={days} />
+    </>
+  ) : (
+    <UnlimitedPreview type={type} days={days} />
+  );
+}
+
+function PreviewBody({ type, period, options, refusal }: BalancePreviewProps) {
+  const { t } = useTranslation('leave');
   const { locale } = useLocale();
   if (!period.from)
     return (
@@ -212,18 +263,7 @@ function PreviewBody({ type, period, options }: BalancePreviewProps) {
         className="px-3 py-7"
       />
     );
-  const impact = periodImpact(type, period, options);
-  if (impact.length > 1) return <SplitPreview impact={impact} days={days} />;
-  return balance ? (
-    <>
-      {type === 'annual' || type === 'casual' ? (
-        <Deduction type={type} period={period} options={options} days={days} />
-      ) : null}
-      <BalanceRows balance={balance} days={days} />
-    </>
-  ) : (
-    <UnlimitedPreview type={type} days={days} />
-  );
+  return <PeriodPreview type={type} period={period} options={options} refusal={refusal} />;
 }
 
 export function BalancePreview(props: BalancePreviewProps) {

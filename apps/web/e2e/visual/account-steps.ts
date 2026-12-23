@@ -11,7 +11,8 @@ export const ACCOUNT_STEPS = [
   'invite-email',
   'sign-up-code',
 ] as const;
-export type AccountStep = (typeof ACCOUNT_STEPS)[number];
+/** The end of an invite looks like the end of a reset, so it has no picture of its own. */
+export type AccountStep = (typeof ACCOUNT_STEPS)[number] | 'invite-done';
 
 const EMAIL = 'mona.ibrahim@nile-tech.example';
 const submit = (page: Page) => page.locator('button[type=submit]').click();
@@ -36,7 +37,7 @@ async function openSignUpCode(page: Page): Promise<void> {
 export async function openAccountStep(page: Page, step: AccountStep): Promise<void> {
   if (step === 'sign-up-code') return openSignUpCode(page);
   await page.goto(
-    step === 'invite-email'
+    step.startsWith('invite')
       ? `/accept-invite#${INVITE_TOKEN}`
       : `/forgot-password#${encodeURIComponent(EMAIL)}`,
   );

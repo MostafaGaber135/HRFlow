@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { sampleRequestId } from '../visual/leave-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
+import { PDF_OPENS } from './pick';
 
 const EN_LIGHT = { locale: 'en', theme: 'light', reference: 'prototype' } as const;
 const FILE = 'medical-report.pdf';
@@ -21,23 +22,22 @@ async function openAndCheck(page: Page, requestId: string): Promise<void> {
   const dialog = page.getByRole('dialog', { name: FILE });
   await expect(dialog).toBeVisible();
   expect((await fetched).headers().authorization).toMatch(/^Bearer /);
-  await expect(dialog.getByRole('img', { name: 'Page 1 of 1' })).toBeVisible();
+  await expect(dialog.getByRole('img', { name: 'Page 1 of 1' })).toBeVisible(PDF_OPENS);
   expect(page.url()).toBe(before);
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Download' }).click();
   expect((await download).suggestedFilename()).toBe(FILE);
+  // Only what is opened is checked. A real tab with a PDF takes the focus, and headless Chromium closes it by itself or
+  // turns it into a download, which made this test fail now and then.
   await page.evaluate(() => {
-    const open = window.open.bind(window);
     const opened: unknown[] = [];
     Object.assign(window, { opened });
-    window.open = (...args: Parameters<typeof window.open>) => {
-      opened.push(args[0]);
-      return open(...args);
+    window.open = (url) => {
+      opened.push(url);
+      return null;
     };
   });
-  const popup = page.waitForEvent('popup');
   await dialog.getByRole('button', { name: 'Open in a new tab' }).click();
-  await (await popup).close();
   expect(await page.evaluate(() => (window as unknown as { opened: string[] }).opened)).toEqual([
     expect.stringMatching(/^blob:/),
   ]);
@@ -46,6 +46,7 @@ async function openAndCheck(page: Page, requestId: string): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
+  test.slow();
   await prepareApp(page, EN_LIGHT);
 });
 

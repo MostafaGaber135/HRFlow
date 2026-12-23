@@ -32,7 +32,12 @@ function LoadedLeave({
         <LeaveForm form={form} options={options} />
       </div>
       <div className="col-span-4 h-full max-wide:col-span-12">
-        <BalancePreview type={form.type} period={form.period} options={options} />
+        <BalancePreview
+          type={form.type}
+          period={form.period}
+          options={options}
+          refusal={form.datesError}
+        />
       </div>
     </div>
   );

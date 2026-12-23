@@ -46,7 +46,9 @@ export function checkAttachment(file: UploadedAttachment): CheckedAttachment {
   if (file.buffer.length > ATTACHMENT_MAX_BYTES) throw new ApiException('PAYLOAD_TOO_LARGE');
   const extension = extname(file.originalname).toLowerCase();
   const match = SIGNATURES.find(({ bytes }) => file.buffer.subarray(0, bytes.length).equals(bytes));
-  if (!match?.extensions.includes(extension)) throw new ApiException('ATTACHMENT_INVALID');
+  if (!SIGNATURES.some(({ extensions }) => extensions.includes(extension)))
+    throw new ApiException('ATTACHMENT_INVALID');
+  if (!match?.extensions.includes(extension)) throw new ApiException('ATTACHMENT_MISMATCH');
   return {
     name: displayName(file.originalname, extension),
     mimeType: match.mimeType,
