@@ -1,6 +1,6 @@
 // Moves the sample requests and notifications from the design's demo morning (14 Dec 2026) to another day. Pure.
 // Leave keeps its length in working days and lands on working days; nothing recorded happens after `now`.
-import { countWorkingDays, isWorkingDay, type IsoDate, type WorkCalendar } from '@hrflow/shared';
+import { countLeaveDays, isWorkingDay, type IsoDate, type WorkCalendar } from '@hrflow/shared';
 import { DEMO_TODAY, type SampleNotification, type SampleRequest } from './sample-data.js';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
@@ -50,7 +50,7 @@ export function shiftRequests(
   { original, current }: Calendars,
 ): SampleRequest[] {
   return requests.map((request) => {
-    const length = countWorkingDays(request.from, request.to, original);
+    const length = countLeaveDays(request.type, request, original);
     const from = nextWorkingDay(shiftDate(request.from, daysSinceDemo(now.date)), current);
     return {
       ...request,

@@ -8,6 +8,7 @@ import {
   myLeaveBalancesSchema,
   pendingApprovalsSchema,
   pendingCountSchema,
+  type LeaveDraftInput,
   type LeaveRequestDetail,
   type LeaveRequestInput,
   type RequestStatus,
@@ -100,20 +101,49 @@ function useLeaveMutation<Input>(mutationFn: (input: Input) => Promise<LeaveRequ
 const postRequest = (path: string, body?: unknown) =>
   apiRequest(path, { method: 'POST', body, schema: leaveRequestDetailSchema });
 
-export interface NewLeave {
+export interface SavedLeave {
   input: LeaveRequestInput;
   file: File | null;
+  /** The draft being edited; a new request without it. */
+  draft?: { id: string; savedFile: LeaveDraftInput['savedFile'] };
 }
 
-function toFormData({ input, file }: NewLeave): FormData {
+function toFormData({ input, file, draft }: SavedLeave): FormData {
   const form = new FormData();
-  for (const [name, value] of Object.entries(input)) form.set(name, value);
+  const fields = draft ? { ...input, savedFile: draft.savedFile } : input;
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
   if (file) form.set(ATTACHMENT_FIELD, file);
   return form;
 }
 
-export function useCreateLeave() {
-  return useLeaveMutation((leave: NewLeave) => postRequest(REQUESTS, toFormData(leave)));
+export function useSaveLeave() {
+  return useLeaveMutation((leave: SavedLeave) =>
+    apiRequest(leave.draft ? `${REQUESTS}/${leave.draft.id}` : REQUESTS, {
+      method: leave.draft ? 'PUT' : 'POST',
+      body: toFormData(leave),
+      schema: leaveRequestDetailSchema,
+    }),
+  );
+}
+
+export function useWithdrawRequest() {
+  return useLeaveMutation((id: string) => postRequest(`${REQUESTS}/${id}/withdraw`));
+}
+
+/** Leaves the page first (`onSuccess` of the caller), then forgets the draft and refetches the lists. */
+export function useDiscardDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiRequest(`${REQUESTS}/${id}`, { method: 'DELETE' }),
+    onSettled: (_result, _error, id) => {
+      queryClient.removeQueries({ queryKey: detailKey(id), type: 'inactive' });
+      void queryClient.invalidateQueries({
+        queryKey: LEAVE_KEY,
+        predicate: ({ queryKey }) => queryKey[1] !== 'detail',
+      });
+      void queryClient.invalidateQueries({ queryKey: ['attendance'] });
+    },
+  });
 }
 
 export function useSubmitDraft() {

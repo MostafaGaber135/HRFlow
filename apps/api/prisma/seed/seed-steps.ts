@@ -1,9 +1,11 @@
 // One function per table group; prisma/seed.ts runs them in order inside a transaction.
 // Each step returns the id maps the next steps need (department code -> id, employee key -> id ...).
 import {
+  DEFAULT_LEAVE_POLICY,
   DEFAULT_TIME_ZONE,
   PERMISSION_GROUPS,
-  countWorkingDays,
+  splitLeaveDays,
+  totalDays,
   zonedTimeToUtc,
   type Bilingual,
   type RoleKey,
@@ -223,6 +225,12 @@ export async function createLeaveRequests(
   for (const request of references.requests) {
     const decision = decisionOf(request);
     const submitted = request.audit.find((entry) => entry.event === 'submitted');
+    const days = splitLeaveDays(
+      request.type,
+      request,
+      references.calendar,
+      DEFAULT_LEAVE_POLICY.leaveYearStartMonth,
+    );
     const created = await tx.leaveRequest.create({
       data: {
         companyId: references.companyId,
@@ -231,7 +239,10 @@ export async function createLeaveRequests(
         leaveTypeId: requireId(references.leaveTypeIds, request.type),
         startDate: asDate(request.from),
         endDate: asDate(request.to),
-        workingDays: countWorkingDays(request.from, request.to, references.calendar),
+        workingDays: totalDays(days),
+        years: {
+          create: days.map((part) => ({ ...part, companyId: references.companyId })),
+        },
         reason: pick(request.reason, references.language),
         status: request.status,
         ...(await attachmentOf(request, references)),

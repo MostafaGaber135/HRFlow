@@ -34,6 +34,10 @@ export const NewLeavePage = lazyRouteComponent(
   () => import('@/features/leave/pages/new-leave-page'),
   'NewLeavePage',
 );
+export const EditLeavePage = lazyRouteComponent(
+  () => import('@/features/leave/pages/new-leave-page'),
+  'EditLeavePage',
+);
 export const MyRequestsPage = lazyRouteComponent(
   () => import('@/features/leave/pages/my-requests-page'),
   'MyRequestsPage',

@@ -8,6 +8,8 @@ export const APP_ROUTES: readonly { path: string; role: RoleKey }[] = [
   { path: '/requests', role: 'employee' },
   { path: '/leave/balances', role: 'employee' },
   { path: `/requests/${sampleRequestId('R-1051')}`, role: 'employee' },
+  // The mocked request is not a draft, so this one also covers the way back to its page.
+  { path: `/requests/${sampleRequestId('R-1051')}/edit`, role: 'employee' },
   { path: '/dashboard', role: 'manager' },
   { path: '/dashboard', role: 'admin' },
   { path: '/approvals', role: 'manager' },

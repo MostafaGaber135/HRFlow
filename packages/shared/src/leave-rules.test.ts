@@ -3,22 +3,35 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LEAVE_POLICY,
+  countLeaveDays,
   findLeaveProblem,
-  leaveDays,
+  leaveImpact,
   leaveWarnings,
+  ledgerCovers,
   needsDocument,
+  splitLeaveDays,
   type LeaveProblem,
   type LeaveRequestContext,
   type LeaveTypeKey,
 } from './index.js';
+
+/** What is left of 2026, with 2 days added by 2027. */
+const ledger = (left: number) => ({
+  years: [
+    { year: 2026, credit: 21, used: 21 - left },
+    { year: 2027, credit: 2, used: 0 },
+  ],
+  firstYear: 2026,
+  settleWithinYears: 3,
+});
 
 const context: LeaveRequestContext = {
   today: '2026-12-14',
   calendar: { workingWeekdays: [0, 1, 2, 3, 4], holidays: ['2027-01-07'] },
   policy: DEFAULT_LEAVE_POLICY,
   person: { joinedOn: '2020-01-01', gender: null },
-  annualAvailable: 3,
-  usage: { casualDaysThisYear: 0, childbirthTimes: 0, hajjTimes: 0, maternityTimes: 0 },
+  annual: ledger(3),
+  usage: { casualDays: [], childbirthTimes: 0, hajjTimes: 0, maternityTimes: 0 },
 };
 
 interface Row {
@@ -87,7 +100,7 @@ const ROWS: Row[] = [
     type: 'casual',
     from: '2026-12-20',
     to: '2026-12-20',
-    change: withUsage({ casualDaysThisYear: 6 }),
+    change: withUsage({ casualDays: [{ year: 2026, days: 6 }] }),
     problem: null,
   },
   {
@@ -95,7 +108,7 @@ const ROWS: Row[] = [
     type: 'casual',
     from: '2026-12-20',
     to: '2026-12-21',
-    change: withUsage({ casualDaysThisYear: 6 }),
+    change: withUsage({ casualDays: [{ year: 2026, days: 6 }] }),
     problem: 'CASUAL_YEAR_LIMIT',
   },
   {
@@ -103,7 +116,7 @@ const ROWS: Row[] = [
     type: 'casual',
     from: '2026-12-20',
     to: '2026-12-21',
-    change: { annualAvailable: 1 },
+    change: { annual: ledger(1) },
     problem: 'INSUFFICIENT_BALANCE',
   },
   // Sick and unpaid: no limit here.
@@ -186,6 +199,7 @@ const ROWS: Row[] = [
     type: 'maternity',
     from: '2026-12-20',
     to: '2027-04-19',
+    change: { person: { joinedOn: '2020-01-01', gender: 'female' } },
     problem: null,
   },
   {
@@ -193,6 +207,7 @@ const ROWS: Row[] = [
     type: 'maternity',
     from: '2026-12-20',
     to: '2027-04-20',
+    change: { person: { joinedOn: '2020-01-01', gender: 'female' } },
     problem: 'MATERNITY_TOO_LONG',
   },
   {
@@ -200,11 +215,14 @@ const ROWS: Row[] = [
     type: 'maternity',
     from: '2026-12-20',
     to: '2027-01-20',
-    change: withUsage({ maternityTimes: 3 }),
+    change: {
+      ...withUsage({ maternityTimes: 3 }),
+      person: { joinedOn: '2020-01-01', gender: 'female' },
+    },
     problem: 'MATERNITY_LIMIT',
   },
   {
-    name: 'maternity, recorded as male',
+    name: 'BUG-E1 maternity, recorded as male',
     type: 'maternity',
     from: '2026-12-20',
     to: '2027-01-20',
@@ -212,11 +230,11 @@ const ROWS: Row[] = [
     problem: 'MATERNITY_NOT_ELIGIBLE',
   },
   {
-    name: 'maternity, gender not recorded',
+    name: 'BUG-E1 maternity, gender not recorded',
     type: 'maternity',
     from: '2026-12-20',
     to: '2027-01-20',
-    problem: null,
+    problem: 'MATERNITY_GENDER_MISSING',
   },
   // Art. 124: annual and casual leave start after six months of service, or sooner if the company allows it.
   {
@@ -273,9 +291,9 @@ describe('leave request rules', () => {
 
   it('counts maternity and Hajj in calendar days, the rest in working days', () => {
     const week = { from: '2026-12-20', to: '2026-12-26' };
-    expect(leaveDays('maternity', week, context.calendar)).toBe(7);
-    expect(leaveDays('hajj', week, context.calendar)).toBe(7);
-    expect(leaveDays('annual', week, context.calendar)).toBe(5);
+    expect(countLeaveDays('maternity', week, context.calendar)).toBe(7);
+    expect(countLeaveDays('hajj', week, context.calendar)).toBe(7);
+    expect(countLeaveDays('annual', week, context.calendar)).toBe(5);
   });
 
   it('asks for a document for sick, maternity and exam leave only', () => {
@@ -287,6 +305,62 @@ describe('leave request rules', () => {
         needsDocument(type as LeaveTypeKey),
       ),
     ).toBe(false);
+  });
+});
+
+describe('a period across two leave years', () => {
+  // Tue 29 to Thu 31 Dec 2026 are three working days, Sun 3 to Mon 4 Jan 2027 two.
+  const period = { from: '2026-12-29', to: '2027-01-04' };
+  const problem = (type: LeaveTypeKey, change: Partial<LeaveRequestContext> = {}) =>
+    findLeaveProblem(type, period, { ...context, ...change });
+
+  it('counts each day in its own leave year', () => {
+    expect(splitLeaveDays('annual', period, context.calendar, 1)).toEqual([
+      { year: 2026, days: 3 },
+      { year: 2027, days: 2 },
+    ]);
+    // A leave year from July holds both ends.
+    expect(splitLeaveDays('annual', period, context.calendar, 7)).toEqual([
+      { year: 2026, days: 5 },
+    ]);
+    expect(
+      splitLeaveDays('annual', { from: '2027-01-01', to: '2027-01-03' }, context.calendar, 1),
+    ).toEqual([{ year: 2027, days: 1 }]);
+  });
+
+  it('needs balance in both years', () => {
+    expect(problem('annual')).toBeNull();
+    expect(problem('annual', { annual: ledger(2) })).toBe('INSUFFICIENT_BALANCE');
+    // One day left in 2026 stays usable in 2027.
+    expect(ledgerCovers(ledger(4), [{ year: 2027, days: 6 }])).toBe(true);
+    expect(ledgerCovers(ledger(4), [{ year: 2027, days: 7 }])).toBe(false);
+  });
+
+  it('does not take days a later year already holds', () => {
+    const spent = ledger(3);
+    const years = spent.years.map((row) => (row.year === 2027 ? { ...row, used: 4 } : row));
+    expect(ledgerCovers({ ...spent, years }, [{ year: 2026, days: 1 }])).toBe(true);
+    expect(ledgerCovers({ ...spent, years }, [{ year: 2026, days: 2 }])).toBe(false);
+  });
+
+  it('checks the casual cap of each year', () => {
+    const twoDays = { from: '2026-12-31', to: '2027-01-03' };
+    const usage = (year: number, days: number) => ({
+      ...context,
+      ...withUsage({ casualDays: [{ year, days }] }),
+    });
+    expect(findLeaveProblem('casual', twoDays, usage(2026, 6))).toBeNull();
+    expect(findLeaveProblem('casual', twoDays, usage(2026, 7))).toBe('CASUAL_YEAR_LIMIT');
+    expect(findLeaveProblem('casual', twoDays, usage(2027, 7))).toBe('CASUAL_YEAR_LIMIT');
+  });
+
+  it('shows the effect on each year, the second one after the first', () => {
+    const parts = splitLeaveDays('annual', period, context.calendar, 1);
+    expect(leaveImpact('annual', parts, ledger(5), [], context.policy)).toEqual([
+      { year: 2026, before: 5, after: 2, casual: null },
+      { year: 2027, before: 4, after: 2, casual: null },
+    ]);
+    expect(leaveImpact('sick', parts, ledger(5), [], context.policy)).toEqual([]);
   });
 });
 

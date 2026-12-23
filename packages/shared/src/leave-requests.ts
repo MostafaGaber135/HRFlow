@@ -2,7 +2,7 @@
 // with its comments and history. `viewer` says what the server will let the reader do; it is not a grant.
 import { z } from 'zod';
 import { bilingualSchema, optionalFilter } from './common-schemas.js';
-import { leaveTypeKeySchema, requestStatusSchema } from './domain.js';
+import { genderSchema, leaveTypeKeySchema, requestStatusSchema } from './domain.js';
 import { leaveBalanceSchema, leaveWarningSchema } from './leave-overview.js';
 import { leavePolicySchema } from './leave-policy.js';
 import {
@@ -22,7 +22,8 @@ export const MAX_ATTACHMENT_NAME_LENGTH = 120;
 export const ATTACHMENT_FIELD = 'attachment';
 export const LEAVE_LIST_LIMIT = 100;
 
-/** "draft" keeps the request private to its owner; "submit" sends it to the line manager. */
+/** "draft" keeps the request private to its owner; "submit" sends it. Both pass the same rules, except that a draft
+ *  may still miss the document its type needs. */
 export const leaveIntentSchema = z.enum(['draft', 'submit']);
 export type LeaveIntent = z.infer<typeof leaveIntentSchema>;
 
@@ -34,12 +35,18 @@ const reasonAndIntentSchema = z.object({
 export const leaveRequestInputSchema = reasonAndIntentSchema
   .extend({ type: leaveTypeKeySchema, from: isoDateSchema, to: isoDateSchema })
   .refine(isValidLeaveRange, { path: ['to'] })
-  .refine(({ intent, reason }) => intent === 'draft' || reason.length >= MIN_LEAVE_REASON_LENGTH, {
+  .refine(({ reason }) => reason.length >= MIN_LEAVE_REASON_LENGTH, {
     path: ['reason'],
     // Checked even when the dates are missing, so the form can show both messages together.
     when: ({ value }) => reasonAndIntentSchema.safeParse(value).success,
   });
 export type LeaveRequestInput = z.infer<typeof leaveRequestInputSchema>;
+
+/** Editing a draft: the same form, and what happens to the file it already has when no new one is sent. */
+export const leaveDraftInputSchema = leaveRequestInputSchema.safeExtend({
+  savedFile: z.enum(['keep', 'remove']),
+});
+export type LeaveDraftInput = z.infer<typeof leaveDraftInputSchema>;
 
 export const leavePersonSchema = z.object({ id: z.uuid(), name: bilingualSchema });
 export type LeavePerson = z.infer<typeof leavePersonSchema>;
@@ -54,6 +61,8 @@ export const leaveApproverSchema = z.object({
 });
 export type LeaveApprover = z.infer<typeof leaveApproverSchema>;
 
+const leaveYearDaysSchema = z.object({ year: z.number().int(), days: z.number().int().min(0) });
+
 /** Everything the new-request form needs to preview the same rules the server applies (leave-rules.ts). */
 export const leaveFormOptionsSchema = z.object({
   today: isoDateSchema,
@@ -63,14 +72,23 @@ export const leaveFormOptionsSchema = z.object({
   }),
   /** The company policy the rules read their numbers from. */
   policy: leavePolicySchema,
-  /** The person's own hire date: Hajj leave needs five years of service. */
+  /** The person's own hire date (Hajj leave needs five years of service) and gender (maternity leave). */
   joinedOn: isoDateSchema,
+  gender: genderSchema.nullable(),
+  /** The annual account up to the next leave year, for a period that touches both. */
+  annual: z.object({
+    years: z.array(
+      z.object({ year: z.number().int(), credit: z.number().int(), used: z.number().int() }),
+    ),
+    firstYear: z.number().int(),
+    settleWithinYears: z.number().int(),
+  }),
   /** Each type in this leave year and the next, so a period in the next one previews against its own year. */
   balances: z.array(leaveBalanceSchema.extend({ year: z.number().int() })),
-  /** This leave year's casual days (pending and approved), and requests during the whole service for the
+  /** Casual days by leave year (pending and approved), and requests during the whole service for the
    *  "at most N times" rules. */
   usage: z.object({
-    casualDaysThisYear: z.number().int().min(0),
+    casualDays: z.array(leaveYearDaysSchema),
     childbirthTimes: z.number().int().min(0),
     hajjTimes: z.number().int().min(0),
     maternityTimes: z.number().int().min(0),
@@ -98,6 +116,8 @@ const requestSummarySchema = z.object({
   days: z.number().int().min(0),
   status: requestStatusSchema,
   createdAt: z.iso.datetime(),
+  /** Null while it is a draft. */
+  submittedAt: z.iso.datetime().nullable(),
   attachment: requestAttachmentSchema.nullable(),
 });
 
@@ -138,15 +158,19 @@ export const LEAVE_EVENTS = [
   'auto_approved',
   'rejected',
   'commented',
+  'edited',
+  'withdrawn',
 ] as const;
 export const leaveEventSchema = z.enum(LEAVE_EVENTS);
 export type LeaveEvent = z.infer<typeof leaveEventSchema>;
 
 /**
- * What deciding a request does to the annual balance it is taken from (annual and casual leave, while it is a draft
- * or pending): `before` leaves this request out, `after` takes it. Casual leave also shows the yearly cap it uses.
+ * What deciding a request does to the annual balance it is taken from in one leave year (annual and casual leave,
+ * while it is a draft or pending): `before` leaves its days in this year out, `after` takes them. Casual leave also
+ * shows the yearly cap it uses.
  */
 export const balanceImpactSchema = z.object({
+  year: z.number().int(),
   before: z.number().int(),
   after: z.number().int(),
   casual: z
@@ -165,7 +189,6 @@ export const leaveRequestDetailSchema = requestSummarySchema.extend({
   /** Who has to decide it now, or would once sent; null after the decision. */
   approver: leaveApproverSchema.nullable(),
   reason: z.string(),
-  submittedAt: z.iso.datetime().nullable(),
   decision: z
     .object({
       by: leavePersonSchema.nullable(),
@@ -191,9 +214,17 @@ export const leaveRequestDetailSchema = requestSummarySchema.extend({
       at: z.iso.datetime(),
     }),
   ),
-  viewer: z.object({ canDecide: z.boolean(), canSubmit: z.boolean() }),
-  /** Annual and casual requests while a draft or pending; null otherwise. */
-  balanceImpact: balanceImpactSchema.nullable(),
+  viewer: z.object({
+    canDecide: z.boolean(),
+    /** Your own draft: send, edit or discard it. */
+    canSubmit: z.boolean(),
+    /** Your own request while nobody has decided it. */
+    canWithdraw: z.boolean(),
+  }),
+  /** The days in each leave year the period touches. */
+  years: z.array(leaveYearDaysSchema),
+  /** Annual and casual requests while a draft or pending, one entry per leave year; empty otherwise. */
+  balanceImpact: z.array(balanceImpactSchema),
 });
 export type LeaveRequestDetail = z.infer<typeof leaveRequestDetailSchema>;
 

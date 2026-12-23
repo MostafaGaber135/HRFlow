@@ -23,6 +23,8 @@ import { RequestStatusBadge } from './request-status-badge';
 
 type RequestSummary = LeaveRequestList['items'][number];
 
+/** A draft has not been submitted yet. */
+const NO_VALUE = '—';
 const LOADING_ROWS = 5;
 const LOADING_BARS = ['w-15', 'w-20', 'w-27.5', 'w-5', 'w-15', 'w-20', ''].map((barClassName) => ({
   barClassName,
@@ -87,7 +89,7 @@ function RequestRow({ request }: { request: RequestSummary }) {
       </TableCell>
       <TableCell label={t('columnDays')}>{request.days}</TableCell>
       <TableCell label={t('columnSubmitted')}>
-        {formatShortDate(new Date(request.createdAt), locale)}
+        {request.submittedAt ? formatShortDate(new Date(request.submittedAt), locale) : NO_VALUE}
       </TableCell>
       <TableCell label={t('columnStatus')}>
         <RequestStatusBadge status={request.status} />

@@ -61,11 +61,8 @@ test('the approver sees what the request does to the balance', async ({ page }) 
     (url) => url.pathname === `/api/leave/requests/${id}`,
     (route) => {
       const detail = requestDetail(id, 'manager', 'en');
-      const balanceImpact = {
-        before: 11,
-        after: 9,
-        casual: { usedBefore: 3, usedAfter: 5, maxDaysPerYear: 7 },
-      };
+      const casual = { usedBefore: 3, usedAfter: 5, maxDaysPerYear: 7 };
+      const balanceImpact = [{ year: 2026, before: 11, after: 9, casual }];
       return route.fulfill({ json: { ...detail, balanceImpact } });
     },
   );

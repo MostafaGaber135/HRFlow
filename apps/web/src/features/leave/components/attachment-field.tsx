@@ -64,16 +64,13 @@ function ChosenFile({ name, onRemove }: { name: string; onRemove: () => void }) 
 }
 
 function DropZone({ id, attachment }: { id: string } & Pick<AttachmentFieldProps, 'attachment'>) {
-  const { file, choose, error } = attachment;
+  const { name, choose, remove, error } = attachment;
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     choose(event.dataTransfer.files[0] ?? null);
   };
   const allowDrop = (event: DragEvent) => {
     event.preventDefault();
-  };
-  const onRemove = () => {
-    choose(null);
   };
   return (
     <label className={ZONE_CLASS} onDragOver={allowDrop} onDrop={onDrop}>
@@ -88,7 +85,7 @@ function DropZone({ id, attachment }: { id: string } & Pick<AttachmentFieldProps
           event.target.value = '';
         }}
       />
-      {file ? <ChosenFile name={file.name} onRemove={onRemove} /> : <UploadPrompt />}
+      {name ? <ChosenFile name={name} onRemove={remove} /> : <UploadPrompt />}
     </label>
   );
 }
@@ -107,7 +104,9 @@ export function AttachmentField({ type, attachment, rule }: AttachmentFieldProps
           {t(`errors:${attachment.error}`)}
         </span>
       ) : rule.required && DOCUMENT_HINT[type] ? (
-        <span className="text-caption font-normal text-ink-muted">{t(DOCUMENT_HINT[type])}</span>
+        <span className="text-caption font-normal text-ink-muted">
+          {t(DOCUMENT_HINT[type])} {attachment.name ? null : t('draftMayWait')}
+        </span>
       ) : null}
     </div>
   );

@@ -2,30 +2,25 @@
 // sees every pending request and may step in, but only counts those that wait for them (leave-approver.ts). A decision, the
 // balance it charges, the comment, the history and the notification all commit together or not at all.
 import { Injectable } from '@nestjs/common';
-import {
-  LEAVE_CATALOGUE,
-  LEAVE_LIST_LIMIT,
-  leaveTypeKeySchema,
-  type PendingApprovals,
-  type PendingCount,
-} from '@hrflow/shared';
+import { LEAVE_LIST_LIMIT, type PendingApprovals, type PendingCount } from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
 import { MailQueue } from '../mail/mail.queue.js';
+import { lockCompany } from '../tenancy/lock-company.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { reviewableBy, visibleTo } from './leave-access.js';
-import { chargeAnnual } from './leave-account.js';
 import { loadApproverRoutes, toApprover } from './leave-approver.js';
 import { lockPerson } from './leave-checks.js';
+import { chargeApproved } from './leave-days.js';
 import {
   markNoticesRead,
   notifyAboutLeave,
   recordLeaveEvents,
   type LeaveEventEntry,
 } from './leave-events.js';
-import { APPROVAL_SELECT, toApproval, toIsoDate } from './leave-mapper.js';
+import { APPROVAL_SELECT, toApproval } from './leave-mapper.js';
 
 export interface LeaveDecision {
   outcome: 'approved' | 'rejected';
@@ -33,10 +28,11 @@ export interface LeaveDecision {
 }
 
 const DECIDED_SELECT = {
+  id: true,
   code: true,
   userId: true,
   startDate: true,
-  workingDays: true,
+  endDate: true,
   leaveType: { select: { key: true } },
 } as const;
 
@@ -86,6 +82,8 @@ export class LeaveApprovalsService {
     const now = this.clock.now();
     const approved = decision.outcome === 'approved';
     const mails = await this.tenant.db.$transaction(async (tx) => {
+      // The calendar may not change between counting the days and charging them.
+      await lockCompany(tx);
       const request = await tx.leaveRequest.findFirst({
         where: { id, AND: [visibleTo(actor)] },
         select: DECIDED_SELECT,
@@ -97,12 +95,10 @@ export class LeaveApprovalsService {
         data: { status: decision.outcome, decidedById: actor.id, decidedAt: now },
       });
       if (changed.count === 0) throw new ApiException('REQUEST_STATE_CHANGED');
-      const { userId, leaveType, workingDays: days } = request;
-      const fromAnnual =
-        LEAVE_CATALOGUE[leaveTypeKeySchema.parse(leaveType.key)].source === 'annual';
-      if (approved && fromAnnual) {
+      const { userId, leaveType } = request;
+      if (approved) {
         await lockPerson(tx, userId);
-        await chargeAnnual(tx, userId, toIsoDate(request.startDate), days);
+        await chargeApproved(tx, request);
       }
       await this.record(tx, actor, id, decision, now);
       // Handled: the other reviewers' "waiting for review" notice is no longer news.

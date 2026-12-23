@@ -4,18 +4,17 @@ import type { MailTask } from '../mail/mail-task.js';
 import { ApiException } from '../common/api-exception.js';
 import { lockCompany } from '../tenancy/lock-company.js';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
-import { chargeAnnual } from './leave-account.js';
 import { loadApproverRoutes, type ApproverRoute } from './leave-approver.js';
 import { lockPerson } from './leave-checks.js';
+import { chargeApproved } from './leave-days.js';
 import { markNoticesRead, notifyAboutLeave, recordLeaveEvents } from './leave-events.js';
-import { toIsoDate } from './leave-mapper.js';
 
 const PENDING_SELECT = {
   id: true,
   code: true,
   userId: true,
   startDate: true,
-  workingDays: true,
+  endDate: true,
   leaveType: { select: { key: true } },
 } as const;
 
@@ -24,11 +23,9 @@ interface PendingRequest {
   code: string;
   userId: string;
   startDate: Date;
-  workingDays: number;
+  endDate: Date;
   leaveType: { key: string };
 }
-
-const TAKEN_FROM_ANNUAL = new Set(['annual', 'casual']);
 
 /** Approves a pending request whose only possible approver is the person themselves. The actor is the system. */
 export async function approveAutomatically(
@@ -41,8 +38,7 @@ export async function approveAutomatically(
     select: PENDING_SELECT,
   });
   await lockPerson(tx, request.userId);
-  if (TAKEN_FROM_ANNUAL.has(request.leaveType.key))
-    await chargeAnnual(tx, request.userId, toIsoDate(request.startDate), request.workingDays);
+  await chargeApproved(tx, request);
   await tx.leaveRequest.updateMany({
     where: { id: requestId, status: 'pending' },
     data: { status: 'approved', decidedAt: now },

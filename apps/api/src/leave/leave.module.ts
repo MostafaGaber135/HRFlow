@@ -11,6 +11,7 @@ import { LeaveOverviewService } from './leave-overview.service.js';
 import { LeaveRequestsController } from './leave-requests.controller.js';
 import { LeaveRequestsService } from './leave-requests.service.js';
 import { LeaveSubmissionService } from './leave-submission.service.js';
+import { LeaveWithdrawalService } from './leave-withdrawal.service.js';
 import { LeaveController } from './leave.controller.js';
 
 @Module({
@@ -28,6 +29,7 @@ import { LeaveController } from './leave.controller.js';
     LeaveOverviewService,
     LeaveRequestsService,
     LeaveSubmissionService,
+    LeaveWithdrawalService,
   ],
 })
 export class LeaveModule {}

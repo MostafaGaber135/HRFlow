@@ -52,8 +52,14 @@ export function useEmployeeFormOptions(enabled = true) {
 
 function useRefreshEmployees() {
   const queryClient = useQueryClient();
-  // The form's list of line managers follows the people too.
-  return () => queryClient.invalidateQueries({ queryKey: EMPLOYEES_KEY });
+  return () => {
+    // Leave balances follow the hire date, and the approver follows the line manager (BUG-E6).
+    void queryClient.invalidateQueries({ queryKey: ['leave'] });
+    void queryClient.invalidateQueries({ queryKey: ['attendance'] });
+    void queryClient.invalidateQueries({ queryKey: ['reports'] });
+    // Everything about people: the list, the open account, and the form's list of line managers.
+    return queryClient.invalidateQueries({ queryKey: EMPLOYEES_KEY });
+  };
 }
 
 /** Adds an employee when `id` is undefined, otherwise saves the edit. */

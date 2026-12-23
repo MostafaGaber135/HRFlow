@@ -1,12 +1,20 @@
 // The rules a leave request must pass, shared by the form (live preview) and the server (final word), and the
 // warnings that never block. Based on Law 14 of 2025 (pending legal review); numbers come from the company policy,
-// which is never below LEGAL_BASELINE. Every day of a request counts against the leave year it starts in.
+// which is never below LEGAL_BASELINE. Each day of a request counts against the leave year it falls in.
 import type { Gender, LeaveTypeKey } from './domain.js';
 import { LEAVE_CATALOGUE } from './leave-catalogue.js';
+import { ledgerCovers, type AnnualLedger } from './leave-accumulation.js';
+import {
+  daysOfYear,
+  splitLeaveDays,
+  totalDays,
+  type LeavePeriod,
+  type LeaveYearDays,
+} from './leave-days.js';
 import { LEGAL_BASELINE } from './legal-baseline.js';
 import type { LeavePolicy } from './leave-policy.js';
-import { addDays, addMonths, calendarDaysBetween, completedMonths } from './leave-year.js';
-import { countWorkingDays, type IsoDate, type WorkCalendar } from './working-days.js';
+import { addDays, addMonths, completedMonths } from './leave-year.js';
+import type { IsoDate, WorkCalendar } from './working-days.js';
 
 export const MIN_LEAVE_REASON_LENGTH = 3;
 export const MAX_LEAVE_REASON_LENGTH = 1000;
@@ -30,22 +38,6 @@ export function isValidLeaveRange({ from, to }: LeavePeriod): boolean {
   return span / MILLISECONDS_PER_DAY < MAX_LEAVE_RANGE_DAYS;
 }
 
-export interface LeavePeriod {
-  from: IsoDate;
-  to: IsoDate;
-}
-
-/** Days a request takes: working days, or calendar days for maternity and Hajj leave. */
-export function leaveDays(
-  type: LeaveTypeKey,
-  { from, to }: LeavePeriod,
-  calendar: WorkCalendar,
-): number {
-  return LEAVE_CATALOGUE[type].counts === 'calendar'
-    ? calendarDaysBetween(from, to)
-    : countWorkingDays(from, to, calendar);
-}
-
 /** A request of this type must come with a document (medical certificate or proof of the exam). */
 export function needsDocument(type: LeaveTypeKey): boolean {
   return LEAVE_CATALOGUE[type].requiresDocument;
@@ -65,6 +57,7 @@ export const LEAVE_PROBLEMS = [
   'HAJJ_LIMIT',
   'HAJJ_TOO_LONG',
   'MATERNITY_NOT_ELIGIBLE',
+  'MATERNITY_GENDER_MISSING',
   'MATERNITY_LIMIT',
   'MATERNITY_TOO_LONG',
 ] as const;
@@ -72,8 +65,8 @@ export type LeaveProblem = (typeof LEAVE_PROBLEMS)[number];
 
 /** What the person has already used; pending requests count, drafts and rejected ones do not. */
 export interface LeaveUsage {
-  /** Casual days in the leave year the request starts in. */
-  casualDaysThisYear: number;
+  /** Casual days in each leave year. */
+  casualDays: readonly LeaveYearDays[];
   /** Requests during the whole service with this employer. */
   childbirthTimes: number;
   hajjTimes: number;
@@ -86,15 +79,17 @@ export interface LeaveRequestContext {
   calendar: WorkCalendar;
   policy: LeavePolicy;
   person: { joinedOn: IsoDate; gender: Gender | null };
-  /** Annual days that can still be taken in the request's leave year (annual and casual leave). */
-  annualAvailable: number;
+  /** The annual account, for annual leave and the casual leave taken from it. */
+  annual: AnnualLedger;
   usage: LeaveUsage;
 }
 
 type Check = (
   period: LeavePeriod,
+  /** All its days, and the same days by leave year. */
   days: number,
   context: LeaveRequestContext,
+  parts: readonly LeaveYearDays[],
 ) => LeaveProblem | null;
 
 /** The first day annual and casual leave can be taken (Art. 124: after six months, or the company's shorter wait). */
@@ -105,17 +100,19 @@ export function annualLeaveFrom(joinedOn: IsoDate, policy: LeavePolicy): IsoDate
 const tooEarly = (from: IsoDate, { person, policy }: LeaveRequestContext) =>
   from < annualLeaveFrom(person.joinedOn, policy);
 
-const annualCheck: Check = ({ from }, days, context) => {
+const annualCheck: Check = ({ from }, _days, context, parts) => {
   if (tooEarly(from, context)) return 'SERVICE_TOO_SHORT';
-  return days > context.annualAvailable ? 'INSUFFICIENT_BALANCE' : null;
+  return ledgerCovers(context.annual, parts) ? null : 'INSUFFICIENT_BALANCE';
 };
 
-const casualCheck: Check = ({ from }, days, context) => {
-  const { policy, usage, annualAvailable } = context;
+const casualCheck: Check = ({ from }, days, context, parts) => {
+  const { policy, usage, annual } = context;
   if (tooEarly(from, context)) return 'SERVICE_TOO_SHORT';
   if (days > policy.casual.maxDaysPerRequest) return 'CASUAL_TOO_LONG';
-  if (usage.casualDaysThisYear + days > policy.casual.maxDaysPerYear) return 'CASUAL_YEAR_LIMIT';
-  return days > annualAvailable ? 'INSUFFICIENT_BALANCE' : null;
+  const overYear = (part: LeaveYearDays) =>
+    daysOfYear(usage.casualDays, part.year) + part.days > policy.casual.maxDaysPerYear;
+  if (parts.some(overYear)) return 'CASUAL_YEAR_LIMIT';
+  return ledgerCovers(annual, parts) ? null : 'INSUFFICIENT_BALANCE';
 };
 
 const childbirthCheck: Check = (_period, days, { policy, usage }) => {
@@ -135,7 +132,8 @@ const hajjCheck: Check = ({ from }, days, { policy, person, usage }) => {
 };
 
 const maternityCheck: Check = ({ from, to }, _days, { policy, person, usage }) => {
-  if (person.gender === 'male') return 'MATERNITY_NOT_ELIGIBLE';
+  if (person.gender === null) return 'MATERNITY_GENDER_MISSING';
+  if (person.gender !== 'female') return 'MATERNITY_NOT_ELIGIBLE';
   if (usage.maternityTimes >= policy.maternity.maxTimes) return 'MATERNITY_LIMIT';
   return to > addDays(addMonths(from, policy.maternity.months), -1) ? 'MATERNITY_TOO_LONG' : null;
 };
@@ -156,9 +154,10 @@ export function findLeaveProblem(
   context: LeaveRequestContext,
 ): LeaveProblem | null {
   if (period.from < context.today) return 'LEAVE_IN_PAST';
-  const days = leaveDays(type, period, context.calendar);
+  const parts = splitLeaveDays(type, period, context.calendar, context.policy.leaveYearStartMonth);
+  const days = totalDays(parts);
   if (days === 0) return 'NO_WORKING_DAYS';
-  return TYPE_CHECKS[type]?.(period, days, context) ?? null;
+  return TYPE_CHECKS[type]?.(period, days, context, parts) ?? null;
 }
 
 export const LEAVE_WARNINGS = [

@@ -41,7 +41,7 @@ export class LeaveOverviewService {
     return {
       year,
       balances: homeBalances(picture),
-      warnings: await loadWarnings(db, actor.id, setup, picture),
+      warnings: await loadWarnings(db, actor.id, picture),
       toSettle: picture.account.account.toSettle,
       recent,
     };

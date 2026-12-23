@@ -1,10 +1,11 @@
-// State of the new-request form: type, period, reason and file, validated by the shared schema and period rules
+// State of the request form, for a new request or a draft being edited: type, period, reason and file, validated by the shared schema and period rules
 // before anything is sent. Refusals from the server land next to the field they are about.
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ATTACHMENT_MAX_BYTES,
   LEAVE_PROBLEMS,
   leaveRequestInputSchema,
+  needsDocument,
   type LeaveApprover,
   type LeaveFormOptions,
   type LeaveRequestDetail,
@@ -18,7 +19,7 @@ import { notify } from '@/components/ui/toast';
 import { SERVER_ERROR_TYPE, fieldMessage } from '@/features/auth/field-message';
 import { errorKey, type ErrorCopyKey } from '@/lib/known-error';
 import { useErrorText } from '@/lib/use-error-text';
-import { useCreateLeave } from '../api/leave-api';
+import { useSaveLeave, type SavedLeave } from '../api/leave-api';
 import { useSentToast } from './use-approver';
 import { documentRule, periodProblem, type PickedPeriod } from './leave-period';
 
@@ -43,15 +44,21 @@ function fileProblem(file: File): ErrorCopyKey | undefined {
   return file.size > ATTACHMENT_MAX_BYTES ? 'PAYLOAD_TOO_LARGE' : undefined;
 }
 
-function useAttachment() {
+function useAttachment(savedName: string | null) {
   const [file, setFile] = useState<File | null>(null);
+  const [saved, setSaved] = useState(savedName);
   const [error, setError] = useState<ErrorCopyKey | undefined>();
   const choose = (next: File | null) => {
     const problem = next ? fileProblem(next) : undefined;
     setError(problem);
     setFile(problem ? null : next);
   };
-  return { file, error, choose, setError };
+  const remove = () => {
+    choose(null);
+    setSaved(null);
+  };
+  /** The file the request will have: the one just chosen, else the draft's own. */
+  return { file, name: file?.name ?? saved, saved, error, choose, remove, setError };
 }
 
 function useAfterSave(approver: LeaveApprover) {
@@ -60,7 +67,8 @@ function useAfterSave(approver: LeaveApprover) {
   const showSent = useSentToast();
   return (request: LeaveRequestDetail) => {
     if (request.status === 'draft') {
-      notify.success(t('draftToast'));
+      const missing = needsDocument(request.type) && !request.attachment;
+      notify.success(t('draftToast'), missing ? t('draftNeedsDocument') : undefined);
       void navigate({ to: '/requests' });
       return;
     }
@@ -69,11 +77,17 @@ function useAfterSave(approver: LeaveApprover) {
   };
 }
 
-function useLeaveFields() {
+function draftValues(draft: LeaveRequestDetail | undefined): LeaveRequestInput {
+  if (!draft) return EMPTY_FORM;
+  const { type, from, to, reason } = draft;
+  return { type, from, to, reason, intent: 'submit' };
+}
+
+function useLeaveFields(draft: LeaveRequestDetail | undefined) {
   const { t } = useTranslation('leave');
   const form = useForm({
     resolver: zodResolver(leaveRequestInputSchema),
-    defaultValues: EMPTY_FORM,
+    defaultValues: draftValues(draft),
   });
   const [type, from, to] = useWatch({ control: form.control, name: ['type', 'from', 'to'] });
   const { errors } = form.formState;
@@ -96,12 +110,19 @@ function useLeaveFields() {
   };
 }
 
-export function useLeaveForm(options: LeaveFormOptions) {
+/** For a draft being edited: which one, and whether its own file stays. */
+const editing = (
+  draft: LeaveRequestDetail | undefined,
+  savedFile: string | null,
+): Pick<SavedLeave, 'draft'> =>
+  draft ? { draft: { id: draft.id, savedFile: savedFile ? 'keep' : 'remove' } } : {};
+
+export function useLeaveForm(options: LeaveFormOptions, draft?: LeaveRequestDetail) {
   const { t } = useTranslation(['leave', 'errors']);
   const errorText = useErrorText();
-  const { form, ...fields } = useLeaveFields();
-  const attachment = useAttachment();
-  const create = useCreateLeave();
+  const { form, ...fields } = useLeaveFields(draft);
+  const attachment = useAttachment(draft?.attachment?.name ?? null);
+  const saving = useSaveLeave();
   const onSaved = useAfterSave(options.approver);
 
   const showProblem = (key: ErrorCopyKey) => {
@@ -117,17 +138,20 @@ export function useLeaveForm(options: LeaveFormOptions) {
   };
   const send = form.handleSubmit((input) => {
     const problem = periodProblem(input.type, input, options);
-    const fileMissing =
-      input.intent === 'submit' && !attachment.file && documentRule(input.type, options).required;
+    const fileMissing = input.intent === 'submit' && !attachment.name && needsDocument(input.type);
     if (problem) showProblem(problem);
     else if (fileMissing) showProblem('ATTACHMENT_REQUIRED');
-    else create.mutate({ input, file: attachment.file }, { onSuccess: onSaved, onError });
+    else
+      saving.mutate(
+        { input, file: attachment.file, ...editing(draft, attachment.saved) },
+        { onSuccess: onSaved, onError },
+      );
   });
   return {
     ...fields,
     attachment,
     documentRule: documentRule(fields.type, options),
-    pending: create.isPending,
+    pending: saving.isPending,
     save: (intent: LeaveRequestInput['intent']) => {
       form.setValue('intent', intent);
       void send();

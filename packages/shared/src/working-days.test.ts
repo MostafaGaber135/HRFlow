@@ -1,42 +1,45 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_WORKING_WEEKDAYS } from './policy-defaults.js';
-import { countWorkingDays, isWorkingDay, listDatesInRange } from './working-days.js';
+import { countLeaveDays } from './leave-days.js';
+import { isWorkingDay, listDatesInRange } from './working-days.js';
 
 const egyptCalendar = {
   workingWeekdays: DEFAULT_WORKING_WEEKDAYS,
   holidays: ['2027-01-07', '2027-01-25'],
 };
 
-describe('countWorkingDays', () => {
+const daysOf = (from: string, to: string) => countLeaveDays('annual', { from, to }, egyptCalendar);
+
+describe('countLeaveDays in working days', () => {
   it('counts a single working day as one day', () => {
-    expect(countWorkingDays('2026-12-20', '2026-12-20', egyptCalendar)).toBe(1);
+    expect(daysOf('2026-12-20', '2026-12-20')).toBe(1);
   });
 
   it('skips Friday and Saturday', () => {
     // Thu 17 Dec to Sun 20 Dec 2026: Thu + Sun are working days.
-    expect(countWorkingDays('2026-12-17', '2026-12-20', egyptCalendar)).toBe(2);
+    expect(daysOf('2026-12-17', '2026-12-20')).toBe(2);
   });
 
   it('matches the sample requests from the design', () => {
-    expect(countWorkingDays('2026-12-22', '2026-12-24', egyptCalendar)).toBe(3);
-    expect(countWorkingDays('2026-12-08', '2026-12-09', egyptCalendar)).toBe(2);
+    expect(daysOf('2026-12-22', '2026-12-24')).toBe(3);
+    expect(daysOf('2026-12-08', '2026-12-09')).toBe(2);
   });
 
   it('skips public holidays', () => {
     // Wed 6 Jan to Thu 7 Jan 2027; 7 Jan is a holiday.
-    expect(countWorkingDays('2027-01-06', '2027-01-07', egyptCalendar)).toBe(1);
+    expect(daysOf('2027-01-06', '2027-01-07')).toBe(1);
   });
 
   it('returns zero for a weekend-only range', () => {
-    expect(countWorkingDays('2026-12-18', '2026-12-19', egyptCalendar)).toBe(0);
+    expect(daysOf('2026-12-18', '2026-12-19')).toBe(0);
   });
 
   it('returns zero when the range is reversed', () => {
-    expect(countWorkingDays('2026-12-24', '2026-12-20', egyptCalendar)).toBe(0);
+    expect(daysOf('2026-12-24', '2026-12-20')).toBe(0);
   });
 
   it('rejects malformed dates', () => {
-    expect(() => countWorkingDays('2026-13-01', '2026-12-20', egyptCalendar)).toThrow();
+    expect(() => daysOf('2026-13-01', '2026-12-20')).toThrow();
   });
 });
 

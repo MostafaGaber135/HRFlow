@@ -3,12 +3,14 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
   StreamableFile,
   UploadedFile,
@@ -16,10 +18,12 @@ import {
 } from '@nestjs/common';
 import {
   leaveCommentSchema,
+  leaveDraftInputSchema,
   leaveListQuerySchema,
   leaveRequestIdSchema,
   leaveRequestInputSchema,
   type LeaveCommentInput,
+  type LeaveDraftInput,
   type LeaveFormOptions,
   type LeaveListQuery,
   type LeaveRequestDetail,
@@ -35,6 +39,7 @@ import type { UploadedAttachment } from './attachment-file.js';
 import { LeaveAttachmentInterceptor } from './attachment-upload.js';
 import { LeaveRequestsService } from './leave-requests.service.js';
 import { LeaveSubmissionService } from './leave-submission.service.js';
+import { LeaveWithdrawalService } from './leave-withdrawal.service.js';
 
 const idPipe = new ZodValidationPipe(leaveRequestIdSchema);
 /** Uploads are the API's heaviest request; nobody files this many in an hour. */
@@ -57,6 +62,7 @@ export class LeaveRequestsController {
   constructor(
     private readonly requests: LeaveRequestsService,
     private readonly submissions: LeaveSubmissionService,
+    private readonly withdrawals: LeaveWithdrawalService,
     private readonly limiter: RateLimiter,
   ) {}
 
@@ -83,8 +89,7 @@ export class LeaveRequestsController {
     @Body(new ZodValidationPipe(leaveRequestInputSchema)) input: LeaveRequestInput,
     @UploadedFile() file: UploadedAttachment | undefined,
   ): Promise<LeaveRequestDetail> {
-    const rate = await this.limiter.hit(`leave-create:${actor.id}`, CREATE_RULE);
-    if (!rate.allowed) throw new ApiException('RATE_LIMITED', undefined, rate.retryAfterSeconds);
+    await this.limitUploads(actor);
     const id = await this.submissions.create(actor, input, file);
     return this.requests.detail(actor, id);
   }
@@ -95,6 +100,42 @@ export class LeaveRequestsController {
     @CurrentUser() actor: AuthenticatedUser,
     @Param('id', idPipe) id: string,
   ): Promise<LeaveRequestDetail> {
+    return this.requests.detail(actor, id);
+  }
+
+  /** The owner's draft only; anything else is not found or already sent. */
+  @Put(':id')
+  @RequirePermissions('lv.req')
+  @UseInterceptors(LeaveAttachmentInterceptor)
+  async edit(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', idPipe) id: string,
+    @Body(new ZodValidationPipe(leaveDraftInputSchema)) input: LeaveDraftInput,
+    @UploadedFile() file: UploadedAttachment | undefined,
+  ): Promise<LeaveRequestDetail> {
+    await this.limitUploads(actor);
+    await this.submissions.updateDraft(actor, id, input, file);
+    return this.requests.detail(actor, id);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions('lv.req')
+  async discard(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', idPipe) id: string,
+  ): Promise<void> {
+    await this.withdrawals.discard(actor, id);
+  }
+
+  @Post(':id/withdraw')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('lv.req')
+  async withdraw(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', idPipe) id: string,
+  ): Promise<LeaveRequestDetail> {
+    await this.withdrawals.withdraw(actor, id);
     return this.requests.detail(actor, id);
   }
 
@@ -129,5 +170,10 @@ export class LeaveRequestsController {
   ): Promise<StreamableFile> {
     const { name, mimeType, stream } = await this.requests.attachment(actor, id);
     return new StreamableFile(stream, { type: mimeType, disposition: contentDisposition(name) });
+  }
+
+  private async limitUploads(actor: AuthenticatedUser): Promise<void> {
+    const rate = await this.limiter.hit(`leave-create:${actor.id}`, CREATE_RULE);
+    if (!rate.allowed) throw new ApiException('RATE_LIMITED', undefined, rate.retryAfterSeconds);
   }
 }

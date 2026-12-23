@@ -4,6 +4,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import {
   AHMED_FORM_OPTIONS,
+  ahmedRequests,
   requestDetail,
   sampleRequestId,
   saraApprovals,
@@ -199,7 +200,7 @@ test('rejecting needs a comment; approving does not', async ({ page }) => {
 test('a draft is submitted from its page', async ({ page }) => {
   await mockApi(page, 'employee');
   const pending = requestDetail(NOTARY, 'employee', 'en');
-  const viewer = { canDecide: false, canSubmit: true };
+  const viewer = { canDecide: false, canSubmit: true, canWithdraw: false };
   const draft = { ...pending, status: 'draft', submittedAt: null, viewer };
   await page.route(`**/api/leave/requests/${NOTARY}`, (route) => route.fulfill({ json: draft }));
   const sent = await recordWrites(page, { status: 200, body: pending });
@@ -302,4 +303,124 @@ test('BUG-E7 someone else’s request highlights Approvals, whatever link opened
     'page',
   );
   await expect(page.getByRole('link', { name: 'My requests' })).not.toHaveAttribute('aria-current');
+});
+
+/** Opens one of Ahmed's requests as a draft the mocked API lets them change. */
+async function openDraft(page: Page, change: object = {}) {
+  await mockApi(page, 'employee');
+  const draft = {
+    ...requestDetail(NOTARY, 'employee', 'en'),
+    ...{ status: 'draft', submittedAt: null, attachment: null },
+    viewer: { canDecide: false, canSubmit: true, canWithdraw: false },
+    ...change,
+  };
+  await page.route(`**/api/leave/requests/${NOTARY}`, (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: draft }) : route.fallback(),
+  );
+  await page.goto(`/requests/${NOTARY}`);
+  return draft;
+}
+
+test('BUG-E3 a pending request is withdrawn after a question', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const pending = requestDetail(NOTARY, 'employee', 'en');
+  const at = '2026-12-14T08:00:00.000Z';
+  const withdrawn = {
+    ...pending,
+    ...{ status: 'cancelled', approver: null },
+    viewer: { canDecide: false, canSubmit: false, canWithdraw: false },
+    history: [{ id: NOTARY, event: 'withdrawn', actor: null, at }, ...(pending?.history ?? [])],
+  };
+  const sent = await recordWrites(page, { status: 200, body: withdrawn });
+  await page.goto(`/requests/${NOTARY}`);
+  await page.getByRole('button', { name: 'Withdraw request' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByRole('button', { name: 'Keep request' }).click();
+  expect(sent).toHaveLength(0);
+  await page.getByRole('button', { name: 'Withdraw request' }).click();
+  await dialog.getByRole('button', { name: 'Withdraw request' }).click();
+  await expect(page.getByText('Request withdrawn')).toBeVisible();
+  expect(new URL(sent[0]?.url() ?? '').pathname).toBe(`/api/leave/requests/${NOTARY}/withdraw`);
+});
+
+test('BUG-K2 a draft is edited on the same form, filled in', async ({ page }) => {
+  const draft = await openDraft(page);
+  const writes: Request[] = [];
+  await page.route(`**/api/leave/requests/${NOTARY}`, (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    writes.push(route.request());
+    return route.fulfill({ json: draft });
+  });
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/requests/${NOTARY}/edit$`));
+  await expect(page.getByRole('heading', { name: 'Edit draft' })).toBeVisible();
+  const reason = page.getByRole('textbox', { name: 'Reason' });
+  await expect(reason).toHaveValue(/.+/);
+  await reason.fill('A new reason');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved')).toBeVisible();
+  expect(writes[0]?.postData()).toContain('A new reason');
+  expect(writes[0]?.postData()).toContain('savedFile');
+});
+
+test('BUG-K2 a draft is discarded after a question', async ({ page }) => {
+  await openDraft(page);
+  const removed: string[] = [];
+  await page.route(`**/api/leave/requests/${NOTARY}`, (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    removed.push(route.request().url());
+    return route.fulfill({ status: 204 });
+  });
+  await page.getByRole('button', { name: 'Discard draft' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard draft' }).click();
+  await expect(page.getByText('Draft discarded')).toBeVisible();
+  await expect(page).toHaveURL(/\/requests$/);
+  expect(removed).toHaveLength(1);
+});
+
+test('BUG-K3 a draft without its document says so and cannot be sent', async ({ page }) => {
+  await openDraft(page, { type: 'sick' });
+  await expect(page.getByText('Attach the required document before submitting')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Submit now' })).toBeDisabled();
+});
+
+test('BUG-K5 a draft shows a dash instead of a submission date', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const list = ahmedRequests(null);
+  const items = list.items.map((item, index) =>
+    index === 0 ? { ...item, status: 'draft', submittedAt: null } : item,
+  );
+  await page.route(
+    (url) => url.pathname === '/api/leave/requests',
+    (route) => route.fulfill({ json: { ...list, items } }),
+  );
+  await page.goto('/requests');
+  const row = page.getByRole('row').filter({ hasText: 'Draft' });
+  await expect(row.getByRole('cell', { name: '—' })).toBeVisible();
+});
+
+test('BUG-E1 maternity leave asks for a recorded gender', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await page.route('**/api/leave/requests/form-options', (route) =>
+    route.fulfill({ json: { ...AHMED_FORM_OPTIONS, gender: null } }),
+  );
+  const sent = await recordWrites(page, { status: 201, body: {} });
+  await page.goto('/leave/new');
+  await page.getByRole('button', { name: /^Maternity leave/ }).click();
+  await fillRequest(page);
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText(/Maternity leave needs your gender on file/)).toBeVisible();
+  expect(sent).toHaveLength(0);
+});
+
+test('a period across two leave years shows the days of each year', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await page.goto('/leave/new');
+  await day(page, '30 Dec 2026').click();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await day(page, '4 Jan 2027').click();
+  await expect(page.getByText('This period touches two leave years')).toBeVisible();
+  await expect(page.getByText('Leave year 2026')).toBeVisible();
+  await expect(page.getByText('Leave year 2027')).toBeVisible();
+  await expect(page.getByLabel('Annual leave: 11 to 9')).toBeVisible();
 });

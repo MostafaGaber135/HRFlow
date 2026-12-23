@@ -47,7 +47,7 @@ function DetailHeader({ request }: { request: LeaveRequestDetail }) {
 }
 
 /** The person and the approver see the same figures: what approving does to the balance it is taken from. */
-function ImpactCard({ impact }: { impact: BalanceImpact }) {
+function ImpactCard({ impact }: { impact: BalanceImpact[] }) {
   const { t } = useTranslation('leave');
   return (
     <Card>
@@ -88,7 +88,7 @@ function RequestDetail({ request }: { request: LeaveRequestDetail }) {
         </div>
         <div className={`col-span-4 ${COLUMN_CLASS}`}>
           <RequestDecision request={request} />
-          {request.balanceImpact ? <ImpactCard impact={request.balanceImpact} /> : null}
+          {request.balanceImpact.length > 0 ? <ImpactCard impact={request.balanceImpact} /> : null}
           <AuditHistory history={request.history} />
         </div>
       </div>

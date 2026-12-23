@@ -34,6 +34,7 @@ import {
   NotMePage,
   PasswordByCodePage,
   ProfilePage,
+  EditLeavePage,
   RequestDetailPage,
   SignInPage,
   SignUpPage,
@@ -232,6 +233,20 @@ export function createRequestRoute<Layout extends AnyRoute, const List extends R
     component: function RequestDetailRoute() {
       const { requestId } = useParams({ strict: false });
       return <RequestDetailPage requestId={requestId ?? ''} list={list} />;
+    },
+  });
+}
+
+/** Your own draft on the request form. */
+export function createEditRequestRoute<Layout extends AnyRoute>(layout: Layout) {
+  return createRoute({
+    getParentRoute: () => layout,
+    path: '/requests/$requestId/edit',
+    beforeLoad: requirePermissionFor('/requests'),
+    pendingComponent: PagePending,
+    component: function EditRequestRoute() {
+      const { requestId } = useParams({ strict: false });
+      return <EditLeavePage requestId={requestId ?? ''} />;
     },
   });
 }

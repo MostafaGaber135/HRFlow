@@ -1,6 +1,6 @@
 // Sticky "Balance preview" card: current days, the days asked for and what would remain after approval, plus
 // who the request goes to. Leave without a balance shows only its days and the rule it follows.
-import type { LeaveFormOptions, LeaveTypeKey } from '@hrflow/shared';
+import type { BalanceImpact, LeaveFormOptions, LeaveTypeKey } from '@hrflow/shared';
 import { Calendar, Info, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -10,18 +10,19 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Note } from '@/components/ui/note';
 import { Progress } from '@/components/ui/progress';
-import { formatDateRange } from '@/lib/calendar-format';
+import { formatDateRange, formatDays } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
 import {
   balanceFor,
   casualUsedFor,
   countsCalendarDays,
   periodDays,
+  periodImpact,
   type LimitedBalance,
   type PickedPeriod,
 } from '../hooks/leave-period';
 import { useApproverName } from '../hooks/use-approver';
-import { BalanceChange, CasualNote } from './balance-change';
+import { BalanceChange, CasualNote, ImpactLines } from './balance-change';
 
 interface BalanceRowsProps {
   balance: LimitedBalance;
@@ -105,6 +106,15 @@ function BalanceSums({ balance, days }: BalanceRowsProps) {
   );
 }
 
+function OverBalance() {
+  const { t } = useTranslation('leave');
+  return (
+    <Note tone="danger" icon={TriangleAlert} className="mt-3">
+      {t('overBalance')}
+    </Note>
+  );
+}
+
 function BalanceRows({ balance, days }: BalanceRowsProps) {
   const { t } = useTranslation('leave');
   const used = balance.usedDays + days;
@@ -121,11 +131,24 @@ function BalanceRows({ balance, days }: BalanceRowsProps) {
         label={usedText}
       />
       <div className="mt-1.5 text-caption font-normal text-ink-muted">{usedText}</div>
-      {over ? (
-        <Note tone="danger" icon={TriangleAlert} className="mt-3">
-          {t('overBalance')}
-        </Note>
-      ) : null}
+      {over ? <OverBalance /> : null}
+    </>
+  );
+}
+
+/** A period that touches two leave years: what each one gives, and what is left of it. */
+function SplitPreview({ impact, days }: { impact: BalanceImpact[]; days: number }) {
+  const { t } = useTranslation('leave');
+  const { locale } = useLocale();
+  return (
+    <>
+      <div className="flex justify-between py-1.5">
+        <span>{t('requested')}</span>
+        <b>{formatDays(days, locale)}</b>
+      </div>
+      <p className="m-0 mb-1 text-body-sm text-ink-muted">{t('splitYears')}</p>
+      <ImpactLines impact={impact} />
+      {impact.some(({ after }) => after < 0) ? <OverBalance /> : null}
     </>
   );
 }
@@ -174,6 +197,8 @@ function PreviewBody({ type, period, options }: BalancePreviewProps) {
         className="px-3 py-7"
       />
     );
+  const impact = periodImpact(type, period, options);
+  if (impact.length > 1) return <SplitPreview impact={impact} days={days} />;
   return balance ? (
     <>
       {type === 'annual' || type === 'casual' ? (

@@ -284,6 +284,8 @@ export const ar = {
     HAJJ_LIMIT: 'إجازة الحج تُمنح مرة واحدة طوال مدة الخدمة.',
     HAJJ_TOO_LONG: 'مدة إجازة الحج أطول من المسموح.',
     MATERNITY_NOT_ELIGIBLE: 'إجازة الوضع غير متاحة لهذا الموظف.',
+    MATERNITY_GENDER_MISSING:
+      'إجازة الوضع تتطلب تسجيل النوع في بياناتك. اطلب من الموارد البشرية تسجيله ثم حاول مرة أخرى.',
     MATERNITY_LIMIT: 'استُخدمت إجازة الوضع أقصى عدد مرات مسموح به.',
     MATERNITY_TOO_LONG: 'مدة إجازة الوضع أطول من الأشهر المسموح بها.',
     PAYLOAD_TOO_LARGE: 'حجم الملف أكبر من 5 ميجابايت.',
@@ -412,10 +414,12 @@ export const ar = {
       pending: 'قيد المراجعة',
       approved: 'موافق عليه',
       rejected: 'مرفوض',
+      cancelled: 'ملغى',
     },
   },
   leave: {
     newTitle: 'طلب إجازة جديد',
+    editTitle: 'تعديل المسودة',
     newSubtitle: {
       manager: 'أرسل طلبك وسيصل إلى مديرك المباشر للموافقة.',
       admins: 'أرسل طلبك وسيصل إلى مديري الشركة للموافقة.',
@@ -487,6 +491,8 @@ export const ar = {
       casualFromAnnual:
         'تُخصم الإجازة العارضة من رصيد إجازتك السنوية (قانون العمل 14 لسنة 2025، المادة 128).',
       impactTitle: 'عند الموافقة',
+      leaveYear: 'سنة الإجازات {{year}}',
+      casualUsed: 'المستخدم من الإجازة العارضة',
     },
     rules: {
       annual:
@@ -596,6 +602,9 @@ export const ar = {
     submittedToast: 'تم إرسال الطلب',
     submittedDetail: 'وصل الطلب إلى {{name}} للمراجعة.',
     draftToast: 'تم حفظ المسودة',
+    draftNeedsDocument: 'أرفق المستند المطلوب قبل الإرسال',
+    draftMayWait: 'يمكنك حفظ المسودة بدونه، لكن لا يمكن إرسالها.',
+    splitYears: 'هذه الفترة تمتد على سنتي إجازات، لذلك تُحسب أيام كل سنة من رصيدها.',
     listTitle: 'طلباتي',
     listSubtitle: 'كل طلبات الإجازة التي قدّمتها.',
     requestLeave: 'طلب إجازة',
@@ -643,6 +652,7 @@ export const ar = {
     stepAwaiting: 'بانتظار القرار',
     stepApproved: 'تمت الموافقة',
     stepRejected: 'تم الرفض',
+    stepCancelled: 'ملغى',
     withReviewer: 'عند {{name}}',
     department: 'القسم',
     attachment: 'المرفق',
@@ -660,6 +670,22 @@ export const ar = {
     statusTitle: 'الحالة',
     draftNote: 'هذا الطلب ما زال مسودة ولم يصل إلى المدير.',
     submitNow: 'إرسال الآن',
+    editDraft: 'تعديل',
+    withdrawnNote: 'سحب الموظف هذا الطلب قبل صدور قرار',
+    withdraw: {
+      action: 'سحب الطلب',
+      title: 'هل تريد سحب الطلب {{code}}؟',
+      body: 'لن تتم مراجعته، وسيصل إشعار إلى المسؤول عن الموافقة. يمكنك إرسال طلب جديد في أي وقت.',
+      keep: 'الإبقاء على الطلب',
+      done: 'تم سحب الطلب',
+    },
+    discard: {
+      action: 'حذف المسودة',
+      title: 'هل تريد حذف المسودة {{code}}؟',
+      body: 'ستُحذف المسودة والملف المرفق بها، ولا يمكن التراجع عن ذلك.',
+      keep: 'الإبقاء على المسودة',
+      done: 'تم حذف المسودة',
+    },
     waitingFor: 'بانتظار مراجعة <b>{{name}}</b>.',
     decidedBy: 'القرار النهائي من <b>{{name}}</b> · {{date}}',
     auditHistory: 'سجل التدقيق',
@@ -672,6 +698,8 @@ export const ar = {
       auto_approved: 'اعتماد تلقائي: لا يوجد من يوافق غيره',
       rejected: 'رفض الطلب',
       commented: 'إضافة تعليق',
+      edited: 'تعديل المسودة',
+      withdrawn: 'سحب الطلب',
     },
   },
   team: {
@@ -829,6 +857,7 @@ export const ar = {
         approved: 'تمت الموافقة على طلب {{theLeave}} {{code}}',
         rejected: 'تم رفض طلب {{theLeave}} {{code}}',
         commented: 'تعليق جديد من {{name}} على طلب الإجازة {{code}}',
+        withdrawn: 'سحب {{name}} طلب الإجازة {{code}}',
       },
       employees: {
         joined_zero: 'لم ينضم موظفون جدد هذا الشهر',
@@ -1390,6 +1419,9 @@ export const ar = {
       'leave_request.auto_approved': 'اعتماد تلقائي: لا يوجد من يوافق غيره',
       'leave_request.rejected': 'رفض طلب إجازة',
       'leave_request.commented': 'تعليق على طلب إجازة',
+      'leave_request.edited': 'تعديل مسودة إجازة',
+      'leave_request.discarded': 'حذف مسودة إجازة',
+      'leave_request.withdrawn': 'سحب طلب إجازة',
       'leave.balance_adjusted': 'تصحيح رصيد الإجازات',
       'role.permissions_updated': 'تغيير صلاحيات دور',
       'company.created': 'إنشاء الشركة',

@@ -3,8 +3,10 @@
 import {
   annualLeaveFrom,
   completedMonths,
+  daysOfYear,
   isoDateInTimeZone,
-  leaveYearOf,
+  leaveImpact,
+  usesAnnualBalance,
   type BalanceImpact,
   type LeaveAccount,
   type LeaveAccountView,
@@ -16,7 +18,9 @@ import {
   currentLeaveYear,
   type AnnualYear,
   loadLeavePerson,
+  loadAnnualAccount,
   loadLeaveSetup,
+  loadUsage,
   loadYearPicture,
 } from './leave-account.js';
 
@@ -39,39 +43,39 @@ export function toAccountYear(
   };
 }
 
-const UNDECIDED = new Set(['draft', 'pending']);
-
-type ImpactRequest = Pick<LeaveRequestDetail, 'type' | 'status' | 'from' | 'days'>;
+type ImpactRequest = Pick<LeaveRequestDetail, 'type' | 'status' | 'years'>;
 
 /**
- * Annual and casual requests while a draft or pending. The annual balance only changes on approval, so `before` is
- * today's balance; casual usage already counts a pending request, so it is taken out of `usedBefore`.
+ * Annual and casual requests while a draft or pending, by leave year. The annual balance only changes on approval, so
+ * `before` is today's balance; casual usage already counts a pending request, so its own days are taken out first.
  */
 export async function loadBalanceImpact(
   db: TenantTransaction,
   userId: string,
-  request: ImpactRequest,
-): Promise<BalanceImpact | null> {
-  const charged = request.type === 'annual' || request.type === 'casual';
-  if (!charged || !UNDECIDED.has(request.status)) return null;
-  const [setup, person] = await Promise.all([loadLeaveSetup(db), loadLeavePerson(db, userId)]);
-  const year = leaveYearOf(request.from, setup.policy.leaveYearStartMonth);
-  const picture = await loadYearPicture(db, userId, setup, person, year);
-  const before = picture.account.account.available;
-  const pending = request.status === 'pending' ? request.days : 0;
-  const usedBefore = Math.max(0, picture.usage.casualDaysThisYear - pending);
-  return {
-    before,
-    after: before - request.days,
-    casual:
-      request.type === 'casual'
-        ? {
-            usedBefore,
-            usedAfter: usedBefore + request.days,
-            maxDaysPerYear: setup.policy.casual.maxDaysPerYear,
-          }
-        : null,
-  };
+  { type, status, years }: ImpactRequest,
+): Promise<BalanceImpact[]> {
+  const undecided = status === 'draft' || status === 'pending';
+  if (!usesAnnualBalance(type) || !undecided || years.length === 0) return [];
+  const [setup, person, usage] = await Promise.all([
+    loadLeaveSetup(db),
+    loadLeavePerson(db, userId),
+    loadUsage(db, userId),
+  ]);
+  const touched = years.map(({ year }) => year);
+  const { ledger } = await loadAnnualAccount(
+    db,
+    userId,
+    setup,
+    person,
+    Math.max(...touched),
+    Math.min(...touched),
+  );
+  const own = type === 'casual' && status === 'pending' ? years : [];
+  const others = usage.casualDays.map(({ year, days }) => ({
+    year,
+    days: Math.max(0, days - daysOfYear(own, year)),
+  }));
+  return leaveImpact(type, years, ledger, others, setup.policy);
 }
 
 /** The person's own account for the leave year `today` falls in; HR's adjustment notes are left out. */

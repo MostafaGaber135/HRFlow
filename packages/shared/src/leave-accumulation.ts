@@ -3,6 +3,8 @@
 // most). Older unused days are not lost: they are reported as "to settle" (taken as leave or paid) until HR records
 // the settlement as a balance adjustment.
 
+import type { LeaveYearDays } from './leave-days.js';
+
 /** One leave year of the account. */
 export interface AccountYear {
   year: number;
@@ -24,11 +26,12 @@ export interface AccountYearState {
 }
 
 export interface LeaveAccount {
-  /** Days that can still be taken in the current year. Never negative. */
+  /** Days that can still be taken in the current year; below zero when more was taken than credited (a holiday was
+   *  removed, days were corrected), so it is never shown as 0. */
   available: number;
   /** Unused days older than the window, waiting to be settled. */
   toSettle: number;
-  /** Days taken beyond everything credited (old data or later changes); shown, never hidden. */
+  /** Days taken beyond everything credited, already taken off `available`. */
   overdrawn: number;
   years: AccountYearState[];
 }
@@ -64,9 +67,55 @@ export function leaveAccount(
   for (const state of states) state.expired = state.year < oldestUsable && state.left > 0;
   const sum = (list: AccountYearState[]) => list.reduce((total, state) => total + state.left, 0);
   return {
-    available: sum(states.filter(({ year }) => year >= oldestUsable)),
+    available: sum(states.filter(({ year }) => year >= oldestUsable)) - overdrawn,
     toSettle: sum(states.filter(({ expired }) => expired)),
     overdrawn,
     years: states,
   };
+}
+
+/** Everything needed to work the account out for any leave year it holds. */
+export interface AnnualLedger {
+  years: readonly AccountYear[];
+  firstYear: number;
+  settleWithinYears: number;
+}
+
+/** Days that can still be taken in leave year `year`. */
+export function availableIn({ years, firstYear, settleWithinYears }: AnnualLedger, year: number) {
+  return leaveAccount(years, year, settleWithinYears, firstYear).available;
+}
+
+export interface LedgerChange {
+  year: number;
+  before: number;
+  after: number;
+}
+
+const charge = (ledger: AnnualLedger, { year, days }: LeaveYearDays): AnnualLedger => ({
+  ...ledger,
+  years: ledger.years.map((row) => (row.year === year ? { ...row, used: row.used + days } : row)),
+});
+
+/**
+ * What taking `parts` does to each leave year, oldest first: days left of the first year are gone before the second
+ * one starts, so its `before` already counts the first part.
+ */
+export function chargeLedger(
+  ledger: AnnualLedger,
+  parts: readonly LeaveYearDays[],
+): LedgerChange[] {
+  let current = ledger;
+  return parts.map((part) => {
+    const before = availableIn(current, part.year);
+    current = charge(current, part);
+    return { year: part.year, before, after: availableIn(current, part.year) };
+  });
+}
+
+/** True when the days fit in every leave year they touch, and leave enough for what later years already hold. */
+export function ledgerCovers(ledger: AnnualLedger, parts: readonly LeaveYearDays[]): boolean {
+  if (chargeLedger(ledger, parts).some(({ after }) => after < 0)) return false;
+  const last = Math.max(...ledger.years.map(({ year }) => year));
+  return availableIn(parts.reduce(charge, ledger), last) >= 0;
 }

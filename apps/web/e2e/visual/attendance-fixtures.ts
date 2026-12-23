@@ -9,7 +9,7 @@ import {
   DEFAULT_LEAVE_POLICY,
   HOME_BALANCE_TYPES,
   RECENT_REQUESTS_LIMIT,
-  countWorkingDays,
+  countLeaveDays,
   isWorkingDay,
   listDatesInRange,
   zonedTimeToUtc,
@@ -132,7 +132,7 @@ export const AHMED_LEAVE: LeaveOverview = {
       type: request.type,
       from: request.from,
       to: request.to,
-      days: countWorkingDays(request.from, request.to, CALENDAR),
+      days: countLeaveDays(request.type, request, CALENDAR),
       status: request.status,
     })),
 };
