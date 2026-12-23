@@ -197,7 +197,7 @@ test('old reset links lead to the new page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
 });
 
-test('an admin sends a reset mail from the employee menu', async ({ page }) => {
+test('BUG-K4 an admin confirms, then a reset mail is sent and said so', async ({ page }) => {
   await mockApi(page, 'admin');
   const sent: string[] = [];
   await page.route('**/api/employees/*/password-link', (route) => {
@@ -207,6 +207,10 @@ test('an admin sends a reset mail from the employee menu', async ({ page }) => {
   await page.goto('/admin/employees');
   await page.getByRole('button', { name: 'Actions' }).nth(1).click();
   await page.getByRole('menuitem', { name: 'Reset password' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText('They will get an email');
+  expect(sent).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Send reset email' }).click();
   await expect(page.getByText('Reset email sent')).toBeVisible();
   expect(sent).toHaveLength(1);
 });

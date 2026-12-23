@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Icon } from './icon';
 import { IconButton } from './icon-button';
+import { useReturnFocus } from './return-focus';
 
 interface DrawerProps {
   open: boolean;
@@ -41,12 +42,14 @@ export function Drawer({
   container,
   contained,
 }: DrawerProps) {
+  const returnFocus = useReturnFocus();
   const position = contained ? 'absolute' : 'fixed';
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal container={container}>
         <Dialog.Overlay className={cn(position, 'inset-0 z-55 bg-overlay')} />
         <Dialog.Content
+          {...returnFocus}
           aria-describedby={undefined}
           className={cn(
             position,

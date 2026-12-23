@@ -9,10 +9,19 @@ import { cn } from '@/lib/cn';
 import { Icon } from './icon';
 import { phoneOffset, useToastInsets } from './toast-insets';
 import { IconButton } from './icon-button';
+import { LinkButton } from './link-button';
 
 export type ToastTone = 'success' | 'warning' | 'danger' | 'info';
 
 const TOAST_DURATION_MILLISECONDS = 4000;
+/** Long enough to read the toast, decide and reach its button. */
+const ACTION_DURATION_MILLISECONDS = 10_000;
+
+/** E.g. "Undo"; pressing it closes the toast. */
+export interface ToastAction {
+  label: string;
+  onSelect: () => void;
+}
 
 const LEAD: Record<ToastTone, { icon: LucideIcon; className: string }> = {
   success: { icon: Check, className: 'text-success' },
@@ -22,6 +31,7 @@ const LEAD: Record<ToastTone, { icon: LucideIcon; className: string }> = {
 };
 
 interface ToastCardProps {
+  action?: ToastAction | undefined;
   tone: ToastTone;
   title: string;
   description?: string;
@@ -37,6 +47,7 @@ export function ToastCard({
   closeLabel,
   onClose,
   className,
+  action,
 }: ToastCardProps) {
   const lead = LEAD[tone];
   return (
@@ -53,6 +64,16 @@ export function ToastCard({
           <span className="text-body-sm leading-ltr text-ink-muted">{description}</span>
         ) : null}
       </div>
+      {action ? (
+        <LinkButton
+          onClick={() => {
+            onClose();
+            action.onSelect();
+          }}
+        >
+          {action.label}
+        </LinkButton>
+      ) : null}
       <IconButton label={closeLabel} size="sm" onClick={onClose}>
         <Icon icon={X} />
       </IconButton>
@@ -67,17 +88,15 @@ function ToastFromSonner(
   return <ToastCard {...props} closeLabel={t('close')} onClose={() => toast.dismiss(props.id)} />;
 }
 
-function show(tone: ToastTone, title: string, description?: string) {
-  return toast.custom(
-    (id) => <ToastFromSonner id={id} tone={tone} title={title} description={description} />,
-    {
-      duration: TOAST_DURATION_MILLISECONDS,
-    },
-  );
+function show(tone: ToastTone, title: string, description?: string, action?: ToastAction) {
+  return toast.custom((id) => <ToastFromSonner {...{ id, tone, title, description, action }} />, {
+    duration: action ? ACTION_DURATION_MILLISECONDS : TOAST_DURATION_MILLISECONDS,
+  });
 }
 
 export const notify = {
-  success: (title: string, description?: string) => show('success', title, description),
+  success: (title: string, description?: string, action?: ToastAction) =>
+    show('success', title, description, action),
   warning: (title: string, description?: string) => show('warning', title, description),
   danger: (title: string, description?: string) => show('danger', title, description),
   info: (title: string, description?: string) => show('info', title, description),
@@ -89,8 +108,8 @@ export const notify = {
  */
 export function Toaster() {
   const { t } = useTranslation();
-  const insets = useToastInsets();
   const { dir } = useLocale();
+  const insets = useToastInsets(dir);
   const { theme } = useTheme();
   return (
     <SonnerToaster

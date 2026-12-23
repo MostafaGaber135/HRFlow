@@ -178,6 +178,7 @@ export const LEAVE_EVENTS = [
   'auto_approved',
   'rejected',
   'commented',
+  'comment_deleted',
   'edited',
   'withdrawn',
   // Its days were counted again after the company's calendar changed.
@@ -206,6 +207,8 @@ export const leaveRequestDetailSchema = requestSummarySchema.extend({
       author: leavePersonSchema,
       body: z.string(),
       at: z.iso.datetime(),
+      /** The author and the admins may; the reason of a rejection stays. */
+      canDelete: z.boolean(),
     }),
   ),
   /** Newest first. */

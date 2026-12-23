@@ -45,6 +45,11 @@ export function useMarkAllRead() {
   return useNotificationMutation(() => apiRequest(`${NOTIFICATIONS}/read-all`, { method: 'POST' }));
 }
 
+/** Brings back what the last clear hid. */
+export function useRestoreNotifications() {
+  return useNotificationMutation(() => apiRequest(`${NOTIFICATIONS}/restore`, { method: 'POST' }));
+}
+
 export function useClearNotifications() {
   return useNotificationMutation(() => apiRequest(NOTIFICATIONS, { method: 'DELETE' }));
 }

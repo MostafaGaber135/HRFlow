@@ -3,7 +3,7 @@
 // the end. Changes are saved at once, apart from the settings form's Save button.
 import type { DepartmentRow } from '@hrflow/shared';
 import { Pencil, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
@@ -83,6 +83,7 @@ function RenameDepartment({ row, onDone }: { row: DepartmentRow; onDone: () => v
     <li className="py-2.5">
       <DepartmentNameFields
         inline
+        autoFocus
         initial={{ nameAr: row.name.ar, nameEn: row.name.en }}
         saveLabel={t('saveDepartment')}
         pending={rename.isPending}
@@ -108,6 +109,13 @@ function DepartmentItem({ row }: { row: DepartmentRow }) {
   const { t } = useTranslation('settings');
   const { locale } = useLocale();
   const [editing, setEditing] = useState(false);
+  const renameButton = useRef<HTMLButtonElement>(null);
+  // After Save or Cancel the pencil is back, and so is the focus; not when the list first appears.
+  const renamed = useRef(false);
+  useEffect(() => {
+    if (editing) renamed.current = true;
+    else if (renamed.current) renameButton.current?.focus();
+  }, [editing]);
   const name = row.name[locale];
   if (editing)
     return (
@@ -129,6 +137,7 @@ function DepartmentItem({ row }: { row: DepartmentRow }) {
         </small>
       </span>
       <Button
+        ref={renameButton}
         size="sm"
         variant="ghost"
         iconOnly

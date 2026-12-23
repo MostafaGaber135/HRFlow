@@ -11,9 +11,12 @@ import { Icon } from '@/components/ui/icon';
 import { LinkButton } from '@/components/ui/link-button';
 import { Popover } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { notify } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
+import { useErrorText } from '@/lib/use-error-text';
 import {
   useClearNotifications,
+  useRestoreNotifications,
   useMarkAllRead,
   useMarkRead,
   useNotifications,
@@ -99,10 +102,30 @@ function Row({ item, now, onOpen }: { item: NotificationItem; now: Date; onOpen:
   );
 }
 
+/** Clears at once and offers "Undo". Awaited, since the panel may be closed by the time an answer comes. */
+function useClearWithUndo() {
+  const { t } = useTranslation(['notifications', 'common']);
+  const errorText = useErrorText();
+  const clear = useClearNotifications();
+  const restore = useRestoreNotifications();
+  const failed = (error: unknown) => notify.danger(errorText(error));
+  const undo = () => {
+    restore.mutateAsync(undefined).catch(failed);
+  };
+  return () => {
+    clear
+      .mutateAsync(undefined)
+      .then(
+        () => notify.success(t('cleared'), undefined, { label: t('common:undo'), onSelect: undo }),
+        failed,
+      );
+  };
+}
+
 function PanelHeader({ count }: { count: number }) {
   const { t } = useTranslation(['notifications', 'common']);
   const markAll = useMarkAllRead();
-  const clear = useClearNotifications();
+  const clear = useClearWithUndo();
   return (
     <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
       <b>{t('common:notifications')}</b>
@@ -118,12 +141,7 @@ function PanelHeader({ count }: { count: number }) {
         <span aria-hidden="true" className="text-ink-muted">
           ·
         </span>
-        <LinkButton
-          disabled={count === 0}
-          onClick={() => {
-            clear.mutate(undefined);
-          }}
-        >
+        <LinkButton disabled={count === 0} onClick={clear}>
           {t('clear')}
         </LinkButton>
       </div>

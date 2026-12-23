@@ -161,6 +161,19 @@ export class LeaveRequestsController {
     return this.requests.detail(actor, id);
   }
 
+  /** Its author or an admin; never the reason of a rejection. */
+  @Delete(':id/comments/:commentId')
+  @HttpCode(HttpStatus.OK)
+  @AnyAuthenticated()
+  async deleteComment(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', idPipe) id: string,
+    @Param('commentId', idPipe) commentId: string,
+  ): Promise<LeaveRequestDetail> {
+    await this.requests.deleteComment(actor, id, commentId);
+    return this.requests.detail(actor, id);
+  }
+
   @Get(':id/attachment')
   @AnyAuthenticated()
   @Header('Cache-Control', 'private, no-store')

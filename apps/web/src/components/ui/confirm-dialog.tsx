@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Button } from './button';
 import { Icon } from './icon';
+import { useReturnFocus } from './return-focus';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -27,6 +28,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
+  const returnFocus = useReturnFocus();
   const position = props.contained ? 'absolute' : 'fixed';
   return (
     <AlertDialog.Root open={props.open} onOpenChange={props.onOpenChange}>
@@ -42,8 +44,10 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         >
           <AlertDialog.Content
             onOpenAutoFocus={(event) => {
+              returnFocus.onOpenAutoFocus(event);
               if (props.preventAutoFocus) event.preventDefault();
             }}
+            onCloseAutoFocus={returnFocus.onCloseAutoFocus}
             className="pointer-events-auto w-modal max-w-full rounded-xl border border-border bg-surface text-ink shadow-lg"
           >
             <ConfirmDialogBody {...props} />

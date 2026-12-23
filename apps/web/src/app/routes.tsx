@@ -42,6 +42,16 @@ import {
 
 const FALLBACK_PATH = '/home';
 
+type LazyPage = Pick<typeof SignInPage, 'preload'>;
+
+/**
+ * A route that hands props to a lazy page. The router loads what a route's component can preload before showing it;
+ * without this the page would be fetched while rendering, which React warns about.
+ */
+function withPage<Component extends RouteComponent>(page: LazyPage, component: Component) {
+  return Object.assign(component, { preload: async () => page.preload?.() });
+}
+
 /** Inside the shell only the page part waits; the menu stays usable. */
 function PagePending() {
   return <SplashScreen area />;
@@ -112,7 +122,7 @@ function createPasswordRoute<Root extends AnyRoute, const Path extends PasswordP
           : { email: addressIn(location.hash) };
       throw redirect({ to: path, replace: true, state: state as object });
     },
-    component: function PasswordRoute() {
+    component: withPage(PasswordByCodePage, function PasswordRoute() {
       // A second mail opened in the same tab starts over with its own address or invite.
       const key = useRouterState({
         select: ({ location }) => {
@@ -121,7 +131,7 @@ function createPasswordRoute<Root extends AnyRoute, const Path extends PasswordP
         },
       });
       return <PasswordByCodePage key={key} path={path} />;
-    },
+    }),
   });
 }
 
@@ -130,12 +140,12 @@ export function createLegalRoutes<Root extends AnyRoute>(rootRoute: Root) {
   const terms = createRoute({
     getParentRoute: () => rootRoute,
     path: '/terms',
-    component: () => <LegalPage page="terms" />,
+    component: withPage(LegalPage, () => <LegalPage page="terms" />),
   });
   const privacy = createRoute({
     getParentRoute: () => rootRoute,
     path: '/privacy',
-    component: () => <LegalPage page="privacy" />,
+    component: withPage(LegalPage, () => <LegalPage page="privacy" />),
   });
   return [terms, privacy] as const;
 }
@@ -148,10 +158,10 @@ export function createAuthRoutes<Root extends AnyRoute>(rootRoute: Root) {
       redirect: safeRedirectPath(search.redirect),
     }),
     beforeLoad: redirectSignedIn,
-    component: function SignInRoute() {
+    component: withPage(SignInPage, function SignInRoute() {
       const { redirect: target } = useSearch({ strict: false });
       return <SignInPage redirect={safeRedirectPath(target)} />;
-    },
+    }),
   });
   const signUp = createRoute({
     getParentRoute: () => rootRoute,
@@ -230,10 +240,10 @@ export function createRequestRoute<Layout extends AnyRoute, const List extends R
     path: `${list}/$requestId`,
     beforeLoad: requirePermissionFor(list),
     pendingComponent: PagePending,
-    component: function RequestDetailRoute() {
+    component: withPage(RequestDetailPage, function RequestDetailRoute() {
       const { requestId } = useParams({ strict: false });
       return <RequestDetailPage requestId={requestId ?? ''} list={list} />;
-    },
+    }),
   });
 }
 
@@ -244,9 +254,9 @@ export function createEditRequestRoute<Layout extends AnyRoute>(layout: Layout) 
     path: '/requests/$requestId/edit',
     beforeLoad: requirePermissionFor('/requests'),
     pendingComponent: PagePending,
-    component: function EditRequestRoute() {
+    component: withPage(EditLeavePage, function EditRequestRoute() {
       const { requestId } = useParams({ strict: false });
       return <EditLeavePage requestId={requestId ?? ''} />;
-    },
+    }),
   });
 }

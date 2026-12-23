@@ -1,7 +1,7 @@
 // The two names of a department, Arabic (required) and English (optional, takes the Arabic one when empty), with
 // Save and an optional Cancel. Used to add and rename departments in Company settings and in the employee drawer.
 import { departmentInputSchema, type DepartmentInput } from '@hrflow/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,8 @@ interface DepartmentNameFieldsProps {
   onCancel?: () => void;
   /** Side by side in a settings row; stacked in a narrow list. */
   inline?: boolean;
+  /** Opened by a button (Rename): the first name takes the focus. */
+  autoFocus?: boolean;
 }
 
 const NO_NAMES: DepartmentInput = { nameAr: '', nameEn: '' };
@@ -44,7 +46,11 @@ function NameActions({ saveLabel, disabled, onSave, onCancel }: NameActionsProps
 }
 
 export function DepartmentNameFields(props: DepartmentNameFieldsProps) {
-  const { initial = NO_NAMES, saveLabel, pending, onSave, onCancel, inline } = props;
+  const { initial = NO_NAMES, saveLabel, pending, onSave, onCancel, inline, autoFocus } = props;
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (autoFocus) first.current?.focus();
+  }, [autoFocus]);
   const { t } = useTranslation(['common', 'settings']);
   const [names, setNames] = useState(initial);
   const valid = departmentInputSchema.safeParse(names).success;
@@ -60,6 +66,7 @@ export function DepartmentNameFields(props: DepartmentNameFieldsProps) {
       )}
     >
       <Input
+        ref={first}
         aria-label={t('departmentNameAr')}
         aria-required
         placeholder={t('requiredPlaceholder', { label: t('departmentNameAr') })}

@@ -32,19 +32,39 @@ function CompanyPictures({ children }: { children: ReactNode }) {
   );
 }
 
+/** The first Tab stop of every page: past the menu and the top bar, straight to the content. */
+function SkipLink() {
+  const { t } = useTranslation('shell');
+  return (
+    <a
+      href="#main"
+      onClick={(event) => {
+        // Moves the focus only: the address, and with it Back, stays as it is.
+        event.preventDefault();
+        document.getElementById('main')?.focus();
+      }}
+      className="sr-only rounded-md bg-primary px-4 py-2.5 text-ui font-semibold text-primary-fg focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-70 focus:px-4 focus:py-2.5"
+    >
+      {t('skipToContent')}
+    </a>
+  );
+}
+
 export function AppShell() {
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const title = usePageTitle();
   return (
     <CompanyPictures>
       <UnsavedChangesGuard />
+      <SkipLink />
       <div className="relative flex h-dvh overflow-clip">
         <AppSidebar collapsed={collapsed} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar title={title} onToggleSidebar={toggleCollapsed} />
           <main
             id="main"
-            className="relative min-h-0 flex-1 overflow-auto px-8 pt-6 pb-10 max-phone:px-3.5 max-phone:pt-4 max-phone:pb-6"
+            tabIndex={-1}
+            className="relative min-h-0 flex-1 outline-none overflow-auto px-8 pt-6 pb-10 max-phone:px-3.5 max-phone:pt-4 max-phone:pb-6"
           >
             <div className="mx-auto max-w-page">
               <Outlet />

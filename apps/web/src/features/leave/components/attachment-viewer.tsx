@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
+import { useReturnFocus } from '@/components/ui/return-focus';
 import { Skeleton } from '@/components/ui/skeleton';
 import { saveAttachment, useAttachmentFile } from '../api/attachment-file';
 
@@ -111,12 +112,14 @@ const keepInside = {
 };
 
 export function AttachmentViewer(props: AttachmentViewerProps) {
+  const returnFocus = useReturnFocus();
   return (
     <Dialog.Root open={props.open} onOpenChange={props.onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay {...keepInside} className="fixed inset-0 z-55 bg-overlay" />
         <Dialog.Content
           {...keepInside}
+          {...returnFocus}
           onKeyDown={(event) => {
             event.stopPropagation();
           }}

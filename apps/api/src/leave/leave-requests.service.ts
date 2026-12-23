@@ -40,6 +40,8 @@ import {
   DETAIL_SELECT,
   HISTORY_SELECT,
   SUMMARY_SELECT,
+  isRejectionReason,
+  mayDeleteComment,
   toDetail,
   toSummary,
 } from './leave-mapper.js';
@@ -127,11 +129,12 @@ export class LeaveRequestsService {
     });
     const own = row.userId === actor.id;
     const undecided = row.status === 'draft' || row.status === 'pending';
-    const stored = toDetail(row, history, {
+    const viewer = {
       canDecide: !own && row.status === 'pending',
       canSubmit: own && row.status === 'draft' && actor.permissions.has('lv.req'),
       canWithdraw: own && row.status === 'pending' && actor.permissions.has('lv.req'),
-    });
+    };
+    const stored = toDetail(row, history, viewer, actor);
     // Not decided yet: the days as approving it now would count them.
     const count = undecided ? await loadDayCounter(this.tenant.db) : null;
     const detail = count ? { ...stored, years: count(stored.type, stored) } : stored;
@@ -172,6 +175,35 @@ export class LeaveRequestsService {
         requestId: id,
         at: now,
       });
+    });
+  }
+
+  /** Hides a comment for good: the row stays, with who deleted it and when, and the history says so. */
+  async deleteComment(actor: AuthenticatedUser, id: string, commentId: string): Promise<void> {
+    const now = this.clock.now();
+    await this.tenant.db.$transaction(async (tx) => {
+      const comment = await tx.requestComment.findFirst({
+        where: { id: commentId, deletedAt: null, request: { id, AND: [visibleTo(actor)] } },
+        select: {
+          createdAt: true,
+          author: { select: { id: true } },
+          request: {
+            select: { status: true, decidedAt: true, decidedBy: { select: { id: true } } },
+          },
+        },
+      });
+      if (!comment) throw new ApiException('NOT_FOUND');
+      const { request } = comment;
+      if (!mayDeleteComment(actor, comment.author.id)) throw new ApiException('FORBIDDEN');
+      if (isRejectionReason(request, comment)) throw new ApiException('REJECTION_REASON_KEPT');
+      const { count } = await tx.requestComment.updateMany({
+        where: { id: commentId, deletedAt: null },
+        data: { deletedAt: now, deletedById: actor.id },
+      });
+      if (count === 0) throw new ApiException('NOT_FOUND');
+      await recordLeaveEvents(tx, actor.id, id, now, [
+        { event: 'comment_deleted', before: request.status, after: request.status },
+      ]);
     });
   }
 

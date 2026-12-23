@@ -92,7 +92,7 @@ export function EmployeeDrawer(props: EmployeeDrawerProps) {
       ) : (
         <FormPending onRetry={onRetryOptions} />
       )}
-      {employee ? <LeaveDetails key={employee.id} employeeId={employee.id} /> : null}
+      {employee ? <LeaveDetails key={`leave-${employee.id}`} employeeId={employee.id} /> : null}
     </Drawer>
   );
 }

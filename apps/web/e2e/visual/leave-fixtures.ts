@@ -144,6 +144,7 @@ export function requestDetail(
       author: actorOf(comment.byKey),
       body: comment.text[locale],
       at: instantOf(comment.at),
+      canDelete: false,
     })),
     history: request.audit
       .map((entry, index) => ({

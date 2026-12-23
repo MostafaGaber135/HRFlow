@@ -64,6 +64,8 @@ const get = (who: Person, path: string) =>
   testApp.http.get(`/api/leave${path}`).set('Authorization', `Bearer ${who.token}`);
 const post = (who: Person, path: string, body: object = {}) =>
   testApp.http.post(`/api/leave${path}`).set('Authorization', `Bearer ${who.token}`).send(body);
+const del = (who: Person, path: string) =>
+  testApp.http.delete(`/api/leave${path}`).set('Authorization', `Bearer ${who.token}`);
 
 const FORM = {
   type: 'annual',
@@ -466,6 +468,49 @@ describe('request detail and comments', () => {
     await get(ahmed, `/requests/${UNKNOWN_ID}`).expect(404);
     await get(ahmed, '/requests/not-an-id').expect(400);
     expect(await testApp.prisma.requestComment.count({ where: { requestId: id } })).toBe(0);
+  });
+
+  it('are deleted by their author or an admin only, audited, and the text is never returned', async () => {
+    const ahmed = await employee();
+    const { id } = await created(ahmed);
+    const add = async (who: Person, body: string) => {
+      const added = await post(who, `/requests/${id}/comments`, { body }).expect(201);
+      return (added.body as LeaveRequestDetail).comments.at(-1)?.id ?? '';
+    };
+    const remove = (who: Person, commentId: string) =>
+      del(who, `/requests/${id}/comments/${commentId}`);
+    const mine = await add(ahmed, 'mistake');
+    const theirs = await add(manager, 'from the manager');
+    await remove(manager, mine).expect(403);
+    await remove(foreignAdmin, mine).expect(404);
+    const after = await remove(ahmed, mine).expect(200);
+    expect((after.body as LeaveRequestDetail).comments).toMatchObject([
+      { id: theirs, canDelete: false },
+    ]);
+    expect(JSON.stringify(after.body)).not.toContain('mistake');
+    const { history } = after.body as LeaveRequestDetail;
+    expect(history.find(({ event }) => event === 'comment_deleted')?.actor?.id).toBe(ahmed.id);
+    await remove(ahmed, mine).expect(404);
+    await remove(adminA(), theirs).expect(200);
+    const rows = await testApp.prisma.requestComment.findMany({ where: { requestId: id } });
+    expect(rows.map(({ deletedById }) => deletedById).sort()).toEqual(
+      [ahmed.id, adminA().id].sort(),
+    );
+  });
+
+  it('keep the reason of a rejection, whoever asks', async () => {
+    const ahmed = await employee();
+    const { id } = await created(ahmed);
+    await post(manager, `/approvals/${id}/reject`, { comment: 'Too busy' }).expect(200);
+    const detail = (await get(manager, `/requests/${id}`).expect(200)).body as LeaveRequestDetail;
+    expect(detail.comments).toMatchObject([{ body: 'Too busy', canDelete: false }]);
+    for (const who of [manager, adminA()]) {
+      const refused = await del(who, `/requests/${id}/comments/${detail.comments[0]?.id ?? ''}`);
+      expect([refused.status, (refused.body as { code: string }).code]).toEqual([
+        409,
+        'REJECTION_REASON_KEPT',
+      ]);
+    }
   });
 
   it('tell the other side about a comment', async () => {

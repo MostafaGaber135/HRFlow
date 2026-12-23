@@ -123,7 +123,7 @@ function EmployeeTableRow({ employee, actions }: { employee: EmployeeRow; action
       <TableCell label={t('columnStatus')}>
         <StatusCell employee={employee} />
       </TableCell>
-      <TableCell label={t('columnHired')}>
+      <TableCell label={t('columnHired')} className="whitespace-nowrap">
         {formatDate(new Date(`${employee.joinedOn}T12:00:00Z`), locale)}
       </TableCell>
       <TableCell card="end" className="w-14">

@@ -156,6 +156,15 @@ export function useAddComment() {
   );
 }
 
+export function useDeleteComment() {
+  return useLeaveMutation(({ id, commentId }: { id: string; commentId: string }) =>
+    apiRequest(`${REQUESTS}/${id}/comments/${commentId}`, {
+      method: 'DELETE',
+      schema: leaveRequestDetailSchema,
+    }),
+  );
+}
+
 export interface LeaveDecision {
   id: string;
   outcome: 'approve' | 'reject';
