@@ -1,4 +1,5 @@
-// The reviewer's side of leave: the pending queue, its count for the sidebar, and the decision. A decision, the
+// The reviewer's side of leave: the pending queue, its count for the sidebar, and the decision. Somebody with lv.all
+// sees every pending request and may step in, but only counts those that wait for them (leave-approver.ts). A decision, the
 // balance it charges, the comment, the history and the notification all commit together or not at all.
 import { Injectable } from '@nestjs/common';
 import {
@@ -16,6 +17,7 @@ import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { reviewableBy, visibleTo } from './leave-access.js';
 import { chargeAnnual } from './leave-account.js';
+import { loadApproverRoutes, toApprover } from './leave-approver.js';
 import { lockPerson } from './leave-checks.js';
 import {
   markNoticesRead,
@@ -57,14 +59,27 @@ export class LeaveApprovalsService {
       }),
       this.tenant.db.leaveRequest.count({ where }),
     ]);
-    return { items: rows.map(toApproval), total };
+    const routes = await loadApproverRoutes(this.tenant.db, [
+      ...new Set(rows.map((row) => row.user.id)),
+    ]);
+    const items = rows.flatMap((row) => {
+      const route = routes.get(row.user.id);
+      return route ? [toApproval(row, toApprover(route), route.ids.includes(actor.id))] : [];
+    });
+    return { items, total };
   }
 
   async pendingCount(actor: AuthenticatedUser): Promise<PendingCount> {
-    const pending = await this.tenant.db.leaveRequest.count({
+    const waiting = await this.tenant.db.leaveRequest.findMany({
       where: { AND: [reviewableBy(actor), { status: 'pending' }] },
+      select: { userId: true },
     });
-    return { pending };
+    const routes = await loadApproverRoutes(this.tenant.db, [
+      ...new Set(waiting.map((request) => request.userId)),
+    ]);
+    return {
+      pending: waiting.filter(({ userId }) => routes.get(userId)?.ids.includes(actor.id)).length,
+    };
   }
 
   async decide(actor: AuthenticatedUser, id: string, decision: LeaveDecision): Promise<void> {

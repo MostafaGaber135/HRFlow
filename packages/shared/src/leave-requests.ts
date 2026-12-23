@@ -44,6 +44,16 @@ export type LeaveRequestInput = z.infer<typeof leaveRequestInputSchema>;
 export const leavePersonSchema = z.object({ id: z.uuid(), name: bilingualSchema });
 export type LeavePerson = z.infer<typeof leavePersonSchema>;
 
+/**
+ * Who decides a request, worked out by the server when it is asked (apps/api/src/leave/leave-approver.ts): the line
+ * manager; else the Company Admins, with `person` when there is only one; else nobody, and it is approved by itself.
+ */
+export const leaveApproverSchema = z.object({
+  kind: z.enum(['manager', 'admins', 'automatic']),
+  person: leavePersonSchema.nullable(),
+});
+export type LeaveApprover = z.infer<typeof leaveApproverSchema>;
+
 /** Everything the new-request form needs to preview the same rules the server applies (leave-rules.ts). */
 export const leaveFormOptionsSchema = z.object({
   today: isoDateSchema,
@@ -67,8 +77,8 @@ export const leaveFormOptionsSchema = z.object({
   }),
   warnings: z.array(leaveWarningSchema),
   toSettle: z.number().int().min(0),
-  /** Null when the person has no line manager: the request then goes to the company admins. */
-  approver: leavePersonSchema.nullable(),
+  /** Where a request sent now would go. */
+  approver: leaveApproverSchema,
   /** Files on other types; types that need a document always take one (leave-catalogue.ts). */
   attachmentsAllowed: z.boolean(),
 });
@@ -108,6 +118,9 @@ export const pendingApprovalsSchema = z.object({
     requestSummarySchema.extend({
       employee: leaveEmployeeSchema,
       reason: z.string(),
+      approver: leaveApproverSchema,
+      /** False when it waits for somebody else and the reader may only step in (lv.all). */
+      awaitsYou: z.boolean(),
     }),
   ),
   total: z.number().int().min(0),
@@ -118,7 +131,14 @@ export type PendingApproval = PendingApprovals['items'][number];
 export const pendingCountSchema = z.object({ pending: z.number().int().min(0) });
 export type PendingCount = z.infer<typeof pendingCountSchema>;
 
-export const LEAVE_EVENTS = ['created', 'submitted', 'approved', 'rejected', 'commented'] as const;
+export const LEAVE_EVENTS = [
+  'created',
+  'submitted',
+  'approved',
+  'auto_approved',
+  'rejected',
+  'commented',
+] as const;
 export const leaveEventSchema = z.enum(LEAVE_EVENTS);
 export type LeaveEvent = z.infer<typeof leaveEventSchema>;
 
@@ -142,9 +162,18 @@ export type BalanceImpact = z.infer<typeof balanceImpactSchema>;
 export const leaveRequestDetailSchema = requestSummarySchema.extend({
   employee: leaveEmployeeSchema,
   lineManager: leavePersonSchema.nullable(),
+  /** Who has to decide it now, or would once sent; null after the decision. */
+  approver: leaveApproverSchema.nullable(),
   reason: z.string(),
   submittedAt: z.iso.datetime().nullable(),
-  decision: z.object({ by: leavePersonSchema.nullable(), at: z.iso.datetime() }).nullable(),
+  decision: z
+    .object({
+      by: leavePersonSchema.nullable(),
+      at: z.iso.datetime(),
+      /** Approved by itself: there was no other approver. */
+      automatic: z.boolean(),
+    })
+    .nullable(),
   comments: z.array(
     z.object({
       id: z.uuid(),

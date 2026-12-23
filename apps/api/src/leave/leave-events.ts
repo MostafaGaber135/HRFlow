@@ -3,7 +3,6 @@
 import type { LeaveEvent, RequestStatus } from '@hrflow/shared';
 import type { NotificationTone } from '../generated/prisma/client.js';
 import type { MailTask } from '../mail/mail-task.js';
-import { holdersOf } from '../notifications/notification-recipients.js';
 import { notify } from '../notifications/notify.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
@@ -20,7 +19,8 @@ export interface LeaveEventEntry {
 /** Entries of one action get times one millisecond apart, so the history keeps their order. */
 export async function recordLeaveEvents(
   tx: TenantTransaction,
-  actorId: string,
+  /** Null when the system did it. */
+  actorId: string | null,
   requestId: string,
   at: Date,
   entries: readonly LeaveEventEntry[],
@@ -54,16 +54,6 @@ export async function notifyAboutLeave(
   { requestId, ...notification }: LeaveNotification,
 ): Promise<MailTask[]> {
   return notify(tx, { ...notification, entity: { type: LEAVE_ENTITY, id: requestId } });
-}
-
-/** The line manager, or every active admin (lv.all) when the person has no manager. Never the person. */
-export async function reviewersOf(tx: TenantTransaction, userId: string): Promise<string[]> {
-  const person = await tx.user.findFirstOrThrow({
-    where: { id: userId },
-    select: { managerId: true },
-  });
-  if (person.managerId) return [person.managerId];
-  return holdersOf(tx, 'lv.all', userId);
 }
 
 interface SeenNotices {

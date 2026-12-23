@@ -28,6 +28,7 @@ import {
   SAMPLE_FORM_OPTIONS,
   SAMPLE_LEAVE_ACCOUNT,
   SAMPLE_SENSITIVE,
+  sampleEmployeeId,
 } from './employee-fixtures';
 import {
   AHMED_FORM_OPTIONS,
@@ -60,13 +61,13 @@ interface SamplePerson {
 /** Bell counts are what the prototype shows for each person on its screens. */
 const PEOPLE: Record<RoleKey, SamplePerson> = {
   employee: {
-    id: '00000000-0000-4000-8000-0000000000e1',
+    id: sampleEmployeeId('e1'),
     email: 'ahmed.mohamed@nile-tech.example',
     name: { ar: 'أحمد محمد', en: 'Ahmed Mohamed' },
     unread: 1,
   },
   manager: {
-    id: '00000000-0000-4000-8000-0000000000e2',
+    id: sampleEmployeeId('e2'),
     email: 'sara.ali@nile-tech.example',
     name: { ar: 'سارة علي', en: 'Sara Ali' },
     unread: 3,

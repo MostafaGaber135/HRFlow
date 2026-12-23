@@ -6,6 +6,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { Icon } from '@/components/ui/icon';
 import { cn } from '@/lib/cn';
 import { formatShortDateTime } from '@/lib/format';
+import { useApproverName } from '../hooks/use-approver';
 
 const DOT_CLASS = {
   done: 'border-primary bg-primary text-primary-fg',
@@ -29,9 +30,9 @@ function useSteps(request: LeaveRequestDetail): Step[] {
   const { t } = useTranslation('leave');
   const { locale } = useLocale();
   const at = (instant: string) => formatShortDateTime(new Date(instant), locale);
-  const { status, submittedAt, decision, lineManager } = request;
+  const { status, submittedAt, decision, approver } = request;
   const decidedAt = decision ? at(decision.at) : '';
-  const reviewer = lineManager?.name[locale] ?? t('companyAdmins');
+  const reviewer = useApproverName()(approver);
   const last: Record<typeof status, Step> = {
     draft: { title: t('stepAwaiting'), note: '', state: 'todo', icon: Clock },
     pending: {

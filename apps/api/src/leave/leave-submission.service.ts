@@ -8,6 +8,7 @@ import { Clock } from '../common/clock.js';
 import type { MailTask } from '../mail/mail-task.js';
 import { MailQueue } from '../mail/mail.queue.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
+import { lockCompany } from '../tenancy/lock-company.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { checkAttachment, type UploadedAttachment } from './attachment-file.js';
 import { AttachmentStorage } from './attachment-storage.js';
@@ -19,13 +20,10 @@ import {
   fileAllowed,
   lockPerson,
 } from './leave-checks.js';
-import {
-  notifyAboutLeave,
-  recordLeaveEvents,
-  reviewersOf,
-  type LeaveEventEntry,
-} from './leave-events.js';
+import { loadApproverRoute } from './leave-approver.js';
+import { notifyAboutLeave, recordLeaveEvents, type LeaveEventEntry } from './leave-events.js';
 import { toIsoDate } from './leave-mapper.js';
+import { approveAutomatically } from './leave-routing.js';
 
 /** Columns describing a stored file, as LeaveRequest keeps them. */
 interface AttachmentColumns {
@@ -87,6 +85,7 @@ export class LeaveSubmissionService {
   async submitDraft(actor: AuthenticatedUser, id: string): Promise<void> {
     const now = this.clock.now();
     const mails = await this.tenant.db.$transaction(async (tx) => {
+      await lockCompany(tx);
       await lockPerson(tx, actor.id);
       const draft = await tx.leaveRequest.findFirst({
         where: { id, userId: actor.id },
@@ -104,7 +103,7 @@ export class LeaveSubmissionService {
         data: { status: 'pending', submittedAt: now, workingDays },
       });
       await recordLeaveEvents(tx, actor.id, id, now, [SUBMITTED]);
-      return this.notifyReviewers(tx, actor, id, draft.code, draft.leaveType.key, now);
+      return this.route(tx, actor, id, draft.code, draft.leaveType.key, now);
     });
     await this.mails.addQuietly(mails);
   }
@@ -116,6 +115,7 @@ export class LeaveSubmissionService {
     attachment: AttachmentColumns | undefined,
   ): Promise<{ id: string; mails: MailTask[] }> {
     const now = this.clock.now();
+    await lockCompany(tx);
     await lockPerson(tx, actor.id);
     const leaveType = await tx.leaveType.findFirst({
       where: { key: input.type },
@@ -131,7 +131,7 @@ export class LeaveSubmissionService {
     const request = { input, leaveTypeId: leaveType.id, workingDays, attachment, now };
     const { id, code } = await this.createRow(tx, actor, request);
     await recordLeaveEvents(tx, actor.id, id, now, submit ? [CREATED, SUBMITTED] : [CREATED]);
-    const mails = submit ? await this.notifyReviewers(tx, actor, id, code, input.type, now) : [];
+    const mails = submit ? await this.route(tx, actor, id, code, input.type, now) : [];
     return { id, mails };
   }
 
@@ -186,7 +186,8 @@ export class LeaveSubmissionService {
     };
   }
 
-  private async notifyReviewers(
+  /** Tells whoever decides it, or approves it here when nobody else can. */
+  private async route(
     tx: TenantTransaction,
     actor: AuthenticatedUser,
     requestId: string,
@@ -194,8 +195,13 @@ export class LeaveSubmissionService {
     leaveType: string,
     at: Date,
   ): Promise<MailTask[]> {
+    const { ids } = await loadApproverRoute(tx, actor.id);
+    if (ids.length === 0) {
+      await approveAutomatically(tx, requestId, at);
+      return [];
+    }
     return notifyAboutLeave(tx, {
-      recipientIds: await reviewersOf(tx, actor.id),
+      recipientIds: ids,
       messageKey: 'leave.submitted',
       params: { actorId: actor.id, leaveType, requestCode },
       tone: 'warning',

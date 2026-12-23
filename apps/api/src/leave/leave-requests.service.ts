@@ -20,6 +20,7 @@ import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { AttachmentStorage } from './attachment-storage.js';
 import { loadBalanceImpact } from './leave-balances.js';
 import { visibleTo } from './leave-access.js';
+import { loadApproverRoute, toApprover } from './leave-approver.js';
 import {
   currentLeaveYear,
   loadLeavePerson,
@@ -33,15 +34,12 @@ import {
   markNoticesRead,
   notifyAboutLeave,
   recordLeaveEvents,
-  reviewersOf,
 } from './leave-events.js';
 import {
   DETAIL_SELECT,
   HISTORY_SELECT,
-  PERSON_SELECT,
   SUMMARY_SELECT,
   toDetail,
-  toPerson,
   toSummary,
 } from './leave-mapper.js';
 
@@ -61,15 +59,12 @@ export class LeaveRequestsService {
 
   async formOptions(actor: AuthenticatedUser): Promise<LeaveFormOptions> {
     const db = this.tenant.db;
-    const [{ timeZone, calendar }, setup, person, company, manager] = await Promise.all([
+    const [{ timeZone, calendar }, setup, person, company, route] = await Promise.all([
       loadAttendancePolicy(db),
       loadLeaveSetup(db),
       loadLeavePerson(db, actor.id),
       db.company.findFirstOrThrow({ select: { attachmentsAllowed: true } }),
-      db.user.findFirstOrThrow({
-        where: { id: actor.id },
-        select: { manager: { select: PERSON_SELECT } },
-      }),
+      loadApproverRoute(db, actor.id),
     ]);
     const today = isoDateInTimeZone(this.clock.now(), timeZone);
     const year = currentLeaveYear(setup, today);
@@ -91,7 +86,7 @@ export class LeaveRequestsService {
       usage: current.usage,
       warnings: await loadWarnings(db, actor.id, setup, current),
       toSettle: current.account.account.toSettle,
-      approver: manager.manager ? toPerson(manager.manager) : null,
+      approver: toApprover(route),
       attachmentsAllowed: company.attachmentsAllowed,
     };
   }
@@ -132,8 +127,12 @@ export class LeaveRequestsService {
       canDecide: !own && row.status === 'pending',
       canSubmit: own && row.status === 'draft' && actor.permissions.has('lv.req'),
     });
-    const balanceImpact = await loadBalanceImpact(this.tenant.db, row.userId, detail);
-    return { ...detail, balanceImpact };
+    const undecided = row.status === 'draft' || row.status === 'pending';
+    const [balanceImpact, route] = await Promise.all([
+      loadBalanceImpact(this.tenant.db, row.userId, detail),
+      undecided ? loadApproverRoute(this.tenant.db, row.userId) : null,
+    ]);
+    return { ...detail, balanceImpact, approver: route ? toApprover(route) : null };
   }
 
   async comment(actor: AuthenticatedUser, id: string, input: LeaveCommentInput): Promise<void> {
@@ -159,7 +158,7 @@ export class LeaveRequestsService {
       // The other side hears about it: the owner when a reviewer writes, the reviewers when the owner does.
       const own = request.userId === actor.id;
       await notifyAboutLeave(tx, {
-        recipientIds: own ? await reviewersOf(tx, actor.id) : [request.userId],
+        recipientIds: own ? (await loadApproverRoute(tx, actor.id)).ids : [request.userId],
         messageKey: 'leave.commented',
         params: { actorId: actor.id, requestCode: request.code },
         tone: 'info',

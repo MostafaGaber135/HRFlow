@@ -105,7 +105,7 @@ test('the team table filters by name and status through the API', async ({ page 
     if (url.pathname === '/api/attendance/team') queries.push(url.searchParams);
   });
   await page.goto('/team');
-  await expect(page.getByRole('row')).toHaveCount(8);
+  await expect(page.getByRole('row')).toHaveCount(7);
   await expect(listField(page, 'Department')).toBeDisabled();
   await page.getByRole('searchbox', { name: 'Search' }).fill('Sara');
   await expect.poll(() => queries.at(-1)?.get('q')).toBe('Sara');

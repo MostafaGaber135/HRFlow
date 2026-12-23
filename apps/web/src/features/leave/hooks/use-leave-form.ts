@@ -5,6 +5,7 @@ import {
   ATTACHMENT_MAX_BYTES,
   LEAVE_PROBLEMS,
   leaveRequestInputSchema,
+  type LeaveApprover,
   type LeaveFormOptions,
   type LeaveRequestDetail,
   type LeaveRequestInput,
@@ -13,12 +14,12 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useLocale } from '@/app/providers/locale-provider';
 import { notify } from '@/components/ui/toast';
 import { SERVER_ERROR_TYPE, fieldMessage } from '@/features/auth/field-message';
 import { errorKey, type ErrorCopyKey } from '@/lib/known-error';
 import { useErrorText } from '@/lib/use-error-text';
 import { useCreateLeave } from '../api/leave-api';
+import { useSentToast } from './use-approver';
 import { documentRule, periodProblem, type PickedPeriod } from './leave-period';
 
 const EMPTY_FORM: LeaveRequestInput = {
@@ -53,16 +54,17 @@ function useAttachment() {
   return { file, error, choose, setError };
 }
 
-function useAfterSave(approverName: string) {
+function useAfterSave(approver: LeaveApprover) {
   const { t } = useTranslation('leave');
   const navigate = useNavigate();
+  const showSent = useSentToast();
   return (request: LeaveRequestDetail) => {
     if (request.status === 'draft') {
       notify.success(t('draftToast'));
       void navigate({ to: '/requests' });
       return;
     }
-    notify.success(t('submittedToast'), t('submittedDetail', { name: approverName }));
+    showSent(approver);
     void navigate({ to: '/requests/$requestId', params: { requestId: request.id } });
   };
 }
@@ -97,11 +99,10 @@ function useLeaveFields() {
 export function useLeaveForm(options: LeaveFormOptions) {
   const { t } = useTranslation(['leave', 'errors']);
   const errorText = useErrorText();
-  const { locale } = useLocale();
   const { form, ...fields } = useLeaveFields();
   const attachment = useAttachment();
   const create = useCreateLeave();
-  const onSaved = useAfterSave(options.approver?.name[locale] ?? t('companyAdmins'));
+  const onSaved = useAfterSave(options.approver);
 
   const showProblem = (key: ErrorCopyKey) => {
     if (PERIOD_ERRORS.includes(key))

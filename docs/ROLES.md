@@ -69,3 +69,19 @@ only to people who also have `pp.sens`; the others read "sensitive details".
 The person who created the company is its owner: a Company Admin whose role, status and address other admins cannot
 change (409 `OWNER_PROTECTED`). It is not a role and adds no permission. The owner can transfer it to another active
 Company Admin from that person's menu on the Employees page, with their password and a mailed code.
+
+## Who a leave request waits for
+
+One function decides it (`apps/api/src/leave/leave-approver.ts`), and the form, the request page, Approvals, the badge
+and the e-mails all read its answer:
+
+1. **The line manager**, if one is set, is active, has accepted the invite and holds `lv.team` or `lv.all`.
+2. Otherwise **every active person with `lv.all`**, except the person asking. Nobody approves their own leave.
+3. If nobody is left, the request is **approved automatically** when it is sent. The form says so before sending, and
+   the audit log records "Auto-approved: no other approver".
+
+People with `lv.all` see every waiting request and may decide any of them. One that waits for a line manager says so,
+and is not counted in their badge or e-mailed to them.
+
+When the approver changes (a new line manager, a deactivated account, a role that may no longer approve), waiting
+requests move at once and the new approver is told. An hourly job does the same for anything that was missed.

@@ -111,7 +111,7 @@ describe('form options', () => {
     const body = (await get(ahmed, '/requests/form-options').expect(200)).body as LeaveFormOptions;
     expect(body.today).toBe('2026-12-14');
     expect(body.calendar.workingWeekdays).toEqual([0, 1, 2, 3, 4]);
-    expect(body.approver?.id).toBe(manager.id);
+    expect(body.approver).toMatchObject({ kind: 'manager', person: { id: manager.id } });
     expect(body.joinedOn).toBe('2026-01-01');
     expect(body.policy.annual.days).toBe(21);
     // Hired 1 Jan 2026: 15 days in the first year (Art. 124); the 21 of 2027 add to what is left of 2026.

@@ -64,7 +64,7 @@ test('from Approvals', async ({ page }) => {
 
 test('from the request page', async ({ page }) => {
   await mockApi(page, 'manager');
-  await page.goto(`/requests/${sampleRequestId('R-1052')}`);
+  await page.goto(`/approvals/${sampleRequestId('R-1052')}`);
   await openAndCheck(page, sampleRequestId('R-1052'));
 });
 
