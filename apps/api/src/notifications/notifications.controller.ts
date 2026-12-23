@@ -38,6 +38,13 @@ export class NotificationsController {
     return this.notifications.markRead(actor, id);
   }
 
+  /** Undoes the last clear. */
+  @Post('restore')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  restore(@CurrentUser() actor: AuthenticatedUser): Promise<void> {
+    return this.notifications.restore(actor);
+  }
+
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
   clear(@CurrentUser() actor: AuthenticatedUser): Promise<void> {

@@ -246,6 +246,7 @@ model User {
   leaveRequests    LeaveRequest[]    @relation("RequestOwner")
   decidedRequests  LeaveRequest[]    @relation("RequestDecider")
   comments         RequestComment[]
+  deletedComments  RequestComment[]  @relation("DeletedComments")
   auditLogs        AuditLog[]
   notifications    Notification[]
   refreshTokens    RefreshToken[]
@@ -399,16 +400,20 @@ model LeaveRequestYear {
 }
 
 model RequestComment {
-  id        String   @id @default(uuid()) @db.Uuid
-  companyId String   @db.Uuid
-  requestId String   @db.Uuid
-  authorId  String   @db.Uuid
-  body      String   @db.VarChar(2000)
-  createdAt DateTime @default(now())
+  id          String    @id @default(uuid()) @db.Uuid
+  companyId   String    @db.Uuid
+  requestId   String    @db.Uuid
+  authorId    String    @db.Uuid
+  body        String    @db.VarChar(2000)
+  createdAt   DateTime  @default(now())
+  /// Set when it was deleted; the text is never returned after that.
+  deletedAt   DateTime?
+  deletedById String?   @db.Uuid
 
-  company Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  request LeaveRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  author  User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  company   Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  request   LeaveRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  author    User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  deletedBy User?        @relation("DeletedComments", fields: [deletedById], references: [id], onDelete: SetNull)
 
   @@index([companyId, requestId])
 }
@@ -446,6 +451,8 @@ model Notification {
   /// False when the person switched this topic off in the app; the row still marks it as handled.
   inApp       Boolean          @default(true)
   readAt      DateTime?
+  /// Hidden by "Clear"; kept until the next clear, so it can be undone.
+  clearedAt   DateTime?
   createdAt   DateTime         @default(now())
 
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)

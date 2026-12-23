@@ -1,7 +1,7 @@
 // Screen 16, Employees (needs pp.edit for the menu item; the API checks every call): page header with
 // "Add and invite employee", the filters and table card with its states, the add/edit drawer and the deactivate dialog.
 import type { EmployeeRow } from '@hrflow/shared';
-import { Plus, TriangleAlert } from 'lucide-react';
+import { Lock, Plus, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -85,12 +85,36 @@ function useResetPassword() {
   const errorText = useErrorText();
   const { locale } = useLocale();
   const sendLink = useSendPasswordLink();
-  return (employee: EmployeeRow) => {
-    sendLink.mutate(employee.id, {
-      onSuccess: () => notify.success(t('resetLinkSent'), employee.name[locale]),
+  const [asking, setAsking] = useState<EmployeeRow | null>(null);
+  const confirm = () => {
+    if (!asking) return;
+    sendLink.mutate(asking.id, {
+      onSuccess: () => notify.success(t('resetLinkSent'), asking.name[locale]),
       onError: (error) => notify.danger(errorText(error)),
     });
+    setAsking(null);
   };
+  return { asking, setAsking, confirm };
+}
+
+/** Says what the person will receive before anything is sent. */
+function ResetPasswordDialog({ reset }: { reset: ReturnType<typeof useResetPassword> }) {
+  const { t } = useTranslation('employees');
+  const { locale } = useLocale();
+  return (
+    <ConfirmDialog
+      open={reset.asking !== null}
+      onOpenChange={(open) => {
+        if (!open) reset.setAsking(null);
+      }}
+      icon={Lock}
+      title={t('resetPasswordTitle', { name: reset.asking?.name[locale] ?? '' })}
+      description={t('resetPasswordBody')}
+      cancelLabel={t('cancel')}
+      confirmLabel={t('resetPasswordAction')}
+      onConfirm={reset.confirm}
+    />
+  );
 }
 
 interface CardBodyProps {
@@ -136,31 +160,16 @@ function EmployeesCardBody({ filters, onAdd, actions }: CardBodyProps) {
   return <EmployeesTable list={employees.data} actions={actions} />;
 }
 
-function useRowActions(
-  onEdit: (employee: EmployeeRow) => void,
-  toggle: ReturnType<typeof useToggleActive>,
-  invites: ReturnType<typeof useInviteActions>,
-  onTransferOwnership: (employee: EmployeeRow) => void,
-): RowActions {
-  return {
-    onEdit,
-    onTransferOwnership,
-    onToggleActive: toggle.onToggleActive,
-    onResetPassword: useResetPassword(),
-    onResendInvite: invites.onResendInvite,
-    onCancelInvite: invites.onCancelInvite,
-  };
-}
-
 interface PageDialogsProps {
   toggle: ReturnType<typeof useToggleActive>;
+  reset: ReturnType<typeof useResetPassword>;
   invites: ReturnType<typeof useInviteActions>;
   newOwner: EmployeeRow | null;
   onNewOwner: (employee: EmployeeRow | null) => void;
 }
 
 /** What the row menus open besides the edit drawer. */
-function PageDialogs({ toggle, invites, newOwner, onNewOwner }: PageDialogsProps) {
+function PageDialogs({ toggle, reset, invites, newOwner, onNewOwner }: PageDialogsProps) {
   return (
     <>
       <TransferOwnershipDrawer
@@ -170,6 +179,7 @@ function PageDialogs({ toggle, invites, newOwner, onNewOwner }: PageDialogsProps
         }}
       />
       <DeactivateDialog toggle={toggle} />
+      <ResetPasswordDialog reset={reset} />
       <CancelInviteDialog actions={invites} />
     </>
   );
@@ -183,13 +193,22 @@ export function EmployeesPage() {
   const [editing, setEditing] = useState<EmployeeRow | null | undefined>(undefined);
   const [newOwner, setNewOwner] = useState<EmployeeRow | null>(null);
   const toggle = useToggleActive();
+  const reset = useResetPassword();
   const invites = useInviteActions();
+  const employees = useEmployees(applied);
   const onAdd = canEdit
     ? () => {
         setEditing(null);
       }
     : undefined;
-  const actions = useRowActions(setEditing, toggle, invites, setNewOwner);
+  const actions: RowActions = {
+    onEdit: setEditing,
+    onTransferOwnership: setNewOwner,
+    onToggleActive: toggle.onToggleActive,
+    onResetPassword: reset.setAsking,
+    onResendInvite: invites.onResendInvite,
+    onCancelInvite: invites.onCancelInvite,
+  };
   return (
     <>
       <PageHeader onAdd={onAdd} />
@@ -198,7 +217,12 @@ export function EmployeesPage() {
           {/* 36px line box: the prototype's header row is as tall as its 36px state switcher, a demo-only control. */}
           <CardTitle className="text-card-title leading-9">{t('cardTitle')}</CardTitle>
         </CardHeader>
-        <EmployeeFiltersBar filters={filters} options={options.data} onChange={update} />
+        <EmployeeFiltersBar
+          filters={filters}
+          options={options.data}
+          onChange={update}
+          searching={filters.q !== applied.q || employees.isPlaceholderData}
+        />
         <EmployeesCardBody filters={applied} onAdd={onAdd} actions={actions} />
       </Card>
       <EmployeeDrawer
@@ -209,7 +233,13 @@ export function EmployeesPage() {
           setEditing(undefined);
         }}
       />
-      <PageDialogs toggle={toggle} invites={invites} newOwner={newOwner} onNewOwner={setNewOwner} />
+      <PageDialogs
+        toggle={toggle}
+        reset={reset}
+        invites={invites}
+        newOwner={newOwner}
+        onNewOwner={setNewOwner}
+      />
     </>
   );
 }

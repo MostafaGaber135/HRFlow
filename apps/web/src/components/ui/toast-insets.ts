@@ -63,7 +63,7 @@ function watchMain(onChange: () => void) {
 }
 
 /** Follows #main as the sidebar collapses, the bottom bar appears or a page without a shell opens. */
-export function useToastInsets(): ToastInsets {
+export function useToastInsets(dir: 'ltr' | 'rtl'): ToastInsets {
   const [insets, setInsets] = useState<ToastInsets>(VIEWPORT_ONLY);
   useEffect(() => {
     const update = () => {
@@ -73,7 +73,8 @@ export function useToastInsets(): ToastInsets {
       });
     };
     return watchMain(update);
-  }, []);
+    // Changing the language moves #main to the other side without resizing it (BUG-J4).
+  }, [dir]);
   return insets;
 }
 

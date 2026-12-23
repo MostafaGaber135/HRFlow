@@ -108,6 +108,32 @@ describe('the panel', () => {
     expect(await listOf(sara)).toHaveLength(1);
   });
 
+  it('clearing can be undone, also after a second click; only the last clear comes back', async () => {
+    const person = await addPerson(testApp, company, 'employee');
+    const clear = () =>
+      testApp.http
+        .delete(PATH)
+        .set(...auth(person))
+        .expect(204);
+    const restore = (who: SignedInPerson) =>
+      testApp.http
+        .post(`${PATH}/restore`)
+        .set(...auth(who))
+        .expect(204);
+    const first = await notify(person.id);
+    await clear();
+    const second = await notify(person.id);
+    await clear();
+    await clear();
+    expect(await listOf(person)).toEqual([]);
+    expect(await unreadOf(person)).toBe(0);
+    await restore(sara);
+    expect(await listOf(person)).toEqual([]);
+    await restore(person);
+    expect((await listOf(person)).map(({ id }) => id)).toEqual([second.id]);
+    expect(await testApp.prisma.notification.count({ where: { id: first.id } })).toBe(0);
+  });
+
   it('answers "not found" for another person\'s or company\'s notification', async () => {
     const { id } = await notify(sara.id);
     const stranger = adminOf(await signUpCompany(testApp, { companyName: 'Notifications B' }));

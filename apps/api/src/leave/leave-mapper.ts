@@ -10,6 +10,7 @@ import {
   type LeaveApprover,
   type PendingApproval,
 } from '@hrflow/shared';
+import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { LEAVE_ACTION_PREFIX } from './leave-events.js';
 
@@ -50,6 +51,7 @@ export const DETAIL_SELECT = {
     },
   },
   comments: {
+    where: { deletedAt: null },
     orderBy: { createdAt: 'asc' },
     select: { id: true, body: true, createdAt: true, author: { select: PERSON_SELECT } },
   },
@@ -124,12 +126,39 @@ function toHistory(rows: readonly HistoryRow[]): LeaveRequestDetail['history'] {
   });
 }
 
-function toComments(row: DetailRow): LeaveRequestDetail['comments'] {
+interface DecidedRow {
+  status: string;
+  decidedAt: Date | null;
+  decidedBy: { id: string } | null;
+}
+
+/** The comment written together with a rejection: the reason the employee was given. */
+export function isRejectionReason(
+  { status, decidedAt, decidedBy }: DecidedRow,
+  comment: { createdAt: Date; author: { id: string } },
+): boolean {
+  return (
+    status === 'rejected' &&
+    comment.author.id === decidedBy?.id &&
+    comment.createdAt.getTime() === decidedAt?.getTime()
+  );
+}
+
+/** Its author, and the admins (the owner is one). */
+export function mayDeleteComment(
+  actor: Pick<AuthenticatedUser, 'id' | 'roleKey'>,
+  authorId: string,
+): boolean {
+  return actor.id === authorId || actor.roleKey === 'admin';
+}
+
+function toComments(row: DetailRow, actor: AuthenticatedUser): LeaveRequestDetail['comments'] {
   return row.comments.map((comment) => ({
     id: comment.id,
     author: toPerson(comment.author),
     body: comment.body,
     at: comment.createdAt.toISOString(),
+    canDelete: mayDeleteComment(actor, comment.author.id) && !isRejectionReason(row, comment),
   }));
 }
 
@@ -137,6 +166,7 @@ export function toDetail(
   row: DetailRow,
   history: readonly HistoryRow[],
   viewer: LeaveRequestDetail['viewer'],
+  actor: AuthenticatedUser,
 ): Omit<LeaveRequestDetail, 'approver' | 'balanceImpact'> {
   const events = toHistory(history);
   return {
@@ -152,7 +182,7 @@ export function toDetail(
           automatic: events.some(({ event }) => event === 'auto_approved'),
         }
       : null,
-    comments: toComments(row),
+    comments: toComments(row, actor),
     history: events,
     viewer,
   };

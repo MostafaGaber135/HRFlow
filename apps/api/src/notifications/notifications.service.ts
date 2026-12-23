@@ -24,7 +24,12 @@ interface Lookups {
 }
 
 function ownedBy(actor: AuthenticatedUser): Prisma.NotificationWhereInput {
-  return { recipientId: actor.id, inApp: true, messageKey: { in: [...NOTIFICATION_KEYS] } };
+  return {
+    recipientId: actor.id,
+    inApp: true,
+    clearedAt: null,
+    messageKey: { in: [...NOTIFICATION_KEYS] },
+  };
 }
 
 function actorIdOf({ params }: Notification): string | undefined {
@@ -90,8 +95,23 @@ export class NotificationsService {
     });
   }
 
+  /** Hides them all. What an earlier clear hid is deleted now: only the last one can be undone. */
   async clear(actor: AuthenticatedUser): Promise<void> {
-    await this.tenant.db.notification.deleteMany({ where: { recipientId: actor.id } });
+    const mine = { recipientId: actor.id };
+    await this.tenant.db.$transaction(async (tx) => {
+      // A second click on "Clear" must not throw away what the first one hid.
+      if ((await tx.notification.count({ where: { ...mine, clearedAt: null } })) === 0) return;
+      await tx.notification.deleteMany({ where: { ...mine, clearedAt: { not: null } } });
+      await tx.notification.updateMany({ where: mine, data: { clearedAt: this.clock.now() } });
+    });
+  }
+
+  /** Brings back what the last clear hid. */
+  async restore(actor: AuthenticatedUser): Promise<void> {
+    await this.tenant.db.notification.updateMany({
+      where: { recipientId: actor.id, clearedAt: { not: null } },
+      data: { clearedAt: null },
+    });
   }
 
   private async lookupsFor(rows: readonly Notification[]): Promise<Lookups> {

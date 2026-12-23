@@ -1,5 +1,6 @@
 // Avatar from bundle.css `avatar`: initials on one of five soft tones, covered by the person's picture if they
 // have one. <Avatar name="Ahmed Mohamed" seed={user.id} />; the same seed always gets the same tone.
+import { UserRound } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { AvatarPicture, useHasPicture } from './avatar-pictures';
 
@@ -20,9 +21,10 @@ const SIZE_CLASS = {
   xs: 'size-7 text-rail-count leading-none',
 };
 
+/** The first letter (or digit) of the first two words that have one; '' when there is none. */
 export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/);
-  return (words[0]?.charAt(0) ?? '') + (words[1]?.charAt(0) ?? '');
+  const letters = name.split(/\s+/).flatMap((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? []);
+  return letters.slice(0, 2).join('');
 }
 
 export function toneFromSeed(seed: string): AvatarTone {
@@ -54,7 +56,7 @@ export function Avatar({ name, seed, tone, size = 'md', className }: AvatarProps
         className,
       )}
     >
-      {initialsOf(name)}
+      {initialsOf(name) || <UserRound className="size-1/2" />}
       {seed && hasPicture ? <AvatarPicture personId={seed} /> : null}
     </span>
   );

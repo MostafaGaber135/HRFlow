@@ -403,7 +403,12 @@ export class MailSender {
   }): Promise<string> {
     if (!request.decidedById || !request.decidedAt) return '';
     const comment = await this.prisma.requestComment.findFirst({
-      where: { requestId: request.id, authorId: request.decidedById, createdAt: request.decidedAt },
+      where: {
+        requestId: request.id,
+        authorId: request.decidedById,
+        createdAt: request.decidedAt,
+        deletedAt: null,
+      },
       select: { body: true },
     });
     return shortened(comment?.body ?? '', REASON_MAX_LENGTH);

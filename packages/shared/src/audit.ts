@@ -42,6 +42,7 @@ export const AUDIT_ACTIONS_BY_ENTITY = {
     'leave_request.auto_approved',
     'leave_request.rejected',
     'leave_request.commented',
+    'leave_request.comment_deleted',
     'leave_request.edited',
     'leave_request.discarded',
     'leave_request.withdrawn',

@@ -25,6 +25,7 @@ async function openPanel(page: Page): Promise<string[]> {
       }
       writes.push(`${method} ${pathname}`);
       if (method === 'DELETE') items = [];
+      if (pathname.endsWith('/restore')) items = sampleNotifications('manager').items;
       items = items.map((item) =>
         pathname.endsWith('read-all') || pathname.includes(item.id)
           ? { ...item, read: true }
@@ -62,10 +63,15 @@ test('marking all as read removes the dots and the badge', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
 });
 
-test('clearing leaves the empty state', async ({ page }) => {
+test('clearing leaves the empty state, and Undo brings them back', async ({ page }) => {
   await openPanel(page);
   await panelOf(page).getByRole('button', { name: 'Clear' }).click();
   await expect(panelOf(page).getByText("You're all caught up")).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await expect(
+    panelOf(page).getByText('New request from Mahmoud Hassan: sick leave'),
+  ).toBeVisible();
 });
 
 test('opening a request from the Approvals list asks for the bell count again', async ({

@@ -2,7 +2,7 @@
 // Each control has an accessible name; "All …" options clear that filter, and "No department" finds the people
 // without one.
 import { EMPLOYEE_STATUSES, NO_DEPARTMENT, type EmployeeFormOptions } from '@hrflow/shared';
-import { Search } from 'lucide-react';
+import { LoaderCircle, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { InputWithIcon } from '@/components/ui/input';
@@ -14,6 +14,8 @@ interface EmployeeFiltersBarProps {
   filters: EmployeeFilters;
   options: EmployeeFormOptions | undefined;
   onChange: (change: Partial<EmployeeFilters>) => void;
+  /** The list on screen still answers the previous search. */
+  searching: boolean;
 }
 
 interface FilterSelectProps {
@@ -49,10 +51,16 @@ function FilterSelect(props: FilterSelectProps) {
   );
 }
 
-function SearchBox({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+interface SearchBoxProps {
+  value: string;
+  searching: boolean;
+  onChange: (value: string) => void;
+}
+
+function SearchBox({ value, searching, onChange }: SearchBoxProps) {
   const { t } = useTranslation('employees');
   return (
-    <div className="min-w-45 grow">
+    <div className="relative min-w-45 grow">
       <InputWithIcon
         icon={Search}
         type="search"
@@ -62,7 +70,19 @@ function SearchBox({ value, onChange }: { value: string; onChange: (value: strin
         onChange={(event) => {
           onChange(event.target.value);
         }}
+        className="pe-9.5"
       />
+      <span role="status" className="absolute inset-y-0 end-3 grid place-items-center">
+        {searching ? (
+          <>
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-4 animate-spin text-ink-muted motion-reduce:animate-none"
+            />
+            <span className="sr-only">{t('searching')}</span>
+          </>
+        ) : null}
+      </span>
     </div>
   );
 }
@@ -84,7 +104,8 @@ function useChoices(options: EmployeeFormOptions | undefined) {
   };
 }
 
-export function EmployeeFiltersBar({ filters, options, onChange }: EmployeeFiltersBarProps) {
+export function EmployeeFiltersBar(props: EmployeeFiltersBarProps) {
+  const { filters, options, onChange, searching } = props;
   const { t } = useTranslation(['employees', 'common']);
   const choices = useChoices(options);
   const set = (key: keyof EmployeeFilters) => (value: string) => {
@@ -92,7 +113,7 @@ export function EmployeeFiltersBar({ filters, options, onChange }: EmployeeFilte
   };
   return (
     <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-3.5 max-phone:px-4 max-phone:py-3">
-      <SearchBox value={filters.q} onChange={set('q')} />
+      <SearchBox value={filters.q} searching={searching} onChange={set('q')} />
       <FilterSelect
         label={t('department')}
         allLabel={t('allDepartments')}
