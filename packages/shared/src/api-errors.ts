@@ -25,6 +25,8 @@ export const API_ERROR_CODES = [
   'NOT_FOUND',
   'ROLE_LOCKED',
   'CANNOT_CHANGE_SELF',
+  /** Your own address changes on the profile page only, with the password and a mailed code. */
+  'OWN_EMAIL_LOCKED',
   /** Only the owner may change the owner's role, status or address. */
   'OWNER_PROTECTED',
   /** Ownership goes only to an active Company Admin who has accepted their invite. */

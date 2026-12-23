@@ -6,6 +6,7 @@ import {
   type EmployeeInput,
   type EmployeeRow,
 } from '@hrflow/shared';
+import { Link } from '@tanstack/react-router';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -118,6 +119,8 @@ interface EmployeeFormProps {
 /** Why a field is shown but cannot be changed; undefined leaves it open. The server refuses the same changes. */
 interface AccessLocks {
   email?: string;
+  /** Your own address: changed on the profile page, which asks for the password and a code. */
+  emailOnProfile?: boolean;
   role?: string;
   status?: string;
 }
@@ -125,7 +128,13 @@ interface AccessLocks {
 function useAccessLocks(employee: EmployeeRow | undefined): AccessLocks {
   const { t } = useTranslation('employees');
   const isSelf = useIsSelf()(employee?.id);
-  if (isSelf) return { role: t('ownRoleLocked'), status: t('ownAccountLocked') };
+  if (isSelf)
+    return {
+      email: t('ownEmailLocked'),
+      emailOnProfile: true,
+      role: t('ownRoleLocked'),
+      status: t('ownAccountLocked'),
+    };
   if (!employee?.isOwner) return {};
   const reason = t('ownerLocked');
   return { email: reason, role: reason, status: reason };
@@ -138,7 +147,13 @@ function EmployeeForm({ defaults, employee, options, onDone }: EmployeeFormProps
   return (
     <form id={FORM_ID} noValidate className="grid gap-4" onSubmit={(event) => void submit(event)}>
       <NameFields form={form} messages={messages} errors={errors} />
-      <ContactFields form={form} messages={messages} errors={errors} locked={locks.email} />
+      <ContactFields
+        form={form}
+        messages={messages}
+        errors={errors}
+        locked={locks.email}
+        onProfile={locks.emailOnProfile ?? false}
+      />
       <div className="grid grid-cols-2 gap-4">
         <OrganisationFields form={form} messages={messages} options={options} locked={locks.role} />
       </div>
@@ -191,11 +206,22 @@ function NameFields({ form, messages, errors }: FieldGroupProps) {
   );
 }
 
-function ContactFields({ form, messages, errors, locked }: Lockable<FieldGroupProps>) {
+function ContactFields({
+  form,
+  messages,
+  errors,
+  locked,
+  onProfile,
+}: Lockable<FieldGroupProps> & { onProfile: boolean }) {
   const { t } = useTranslation('employees');
   return (
     <>
-      <Field label={t('email')} help={locked} error={fieldMessage(errors.email, messages.email)}>
+      <Field
+        label={t('email')}
+        labelAction={onProfile ? <ProfileLink /> : undefined}
+        help={locked}
+        error={fieldMessage(errors.email, messages.email)}
+      >
         {(control) => (
           <Input
             {...control}
@@ -211,6 +237,15 @@ function ContactFields({ form, messages, errors, locked }: Lockable<FieldGroupPr
       </Field>
       <PhoneField control={form.control} name="phone" label={t('mobile')} />
     </>
+  );
+}
+
+function ProfileLink() {
+  const { t } = useTranslation('employees');
+  return (
+    <Link to="/profile" className="text-caption font-medium text-primary hover:underline">
+      {t('openProfile')}
+    </Link>
   );
 }
 
