@@ -2,7 +2,7 @@
 // writeReportPdf(document) returns the stream at once; pages are produced while it is read.
 import PDFDocument from 'pdfkit';
 import { drawText, registerFonts, type FontWeight } from './pdf-text.js';
-import type { ReportDocument, ReportFigure, ReportTable } from './report-document.js';
+import type { ReportDocument, ReportTable, ReportValue } from './report-document.js';
 
 const PAGE_MARGIN = 48;
 const LINE_HEIGHT = 22;
@@ -14,11 +14,18 @@ const BODY_SIZE = 11;
 /** Design tokens (light theme): --ink, --ink-muted, --border and --primary-soft. */
 const COLORS = { ink: '#0F172A', muted: '#52607A', border: '#E2E5EE', header: '#E8E8FD' };
 const NO_VALUE = '—';
+const NAME_SHARE = 0.28;
 
 interface LineStyle {
   size?: number;
   weight?: FontWeight;
   color?: string;
+}
+
+/** How much of the width a column takes: halves for two columns, otherwise a wider one for the names. */
+function columnShare(index: number, count: number): number {
+  if (count <= 2) return 1 / count;
+  return index === 0 ? NAME_SHARE : (1 - NAME_SHARE) / (count - 1);
 }
 
 /** Keeps the cursor and the direction, and starts a new page when a line would not fit. */
@@ -51,18 +58,19 @@ class ReportPage {
     this.y += size * 2;
   }
 
-  /** Two cells side by side; the first one sits where reading starts. */
-  row(label: string, value: string, { weight = 'regular', filled = false } = {}): void {
+  /** Cells side by side; the first one sits where reading starts. */
+  row(cells: readonly string[], { weight = 'regular', filled = false } = {}): void {
     this.ensureRoom(LINE_HEIGHT);
     if (filled) this.pdf.rect(PAGE_MARGIN, this.y, this.width, LINE_HEIGHT).fill(COLORS.header);
-    const half = this.width / 2;
-    const [labelX, valueX] = this.rtl
-      ? [PAGE_MARGIN + half, PAGE_MARGIN]
-      : [PAGE_MARGIN, PAGE_MARGIN + half];
     const style = { size: BODY_SIZE, weight: weight as FontWeight, color: COLORS.ink };
     const textY = this.y + (LINE_HEIGHT - BODY_SIZE) / 2 - 1;
-    this.draw(label, labelX + CELL_PADDING, half - CELL_PADDING * 2, style, textY);
-    this.draw(value, valueX + CELL_PADDING, half - CELL_PADDING * 2, style, textY);
+    let start = 0;
+    for (const [index, cell] of cells.entries()) {
+      const width = this.width * columnShare(index, cells.length);
+      const x = this.rtl ? PAGE_MARGIN + this.width - start - width : PAGE_MARGIN + start;
+      this.draw(cell, x + CELL_PADDING, width - CELL_PADDING * 2, style, textY);
+      start += width;
+    }
     this.y += LINE_HEIGHT;
     this.pdf
       .moveTo(PAGE_MARGIN, this.y)
@@ -84,7 +92,7 @@ class ReportPage {
   }
 }
 
-const figureText = ({ value, suffix }: ReportFigure) =>
+const figureText = ({ value, suffix }: ReportValue) =>
   value === null ? NO_VALUE : `${String(value)}${suffix}`;
 
 function drawTable(page: ReportPage, { title, columns, rows }: ReportTable): void {
@@ -92,8 +100,8 @@ function drawTable(page: ReportPage, { title, columns, rows }: ReportTable): voi
   // A heading never stays alone at the bottom of a page.
   page.ensureRoom(SECTION_SIZE * 2 + LINE_HEIGHT * 2);
   page.line(title, { size: SECTION_SIZE, weight: 'bold' });
-  page.row(...columns, { weight: 'bold', filled: true });
-  for (const row of rows) page.row(row.label, figureText(row));
+  page.row(columns, { weight: 'bold', filled: true });
+  for (const { label, values } of rows) page.row([label, ...values.map(figureText)]);
 }
 
 export function writeReportPdf(report: ReportDocument): NodeJS.ReadableStream {
@@ -109,7 +117,7 @@ export function writeReportPdf(report: ReportDocument): NodeJS.ReadableStream {
   for (const { label, value } of report.details)
     page.line(`${label}: ${value}`, { color: COLORS.muted });
   page.space(SECTION_GAP);
-  for (const figure of report.figures) page.row(figure.label, figureText(figure));
+  for (const figure of report.figures) page.row([figure.label, figureText(figure)]);
   for (const table of report.tables) drawTable(page, table);
   pdf.end();
   return pdf;

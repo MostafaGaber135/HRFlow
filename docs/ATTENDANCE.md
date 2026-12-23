@@ -67,3 +67,5 @@ it.
 - Absence rate: days absent ÷ the same days. What is left is leave.
 - Today counts only once the working day is over.
 - People who were invited and have not set a password yet are not counted.
+- The department summary counts, for each department in the viewer's scope: its active people, their attendance rate,
+  late arrivals, and the finished working days they spent on approved leave.

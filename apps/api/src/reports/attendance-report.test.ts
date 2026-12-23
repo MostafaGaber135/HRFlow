@@ -62,6 +62,10 @@ describe('buildAttendanceReport', () => {
       ['it', 1],
       [null, 1],
     ]);
+    expect([...report.summaryByDepartment]).toEqual([
+      ['it', { people: 2, attendanceRate: 50, lateArrivals: 1, leaveDays: 1 }],
+      [null, { people: 1, attendanceRate: 50, lateArrivals: 1, leaveDays: 0 }],
+    ]);
   });
 
   it('BUG-D1 does not schedule people before tracking started, or count days outside the calendar', () => {

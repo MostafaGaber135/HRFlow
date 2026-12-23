@@ -1,5 +1,5 @@
 // Screen 14, Reports (rp.view), of the company or of the viewer's direct reports: four headline figures, the daily attendance trend and late arrivals by department,
-// as charts or tables, for the chosen period and department; then leave balances and the upcoming holidays.
+// as charts or tables, for the chosen period and department; then the department summary, leave balances and the upcoming holidays.
 // A section shows only to those the API serves it to (REPORT_ACCESS in packages/shared).
 import { DEFAULT_REPORT_RANGE, type AttendanceReport } from '@hrflow/shared';
 import { ChartNoAxesColumn, Check, Clock, Users, X } from 'lucide-react';
@@ -13,6 +13,7 @@ import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCanOpenReport } from '@/features/authorization/can';
 import { ALL_DEPARTMENTS, useAttendanceReport, type ReportFilters } from '../api/reports-api';
+import { DepartmentSummaryCard } from '../components/department-summary-card';
 import { ExportButtons } from '../components/export-buttons';
 import { LeaveBalancesCard } from '../components/leave-balances-card';
 import { LateBars } from '../components/late-bars';
@@ -101,6 +102,24 @@ function ReportDetails({ report, view }: { report: AttendanceReport; view: Repor
   );
 }
 
+function ReportSections({ report, view }: { report: AttendanceReport; view: ReportView }) {
+  const { t } = useTranslation('reports');
+  return (
+    <>
+      <Headlines report={report} />
+      {report.daysOffWorked > 0 ? (
+        <p className="m-0 text-body-sm text-ink-muted">
+          {t('daysOffWorked', { count: report.daysOffWorked })}
+        </p>
+      ) : null}
+      <ReportDetails report={report} view={view} />
+      {report.departmentSummary.length > 0 ? (
+        <DepartmentSummaryCard rows={report.departmentSummary} />
+      ) : null}
+    </>
+  );
+}
+
 function ReportBody({
   query,
   view,
@@ -128,17 +147,7 @@ function ReportBody({
       </Card>
     );
   if (query.data.people === 0) return <NoReports />;
-  return (
-    <>
-      <Headlines report={query.data} />
-      {query.data.daysOffWorked > 0 ? (
-        <p className="m-0 text-body-sm text-ink-muted">
-          {t('daysOffWorked', { count: query.data.daysOffWorked })}
-        </p>
-      ) : null}
-      <ReportDetails report={query.data} view={view} />
-    </>
-  );
+  return <ReportSections report={query.data} view={view} />;
 }
 
 export function ReportsPage() {

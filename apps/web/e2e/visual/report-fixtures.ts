@@ -23,6 +23,18 @@ const DEPARTMENTS = Object.keys(DEFAULT_DEPARTMENTS).map((code) => ({
 /** The prototype lists departments in this order; its stable sort keeps it between equal counts. */
 const PROTOTYPE_ORDER = ['it', 'sales', 'cs', 'ops', 'hr', 'fin'];
 
+const sampleSummary = (
+  attendanceRate: number,
+  late: AttendanceReport['lateByDepartment'],
+): AttendanceReport['departmentSummary'] =>
+  DEPARTMENTS.map(({ id, name }, index) => ({
+    department: { id, name },
+    people: index + 1,
+    attendanceRate,
+    lateArrivals: late.find((row) => row.department?.id === id)?.count ?? 0,
+    leaveDays: index,
+  }));
+
 export function sampleReport(days: number): AttendanceReport {
   const from = new Date(Date.parse(DEMO_TODAY) - (days - 1) * MILLISECONDS_PER_DAY)
     .toISOString()
@@ -56,5 +68,6 @@ export function sampleReport(days: number): AttendanceReport {
     daysOffWorked: 0,
     trend,
     lateByDepartment,
+    departmentSummary: sampleSummary(attendanceRate, lateByDepartment),
   };
 }

@@ -54,8 +54,21 @@ export const attendanceReportSchema = z.object({
   lateByDepartment: z.array(
     z.object({ department: departmentSchema.nullable(), count: z.number().int().min(0) }),
   ),
+  /** One row per department with somebody in the scope and filter, in the company's order; people without one last. */
+  departmentSummary: z.array(
+    z.object({
+      department: departmentSchema.nullable(),
+      people: z.number().int().min(1),
+      /** Null when nobody there was tracked in the period yet. */
+      attendanceRate: percentSchema.nullable(),
+      lateArrivals: z.number().int().min(0),
+      /** Finished working days spent on approved leave, over all its people. */
+      leaveDays: z.number().int().min(0),
+    }),
+  ),
 });
 export type AttendanceReport = z.infer<typeof attendanceReportSchema>;
+export type DepartmentReportRow = AttendanceReport['departmentSummary'][number];
 
 /** Leave balances report: one row per active employee for the current leave year (rp.view; export needs rp.export). */
 export const leaveBalanceReportQuerySchema = z.object({
