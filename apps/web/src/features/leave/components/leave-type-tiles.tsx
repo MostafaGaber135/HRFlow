@@ -7,6 +7,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { dayCountText } from '@/components/hr/day-count';
 import { Icon } from '@/components/ui/icon';
 import { formatIsoDate } from '@/lib/calendar-format';
+import { RequiredMark } from '@/components/ui/required-legend';
 import { cn } from '@/lib/cn';
 import { annualStartFor, balanceFor, type PickedPeriod } from '../hooks/leave-period';
 
@@ -72,7 +73,10 @@ export function LeaveTypeTiles(props: LeaveTypeTilesProps) {
   const { t } = useTranslation('leave');
   return (
     <div role="group" aria-label={t('type')} className="grid gap-1.5">
-      <span className="text-label">{t('type')}</span>
+      <span className="flex text-label">
+        {t('type')}
+        <RequiredMark />
+      </span>
       <div className="grid grid-cols-4 gap-3 max-phone:grid-cols-2">
         {LEAVE_TYPE_KEYS.map((type) => (
           <TypeTile key={type} type={type} {...props} />

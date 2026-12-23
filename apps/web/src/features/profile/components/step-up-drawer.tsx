@@ -83,24 +83,28 @@ export function useStepUpRequest<Values extends PasswordOnly>(
 interface PasswordFieldProps<Values extends PasswordOnly> {
   form: UseFormReturn<Values>;
   message: string;
+  /** "new-password" keeps a password manager from filling the box, and the one before it, by itself. */
+  autoComplete?: 'current-password' | 'new-password';
 }
 
 export function CurrentPasswordField<Values extends PasswordOnly>({
   form,
   message,
+  autoComplete = 'current-password',
 }: PasswordFieldProps<Values>) {
   const { t } = useTranslation('profile');
   const typed = form as unknown as UseFormReturn<PasswordOnly>;
   return (
     <Field
       label={t('currentPassword')}
+      required
       error={fieldMessage(typed.formState.errors.currentPassword, message)}
     >
       {(control) => (
         <PasswordInput
           {...control}
           {...typed.register('currentPassword')}
-          autoComplete="current-password"
+          autoComplete={autoComplete}
         />
       )}
     </Field>

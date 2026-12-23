@@ -31,7 +31,7 @@ describe('BUG-B2 the wait in a "too many" message', () => {
 
   it('BUG-B2 adds nothing to other failures', () => {
     const wrong = new ApiRequestError(401, 'INVALID_CREDENTIALS');
-    expect(textFor('en', wrong)).toBe('Email or password is incorrect.');
+    expect(textFor('en', wrong)).toBe('Email or password is incorrect');
     expect(textFor('en', new Error('x'))).toBe('Something went wrong. Try again.');
   });
 });

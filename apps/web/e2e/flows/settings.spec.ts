@@ -81,8 +81,8 @@ test('refuses an end time before the start and a policy that is not a number', a
   await expect(page.getByRole('textbox', { name: 'End time' })).toHaveValue('08:00 AM');
   await page.getByLabel('Persons with disabilities').fill('');
   await save(page);
-  await expect(page.getByText('The end time must be after the start time.')).toBeVisible();
-  await expect(page.getByText('Enter a whole number in the allowed range.')).toBeVisible();
+  await expect(page.getByText('The end time must be after the start time')).toBeVisible();
+  await expect(page.getByText('Enter a whole number in the allowed range')).toBeVisible();
   expect(saves).toHaveLength(0);
 });
 

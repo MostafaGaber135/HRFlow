@@ -15,6 +15,7 @@ import { ProrationNote } from '@/components/hr/proration-note';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
+import { RequiredLegend } from '@/components/ui/required-legend';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
@@ -117,7 +118,7 @@ function YearField({ form, years }: { form: AdjustFormState; years: readonly num
       control={form.control}
       name="year"
       render={({ field }) => (
-        <Field label={t('account.year')}>
+        <Field label={t('account.year')} required>
           {(control) => (
             <Select
               {...control}
@@ -139,6 +140,7 @@ function DaysField({ form }: { form: AdjustFormState }) {
   return (
     <Field
       label={t('account.days')}
+      required
       help={t('account.daysHelp')}
       error={form.formState.errors.days && t('account.daysInvalid')}
     >
@@ -161,11 +163,16 @@ function AdjustForm({ employeeId, account }: { employeeId: string; account: Leav
   const { errors } = form.formState;
   return (
     <form noValidate className="grid gap-3" onSubmit={(event) => void submit(event)}>
+      <RequiredLegend />
       <div className="grid grid-cols-2 gap-4">
         <YearField form={form} years={years} />
         <DaysField form={form} />
       </div>
-      <Field label={t('account.reason')} error={errors.reason && t('account.reasonRequired')}>
+      <Field
+        label={t('account.reason')}
+        required
+        error={errors.reason && t('account.reasonRequired')}
+      >
         {(control) => (
           <Textarea
             {...control}

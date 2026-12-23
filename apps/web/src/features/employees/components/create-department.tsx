@@ -7,15 +7,34 @@ import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { useCan } from '@/features/authorization/can';
 import { useAddDepartment } from '@/features/settings/api/departments-api';
+import type { DepartmentInput } from '@hrflow/shared';
 import { DepartmentNameFields } from '@/features/settings/components/department-name-fields';
 import { useErrorText } from '@/lib/use-error-text';
 
-export function CreateDepartment({ onCreated }: { onCreated: (id: string) => void }) {
-  const { t } = useTranslation(['common', 'errors']);
+/** Adding a department from a form's list (co.set); the new one is handed back to be picked. */
+export function useCreateDepartment() {
+  const { t } = useTranslation('common');
   const errorText = useErrorText();
   const allowed = useCan('co.set');
-  const [open, setOpen] = useState(false);
   const add = useAddDepartment();
+  const create = (names: DepartmentInput, onCreated: (id: string) => void) => {
+    // Awaited rather than per-call callbacks: once the list has the new department, what asked for it may be gone,
+    // and React Query skips the callbacks of a component that is no longer on screen.
+    add.mutateAsync(names).then(
+      (department) => {
+        notify.success(t('departmentCreated'));
+        onCreated(department.id);
+      },
+      (error: unknown) => notify.danger(errorText(error)),
+    );
+  };
+  return { allowed, create, pending: add.isPending };
+}
+
+export function CreateDepartment({ onCreated }: { onCreated: (id: string) => void }) {
+  const { t } = useTranslation('common');
+  const { allowed, create, pending } = useCreateDepartment();
+  const [open, setOpen] = useState(false);
   if (!allowed) return null;
   if (!open)
     return (
@@ -33,17 +52,9 @@ export function CreateDepartment({ onCreated }: { onCreated: (id: string) => voi
   return (
     <DepartmentNameFields
       saveLabel={t('createDepartment')}
-      pending={add.isPending}
+      pending={pending}
       onSave={(names) => {
-        // Awaited rather than per-call callbacks: once the list has the new department this empty state is gone,
-        // and React Query skips the callbacks of a component that is no longer on screen.
-        add.mutateAsync(names).then(
-          (department) => {
-            notify.success(t('departmentCreated'));
-            onCreated(department.id);
-          },
-          (error: unknown) => notify.danger(errorText(error)),
-        );
+        create(names, onCreated);
       }}
     />
   );

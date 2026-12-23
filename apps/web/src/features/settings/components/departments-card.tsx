@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { RequiredLegend } from '@/components/ui/required-legend';
 import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
 import { useErrorText } from '@/lib/use-error-text';
@@ -122,7 +123,8 @@ function DepartmentItem({ row }: { row: DepartmentRow }) {
       <span className="grid min-w-0 flex-1">
         <b className="truncate text-ui font-medium">{name}</b>
         <small className="truncate text-caption text-ink-muted">
-          {locale === 'ar' ? row.name.en : row.name.ar} ·{' '}
+          {/* Its own direction, or an Arabic name lands between the count and "people" (BUG-C6). */}
+          <bdi>{locale === 'ar' ? row.name.en : row.name.ar}</bdi> ·{' '}
           {t('departmentPeople', { count: row.employees })}
         </small>
       </span>
@@ -193,6 +195,7 @@ export function DepartmentsCard() {
           {t('departmentsError')}
         </p>
       ) : null}
+      <RequiredLegend />
       <AddDepartment />
     </SettingsCard>
   );

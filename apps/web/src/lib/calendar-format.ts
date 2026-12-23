@@ -45,6 +45,7 @@ const MONTHS_EN = [
   'November',
   'December',
 ];
+export const MONTHS: Record<Locale, readonly string[]> = { ar: MONTHS_AR, en: MONTHS_EN };
 /** Full weekday names, Sunday first. */
 export const WEEKDAYS: Record<Locale, readonly string[]> = {
   ar: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],

@@ -101,8 +101,8 @@ test('adding validates the drawer, then sends the form and confirms', async ({ p
   const drawer = page.getByRole('dialog', { name: 'Add and invite employee' });
   await drawer.getByRole('textbox', { name: 'Email' }).fill('not-an-email');
   await drawer.getByRole('button', { name: 'Add and send invite' }).click();
-  await expect(drawer.getByText('Enter a name.')).toBeVisible();
-  await expect(drawer.getByText('Enter a valid email address.')).toBeVisible();
+  await expect(drawer.getByText('Enter a name')).toBeVisible();
+  await expect(drawer.getByText('Enter a valid email address')).toBeVisible();
   expect(sent).toEqual([]);
 
   await drawer.getByRole('textbox', { name: 'Full name (Arabic)' }).fill('منى إبراهيم');
@@ -298,7 +298,7 @@ test('your own row offers no Deactivate, and the drawer locks your role and acti
 
   const drawer = page.getByRole('dialog', { name: 'Edit employee' });
   await expect(listField(drawer, 'Role')).toBeDisabled();
-  await expect(drawer.getByText('You can’t change your own role.')).toBeVisible();
+  await expect(drawer.getByText('You can’t change your own role')).toBeVisible();
   await expect(drawer.getByRole('switch')).toBeDisabled();
   // 9d-B0: your own address changes on the profile page only.
   await expect(drawer.getByRole('textbox', { name: 'Email' })).toHaveAttribute('readonly', '');

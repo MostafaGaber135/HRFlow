@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/hr/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
+import { RequiredLegend } from '@/components/ui/required-legend';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AuditLink } from '@/features/audit/components/audit-link';
 import { useCan } from '@/features/authorization/can';
@@ -43,6 +44,7 @@ function SettingsFormView({ settings }: { settings: CompanySettings }) {
           }
         />
         <div className="grid content-start gap-5 max-phone:gap-3.5 [&>*]:min-w-0">
+          <RequiredLegend />
           {settings.workplace ? (
             <>
               <WorkingHoursCard form={form} />

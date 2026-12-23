@@ -7,7 +7,7 @@ import { AHMED_LEAVE } from '../visual/attendance-fixtures';
 import { AHMED_BALANCES, sampleHolidays } from '../visual/holiday-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp, type Mode } from '../visual/screen-steps';
-import { pick } from './pick';
+import { pickDate } from './pick';
 
 const EN_LIGHT = { locale: 'en', theme: 'light', reference: 'prototype' } as const;
 const AR_LIGHT = { ...EN_LIGHT, locale: 'ar' } as const;
@@ -52,13 +52,6 @@ async function openCalendar(page: Page): Promise<Sent> {
   await page.goto('/admin/settings');
   await page.getByRole('list', { name: 'Holidays in 2026' }).waitFor();
   return sent;
-}
-
-async function pickDate(page: Page, label: string, [day, month, year]: [number, number, number]) {
-  const part = (name: string) => page.getByRole('combobox', { name: `${label}: ${name}` });
-  await pick(page, part('year'), String(year));
-  await pick(page, part('month'), String(month).padStart(2, '0'));
-  await pick(page, part('day'), String(day).padStart(2, '0'));
 }
 
 test('the calendar lists the year and moves between years', async ({ page }) => {
@@ -109,7 +102,7 @@ test('refuses a holiday without an Arabic name before sending', async ({ page })
   const sent = await openCalendar(page);
   await pickDate(page, 'First day', [20, 12, 2026]);
   await page.getByRole('button', { name: 'Add holiday' }).click();
-  await expect(page.getByText('Enter the Arabic name.')).toBeVisible();
+  await expect(page.getByText('Enter the Arabic name')).toBeVisible();
   expect(sent.added).toEqual([]);
 });
 

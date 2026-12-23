@@ -121,7 +121,9 @@ describe('BUG-F3 a manager sees only direct reports in GET /employees', () => {
   it('BUG-F3 without addresses or numbers, also when searching by address', async () => {
     const list = await get<EmployeeList>(manager, '/employees');
     expect(list).toMatchObject({ total: 1, companyTotal: 1 });
-    expect(list.items).toMatchObject([{ id: report.id, email: null, phone: null }]);
+    expect(list.items).toMatchObject([
+      { id: report.id, email: null, phone: null, employeeNumber: null },
+    ]);
     const { email } = await rowOf(report.id);
     const found = await get<EmployeeList>(
       manager,
@@ -135,7 +137,9 @@ describe('BUG-F3 a manager sees only direct reports in GET /employees', () => {
   it('BUG-F3 an admin still sees everyone with both', async () => {
     const list = await get<EmployeeList>(admin, '/employees');
     expect(list.items.length).toBeGreaterThan(3);
-    expect(list.items.find((row) => row.id === report.id)?.phone).not.toBeNull();
+    const row = list.items.find(({ id }) => id === report.id);
+    expect(row?.phone).not.toBeNull();
+    expect(row?.employeeNumber).toMatch(/^EMP-\d{4,}$/);
     const options = await get<EmployeeFormOptions>(admin, '/employees/form-options');
     expect(options.managers.map(({ id }) => id)).toContain(manager.id);
   });

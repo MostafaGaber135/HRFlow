@@ -2,6 +2,7 @@
 import { useId, type BaseSyntheticEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { RequiredLegend } from '@/components/ui/required-legend';
 import { Drawer } from '@/components/ui/drawer';
 
 interface FormDrawerProps {
@@ -43,6 +44,7 @@ export function FormDrawer(props: FormDrawerProps) {
         className="grid gap-4"
         onSubmit={(event) => void onSubmit(event)}
       >
+        <RequiredLegend />
         {children}
       </form>
     </Drawer>

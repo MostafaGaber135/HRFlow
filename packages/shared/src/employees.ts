@@ -28,6 +28,8 @@ export const employeeRowSchema = z.object({
   /** The address and the number are null for viewers without pp.edit. */
   email: z.string().nullable(),
   phone: z.string().nullable(),
+  /** "EMP-0007", for looking a person up; null for viewers without pp.edit, like the address. */
+  employeeNumber: z.string().nullable(),
   /** Their line manager, who approves their leave and sees their attendance. */
   manager: z.object({ id: z.uuid(), name: bilingualSchema }).nullable(),
   department: z.object({ id: z.uuid(), name: bilingualSchema }).nullable(),

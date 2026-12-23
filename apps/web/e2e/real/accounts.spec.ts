@@ -22,7 +22,7 @@ async function expectRefused(page: Page, { email, password }: Account): Promise<
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByText('Email or password is incorrect.')).toBeVisible();
+  await expect(page.getByText('Email or password is incorrect')).toBeVisible();
 }
 
 test('sign-up ends with a welcome, and a forgotten password ends the open sessions', async ({

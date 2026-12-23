@@ -21,7 +21,7 @@ export function SignUpPage() {
       />
     );
   return (
-    <AuthLayout title={t('getStarted')} subtitle={t('signUpSubtitle')}>
+    <AuthLayout title={t('getStarted')} subtitle={t('signUpSubtitle')} hasRequired>
       <AuthTabs active="sign-up" />
       <SignUpForm state={state} />
     </AuthLayout>

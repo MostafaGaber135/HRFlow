@@ -62,6 +62,7 @@ function EmailStep({ state, readOnly }: { state: Flow['emailForm']; readOnly: bo
       <Field
         className="gap-(--auth-label-gap)"
         label={t('email')}
+        required
         error={fieldMessage(state.form.formState.errors.email, state.messages.email)}
       >
         {(control) => (
@@ -168,12 +169,17 @@ function PasswordByCodeFlow({ path, initialEmail, inviteToken }: FlowProps) {
     );
   if (step.name === 'password')
     return (
-      <AuthLayout title={t(copy.passwordTitle)} subtitle={t(copy.passwordSubtitle)} keepSubtitle>
+      <AuthLayout
+        title={t(copy.passwordTitle)}
+        subtitle={t(copy.passwordSubtitle)}
+        keepSubtitle
+        hasRequired
+      >
         <PasswordStep state={flow.passwordForm} />
       </AuthLayout>
     );
   return (
-    <AuthLayout title={t(copy.title)} subtitle={t(copy.subtitle)} keepSubtitle>
+    <AuthLayout title={t(copy.title)} subtitle={t(copy.subtitle)} keepSubtitle hasRequired>
       <EmailStep state={flow.emailForm} readOnly={inviteToken !== undefined} />
     </AuthLayout>
   );

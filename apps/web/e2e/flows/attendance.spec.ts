@@ -75,7 +75,7 @@ test('the server has the last word: a refused check-in shows its reason', async 
   });
   await page.goto('/home');
   await checkInButton(page).click();
-  await expect(page.getByText('Move closer to the office to check in.')).toBeVisible();
+  await expect(page.getByText('Move closer to the office to check in')).toBeVisible();
   await expect(checkInButton(page)).toBeVisible();
 });
 

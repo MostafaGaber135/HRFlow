@@ -61,7 +61,8 @@ export function DepartmentNameFields(props: DepartmentNameFieldsProps) {
     >
       <Input
         aria-label={t('departmentNameAr')}
-        placeholder={t('departmentNameAr')}
+        aria-required
+        placeholder={t('requiredPlaceholder', { label: t('departmentNameAr') })}
         value={names.nameAr}
         onChange={set('nameAr')}
       />

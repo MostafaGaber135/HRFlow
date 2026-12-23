@@ -1,4 +1,4 @@
-// The employees table from the prototype's `empBody`: person (avatar, name, email), department, role and
+// The employees table from the prototype's `empBody`: person (avatar, name, employee number, email), department, role and
 // status badges, hire date and a row menu; plus the skeleton, empty and error states and the "N of M" footer.
 import type { EmployeeList, EmployeeRow } from '@hrflow/shared';
 import { Crown, Plus, RotateCw, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
@@ -98,7 +98,14 @@ function EmployeeTableRow({ employee, actions }: { employee: EmployeeRow; action
         <span className="flex items-center gap-2.5">
           <Avatar name={name} seed={employee.id} />
           <span className="grid leading-[1.35]">
-            <b>{name}</b>
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <b>{name}</b>
+              {employee.employeeNumber ? (
+                <small className="text-(length:--text-caption) text-ink-muted tabular-nums">
+                  <Ltr>{employee.employeeNumber}</Ltr>
+                </small>
+              ) : null}
+            </span>
             {employee.email ? (
               <small className="text-start text-(length:--text-caption) text-ink-muted">
                 <Ltr>{employee.email}</Ltr>

@@ -9,6 +9,7 @@ import { DateInput } from '@/components/ui/date-input';
 import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
+import { RequiredLegend } from '@/components/ui/required-legend';
 import { Select } from '@/components/ui/select';
 import { useUnsavedChanges } from '@/features/unsaved-changes/use-unsaved-changes';
 
@@ -54,7 +55,11 @@ function FromField({ draft, problem, set, range }: PartProps & { range: boolean 
   const { t } = useTranslation('settings');
   const label = range ? t('holidays.from') : t('holidays.date');
   return (
-    <Field label={label} error={problem === 'date' ? t('holidays.errors.date') : undefined}>
+    <Field
+      label={label}
+      required
+      error={problem === 'date' ? t('holidays.errors.date') : undefined}
+    >
       {(control) => (
         <DateInput
           {...control}
@@ -93,14 +98,15 @@ interface TextFieldProps {
   label: string;
   value: string;
   dir: 'rtl' | 'ltr';
+  required?: boolean;
   help?: string;
   error?: string;
   onChange: (value: string) => void;
 }
 
-function TextField({ label, value, dir, help, error, onChange }: TextFieldProps) {
+function TextField({ label, value, dir, required, help, error, onChange }: TextFieldProps) {
   return (
-    <Field label={label} help={help} error={error}>
+    <Field label={label} required={required} help={help} error={error}>
       {(control) => (
         <Input
           {...control}
@@ -121,6 +127,7 @@ function NameFields({ draft, problem, set }: PartProps) {
     <>
       <TextField
         label={t('holidays.nameAr')}
+        required
         dir="rtl"
         value={draft.nameAr}
         error={problem === 'nameAr' ? t('holidays.errors.nameAr') : undefined}
@@ -207,6 +214,7 @@ export function HolidayFields(props: HolidayFieldsProps) {
         if (!problemOf(draft)) props.onSave(draft);
       }}
     >
+      <RequiredLegend className="col-span-full" />
       <FromField draft={draft} range={props.range} problem={problem} set={set} />
       {props.range ? <ToField draft={draft} problem={problem} set={set} /> : null}
       <NameFields draft={draft} problem={problem} set={set} />

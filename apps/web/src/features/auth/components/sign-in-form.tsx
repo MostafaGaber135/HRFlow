@@ -48,6 +48,7 @@ function EmailField({ state }: { state: SignInFormState }) {
     <Field
       className="gap-(--auth-label-gap)"
       label={t('email')}
+      required
       error={fieldMessage(errors.email, state.messages.email)}
     >
       {(control) => (
@@ -74,6 +75,7 @@ function CredentialFields({ state }: { state: SignInFormState }) {
       <Field
         className="gap-(--auth-label-gap)"
         label={t('password')}
+        required
         labelAction={
           <Link to="/forgot-password" className={LINK_CLASS}>
             {t('forgotPassword')}

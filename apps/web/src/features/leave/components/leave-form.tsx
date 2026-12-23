@@ -11,6 +11,7 @@ import { DateInput } from '@/components/ui/date-input';
 import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 import { Textarea } from '@/components/ui/input';
+import { RequiredLegend } from '@/components/ui/required-legend';
 import { Note } from '@/components/ui/note';
 import { useHolidayNames, type HolidayNames } from '@/features/holidays/api/holidays-api';
 import {
@@ -45,7 +46,7 @@ interface PeriodEndProps {
 function PeriodEnd({ label, value, onChange, type, options, holidayNames }: PeriodEndProps) {
   const { locale } = useLocale();
   return (
-    <Field label={label}>
+    <Field label={label} required>
       {(control) => (
         <DateInput
           {...control}
@@ -167,6 +168,7 @@ function FormFields({ form, options }: LeaveFormProps) {
   const holidayNames = useHolidayNames([thisYear, thisYear + 1]);
   return (
     <CardBody className="grid gap-4">
+      <RequiredLegend />
       <FormServiceStartNote options={options} />
       <LeaveTypeTiles
         value={form.type}
@@ -176,7 +178,7 @@ function FormFields({ form, options }: LeaveFormProps) {
       />
       <TypeRules type={form.type} options={options} />
       <PeriodField form={form} options={options} holidayNames={holidayNames} />
-      <Field label={t('reason')} error={form.reasonError}>
+      <Field label={t('reason')} required error={form.reasonError}>
         {(control) => (
           <Textarea
             {...control}

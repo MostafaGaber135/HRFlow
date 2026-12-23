@@ -1,7 +1,7 @@
 // A one-choice list with a search box (ARIA combobox + listbox), on Radix Popover: opens 6px below the field at its
 // width (or wider), scrolls, and opens upwards when there is no room below. Arrow keys, Page Up/Down, Enter to pick,
 // Escape to close; the search matches Arabic and English alike (hamza, taa marbuta and diacritics are ignored).
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search } from 'lucide-react';
 import { Popover as RadixPopover } from 'radix-ui';
 import {
   useEffect,
@@ -61,6 +61,8 @@ export interface ComboboxProps {
   emptyText: string;
   /** Under the empty text when the list itself is empty, e.g. "Create department". */
   emptyAction?: ReactNode;
+  /** When nothing matches the typed words: a row that makes them a new option, e.g. "Create 'Quality'". */
+  create?: { label: (text: string) => string; onCreate: (text: string) => void };
   placeholder?: string;
   /** What the closed field shows; the chosen option's label by default. */
   renderValue?: (option: ComboboxOption | undefined) => ReactNode;
@@ -72,6 +74,7 @@ export interface ComboboxProps {
   'aria-label'?: string;
   'aria-invalid'?: true | undefined;
   'aria-describedby'?: string | undefined;
+  'aria-required'?: true | undefined;
 }
 
 type ActiveRow = ReturnType<typeof useActiveRow>;
@@ -197,11 +200,21 @@ interface ListProps {
   close: () => void;
 }
 
+const CREATE = '\u0000create';
+
+/** The options that match, or the "Create …" row when none does. */
+function shownOptions({ options, create }: ComboboxProps, query: string) {
+  const found = filterOptions(options, query);
+  const text = query.trim();
+  if (found.length > 0 || !text || !create) return found;
+  return [{ value: CREATE, label: create.label(text), leading: <Plus aria-hidden="true" /> }];
+}
+
 function useComboboxList(props: ComboboxProps, close: () => void) {
-  const { options, value, onValueChange } = props;
+  const { value, onValueChange, create } = props;
   const listId = useId();
   const [query, setQuery] = useState('');
-  const shown = useMemo(() => filterOptions(options, query), [options, query]);
+  const shown = useMemo(() => shownOptions(props, query), [props, query]);
   const rows = useActiveRow(
     shown.length,
     Math.max(
@@ -212,7 +225,8 @@ function useComboboxList(props: ComboboxProps, close: () => void) {
   const optionId = (index: number) => `${listId}-${String(index)}`;
   const pick = (option: ComboboxOption | undefined) => {
     if (!option) return;
-    onValueChange(option.value);
+    if (option.value === CREATE) create?.onCreate(query.trim());
+    else onValueChange(option.value);
     close();
   };
   const onKeyDown = listKeys(rows, () => {
@@ -287,6 +301,7 @@ function ComboboxTrigger({ props }: { props: ComboboxProps }) {
       aria-label={props['aria-label']}
       aria-invalid={props['aria-invalid']}
       aria-describedby={props['aria-describedby']}
+      aria-required={props['aria-required']}
       className={cn(
         controlClassName,
         'group flex h-10 cursor-pointer items-center justify-between gap-2 px-3 text-start disabled:opacity-70',

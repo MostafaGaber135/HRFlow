@@ -53,8 +53,8 @@ test('an empty form names what is missing and sends nothing', async ({ page }) =
   const sent = await recordWrites(page, { status: 201, body: {} });
   await page.goto('/leave/new');
   await submit(page);
-  await expect(page.getByText('Pick a start and end date.')).toBeVisible();
-  await expect(page.getByText('Please enter a reason.')).toBeVisible();
+  await expect(page.getByText('Pick a start and end date')).toBeVisible();
+  await expect(page.getByText('Please enter a reason')).toBeVisible();
   expect(sent).toHaveLength(0);
 });
 
@@ -81,9 +81,7 @@ test('the preview follows the dates and stops a request over the balance', async
   await day(page, '31 Dec 2026').click();
   await expect(page.getByText(/Choose fewer days or another leave type/)).toBeVisible();
   await submit(page);
-  await expect(
-    page.getByText('Not enough balance for this period.', { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText('Not enough balance for this period', { exact: true })).toBeVisible();
   expect(sent).toHaveLength(0);
 });
 
@@ -94,7 +92,7 @@ test('casual leave is at most two days at a time', async ({ page }) => {
   await page.getByRole('button', { name: /^Casual leave/ }).click();
   await fillRequest(page);
   await submit(page);
-  await expect(page.getByText('Casual leave is at most 2 days per request.')).toBeVisible();
+  await expect(page.getByText('Casual leave is at most 2 days per request')).toBeVisible();
   expect(sent).toHaveLength(0);
 });
 
@@ -113,7 +111,7 @@ test('submitting sends the form with its file, then opens the request', async ({
   });
   await expect(page.getByText('note.pdf')).toBeVisible();
   await submit(page);
-  await expect(page.getByText('Sent to Sara Ali for review.')).toBeVisible();
+  await expect(page.getByText('Sent to Sara Ali for review')).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/requests/${NOTARY}$`));
   expect(sent).toHaveLength(1);
   expect(sent[0]?.headers()['content-type']).toMatch(/^multipart\/form-data; boundary=/);
@@ -133,7 +131,7 @@ test('sick leave always needs a medical report', async ({ page }) => {
   await expect(page.getByText('Attachment (optional)')).toBeVisible();
   await page.getByRole('button', { name: /^Sick leave/ }).click();
   await expect(page.getByText('Attachment (required)')).toBeVisible();
-  await expect(page.getByText('Sick leave needs a medical report.')).toBeVisible();
+  await expect(page.getByText('Sick leave needs a medical report')).toBeVisible();
   await submit(page);
   await expect(page.getByRole('alert')).toContainText('needs a supporting document');
   expect(sent).toHaveLength(0);
@@ -151,10 +149,10 @@ test('a wrong or oversized file is refused before sending', async ({ page }) => 
   await page.goto('/leave/new');
   const input = page.locator('input[type=file]');
   await input.setInputFiles({ name: 'run.exe', mimeType: 'text/plain', buffer: Buffer.from('x') });
-  await expect(page.getByText('Choose a PDF, JPG or PNG file.')).toBeVisible();
+  await expect(page.getByText('Choose a PDF, JPG or PNG file')).toBeVisible();
   const buffer = Buffer.alloc(5 * MEGABYTE + 1);
   await input.setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer });
-  await expect(page.getByText('The file is larger than 5 MB.')).toBeVisible();
+  await expect(page.getByText('The file is larger than 5 MB')).toBeVisible();
 });
 
 test('the server has the last word: an overlap shows under the dates', async ({ page }) => {
@@ -163,7 +161,7 @@ test('the server has the last word: an overlap shows under the dates', async ({ 
   await page.goto('/leave/new');
   await fillRequest(page);
   await submit(page);
-  await expect(page.getByText('There is already a request on some of these days.')).toBeVisible();
+  await expect(page.getByText('There is already a request on some of these days')).toBeVisible();
   await expect(page).toHaveURL(/\/leave\/new$/);
 });
 
@@ -174,7 +172,7 @@ test('My requests filters by status and opens a request', async ({ page }) => {
   await page.getByRole('radio', { name: 'Pending' }).click();
   await expect(page.getByText('1 request', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'R-1051' }).click();
-  await expect(page.getByText('Waiting for review by Sara Ali.')).toBeVisible();
+  await expect(page.getByText('Waiting for review by Sara Ali')).toBeVisible();
   await page.getByRole('link', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/requests$/);
 });
@@ -274,7 +272,7 @@ test('BUG-E2 the form says before sending that nobody else can approve', async (
   await recordWrites(page, { status: 201, body: { ...approved, approver: null } });
   await page.goto('/leave/new');
   await expect(
-    page.getByText('There is no other approver, so your request is approved when you submit it.'),
+    page.getByText('There is no other approver, so your request is approved when you submit it'),
   ).toBeVisible();
   await expect(page.getByText(/Nobody else can approve your leave/)).toBeVisible();
   await fillRequest(page);

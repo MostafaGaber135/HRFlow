@@ -54,7 +54,7 @@ test('a new name shows everywhere at once, a wrong phone is refused', async ({ p
   await save.click();
   await expect(page.getByLabel('Mobile')).toHaveAttribute('aria-invalid', 'true');
   await expect(
-    page.getByText('Enter a valid mobile number for Egypt, like 010 01234567.'),
+    page.getByText('Enter a valid mobile number for Egypt, like 010 01234567'),
   ).toBeVisible();
   expect(changes).toEqual([]);
   await page.getByLabel('Mobile').fill('01100000009');
@@ -122,7 +122,7 @@ test('the phone error is in Arabic on the Arabic page', async ({ page }) => {
   await openProfileStep(page, 'page');
   await page.getByLabel('رقم الموبايل').fill('0220000001');
   await page.getByRole('button', { name: 'حفظ التغييرات' }).click();
-  await expect(page.getByText('أدخل رقم موبايل صحيحًا في مصر، مثل 010 01234567.')).toBeVisible();
+  await expect(page.getByText('أدخل رقم موبايل صحيحًا في مصر، مثل 010 01234567')).toBeVisible();
 });
 
 test('a picture is cropped here, uploaded, and can be removed', async ({ page }) => {
@@ -195,7 +195,7 @@ test('changing the password needs the current one and a code from the mailbox', 
   await expect(dialog).toContainText("We sent a 6-digit code to your account's email address");
   expect(changes.map(({ call }) => call)).toEqual(['POST /auth/step-up', 'POST /auth/step-up']);
   await typeCode(page, SAMPLE_CODE);
-  await expect(page.getByText('Your other devices were signed out.')).toBeVisible();
+  await expect(page.getByText('Your other devices were signed out')).toBeVisible();
   await expect(dialog).toHaveCount(0);
   expect(bodyOf(changes[2])).toMatchObject({
     currentPassword: 'my-current-password',
