@@ -39,6 +39,33 @@ test('the table view shows the figures of the chart', async ({ page }) => {
   await expect(page.getByRole('row', { name: /Operations\s*9/ })).toBeVisible();
 });
 
+test('9d-B6 the department summary lists every department with its figures', async ({ page }) => {
+  await openReports(page);
+  const table = page
+    .getByRole('table')
+    .filter({ has: page.getByRole('columnheader', { name: 'Leave days' }) });
+  await expect(page.getByText('Department summary')).toBeVisible();
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Department',
+    'Employees',
+    'Attendance rate',
+    'Late arrivals',
+    'Leave days',
+  ]);
+  await expect(table.getByRole('row')).toHaveCount(Object.keys(DEFAULT_DEPARTMENTS).length + 1);
+});
+
+test('BUG-D3 work on days off is named under the figures', async ({ page }) => {
+  await mockApi(page, 'admin');
+  await page.route('**/api/reports/attendance?*', (route) =>
+    route.fulfill({ json: { ...sampleReport(30), daysOffWorked: 3 } }),
+  );
+  await prepareApp(page, EN_LIGHT);
+  await page.goto('/reports');
+  await page.getByRole('group', { name: 'Attendance rate trend' }).waitFor();
+  await expect(page.getByText(/^3 check-ins on weekends or holidays/)).toBeVisible();
+});
+
 test('an export downloads the file for the filters on screen', async ({ page }) => {
   await openReports(page);
   await page.route(

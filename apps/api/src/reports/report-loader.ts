@@ -94,7 +94,7 @@ export async function loadAttendanceReport(
     loadFacts(db, period, departmentId, scope),
     db.user.count({ where: { ...COUNTED, ...scope } }),
   ]);
-  const { lateByDepartment, ...figures } = buildAttendanceReport(facts);
+  const { lateByDepartment, summaryByDepartment, ...figures } = buildAttendanceReport(facts);
   return {
     scope: scope.managerId ? 'team' : 'company',
     people,
@@ -107,5 +107,9 @@ export async function loadAttendanceReport(
     lateByDepartment: [...lateByDepartment]
       .map(([id, count]) => ({ department: departmentOf(id), count }))
       .sort((a, b) => b.count - a.count),
+    departmentSummary: [...departments, null].flatMap((department) => {
+      const row = summaryByDepartment.get(department?.id ?? null);
+      return row ? [{ department, ...row }] : [];
+    }),
   };
 }

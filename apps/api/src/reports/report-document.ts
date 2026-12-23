@@ -1,20 +1,24 @@
 // The report as labelled lines and tables in one language, shared by the PDF and Excel writers so both files
 // always say the same thing.
-import type { AttendanceReport, IsoDate } from '@hrflow/shared';
+import type { AttendanceReport, Bilingual, IsoDate } from '@hrflow/shared';
 
 export type ReportLocale = 'ar' | 'en';
 
-export interface ReportFigure {
-  label: string;
+export interface ReportValue {
   value: number | null;
   /** '%' or nothing. */
   suffix: string;
 }
 
+export interface ReportFigure extends ReportValue {
+  label: string;
+}
+
 export interface ReportTable {
   title: string;
-  columns: [string, string];
-  rows: ReportFigure[];
+  /** The label's heading, then one per value. */
+  columns: string[];
+  rows: { label: string; values: ReportValue[] }[];
 }
 
 export interface ReportDocument {
@@ -45,6 +49,8 @@ const LABELS = {
     rate: 'نسبة الحضور',
     lateByDepartment: 'التأخير حسب القسم',
     lateCount: 'عدد مرات التأخير',
+    summary: 'ملخص الأقسام',
+    summaryColumns: ['القسم', 'الموظفون', 'نسبة الحضور', 'مرات التأخير', 'أيام الإجازة'],
   },
   en: {
     title: 'Attendance report',
@@ -65,6 +71,8 @@ const LABELS = {
     rate: 'Attendance rate',
     lateByDepartment: 'Late arrivals by department',
     lateCount: 'Late arrivals',
+    summary: 'Department summary',
+    summaryColumns: ['Department', 'Employees', 'Attendance', 'Late arrivals', 'Leave days'],
   },
 } as const;
 
@@ -112,14 +120,28 @@ function figuresOf(report: AttendanceReport, locale: ReportLocale): ReportFigure
 
 function tablesOf(report: AttendanceReport, locale: ReportLocale): ReportTable[] {
   const labels = LABELS[locale];
+  const nameOf = (department: { name: Bilingual } | null) =>
+    department?.name[locale] ?? labels.noDepartment;
   return [
+    {
+      title: labels.summary,
+      columns: [...labels.summaryColumns],
+      rows: report.departmentSummary.map((row) => ({
+        label: nameOf(row.department),
+        values: [
+          { value: row.people, suffix: '' },
+          { value: row.attendanceRate, suffix: PERCENT },
+          { value: row.lateArrivals, suffix: '' },
+          { value: row.leaveDays, suffix: '' },
+        ],
+      })),
+    },
     {
       title: labels.lateByDepartment,
       columns: [labels.department, labels.lateCount],
       rows: report.lateByDepartment.map(({ department, count }) => ({
-        label: department?.name[locale] ?? labels.noDepartment,
-        value: count,
-        suffix: '',
+        label: nameOf(department),
+        values: [{ value: count, suffix: '' }],
       })),
     },
     {
@@ -127,8 +149,7 @@ function tablesOf(report: AttendanceReport, locale: ReportLocale): ReportTable[]
       columns: [labels.date, labels.rate],
       rows: [...report.trend].reverse().map(({ date, rate }) => ({
         label: formatReportDate(date, locale),
-        value: rate,
-        suffix: PERCENT,
+        values: [{ value: rate, suffix: PERCENT }],
       })),
     },
   ];

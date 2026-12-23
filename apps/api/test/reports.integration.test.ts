@@ -101,6 +101,27 @@ describe('attendance report', () => {
     expect(foreign.lateArrivals).toBe(0);
   });
 
+  it('9d-B6 sums up each department, and for a manager only their direct reports', async () => {
+    const everyone = await report();
+    expect(everyone.departmentSummary).toEqual([
+      expect.objectContaining({
+        department: expect.objectContaining({ id: departmentId }) as object,
+        people: 1,
+        attendanceRate: 100,
+        lateArrivals: 1,
+        leaveDays: 0,
+      }),
+      { department: null, people: 2, attendanceRate: 50, lateArrivals: 0, leaveDays: 0 },
+    ]);
+    const managerId = { managerId: manager.id };
+    await testApp.prisma.user.update({ where: { id: employee.id }, data: managerId });
+    const team = (await get(manager, `${PATH}?range=7`).expect(200)).body as AttendanceReport;
+    expect(team.departmentSummary.map((row) => [row.department?.id, row.people])).toEqual([
+      [departmentId, 1],
+    ]);
+    await testApp.prisma.user.update({ where: { id: employee.id }, data: { managerId: null } });
+  });
+
   it('refuses unknown ranges and people without rp.view', async () => {
     await get(adminOf(company), `${PATH}?range=365`).expect(400);
     await get(employee, PATH).expect(403);
