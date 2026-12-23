@@ -1,7 +1,9 @@
-// The office on a Leaflet map with its check-in circle drawn to scale; the circle follows `radiusMeters` live.
+// The office on a Leaflet map with its check-in circle drawn to scale; the circle follows `radiusMeters` live. A click
+// on the map picks a new place. Until there is one the map shows Cairo.
 // Tiles come from VITE_MAP_TILE_URL (OpenStreetMap by default). The map itself never mirrors in Arabic.
 import 'leaflet/dist/leaflet.css';
 import './geofence-map.css';
+import type { GeoPoint } from '@hrflow/shared';
 import type { LatLngExpression } from 'leaflet';
 import { useEffect } from 'react';
 import {
@@ -12,6 +14,7 @@ import {
   ScaleControl,
   TileLayer,
   useMap,
+  useMapEvents,
 } from 'react-leaflet';
 
 const TILE_URL: string =
@@ -24,6 +27,9 @@ const FAR_ZOOM = 15;
 const CLOSE_MAX_RADIUS = 110;
 const MIDDLE_MAX_RADIUS = 230;
 const CENTER_DOT_RADIUS = 9;
+/** Shown while the office is not placed: Cairo, with most of its districts in view. */
+const START_CENTER: LatLngExpression = [30.0444, 31.2357];
+const START_ZOOM = 11;
 const CIRCLE_STYLE = {
   color: 'var(--primary)',
   fillColor: 'var(--primary)',
@@ -39,10 +45,10 @@ const CENTER_STYLE = {
 };
 
 interface GeofenceMapProps {
-  latitude: number;
-  longitude: number;
+  office: GeoPoint | null;
   radiusMeters: number;
   label: string;
+  onPick: (point: GeoPoint) => void;
 }
 
 function zoomFor(radiusMeters: number): number {
@@ -63,9 +69,29 @@ function FollowOffice({
   return null;
 }
 
-export function GeofenceMap({ latitude, longitude, radiusMeters, label }: GeofenceMapProps) {
-  const center: LatLngExpression = [latitude, longitude];
-  const zoom = zoomFor(radiusMeters);
+/** Leaflet lets people pan past the date line; the point is brought back to −180…180. */
+function PickPlace({ onPick }: Pick<GeofenceMapProps, 'onPick'>) {
+  useMapEvents({
+    click: ({ latlng }) => {
+      const { lat, lng } = latlng.wrap();
+      onPick({ latitude: lat, longitude: lng });
+    },
+  });
+  return null;
+}
+
+function OfficeCircle({ office, radiusMeters }: { office: GeoPoint; radiusMeters: number }) {
+  const center: LatLngExpression = [office.latitude, office.longitude];
+  return (
+    <>
+      <Circle center={center} radius={radiusMeters} pathOptions={CIRCLE_STYLE} />
+      <CircleMarker center={center} radius={CENTER_DOT_RADIUS} pathOptions={CENTER_STYLE} />
+      <FollowOffice {...office} zoom={zoomFor(radiusMeters)} />
+    </>
+  );
+}
+
+export function GeofenceMap({ office, radiusMeters, label, onPick }: GeofenceMapProps) {
   return (
     <div
       role="region"
@@ -74,18 +100,17 @@ export function GeofenceMap({ latitude, longitude, radiusMeters, label }: Geofen
       className="isolate h-65 overflow-hidden rounded-lg border border-border"
     >
       <MapContainer
-        center={center}
-        zoom={zoom}
+        center={office ? [office.latitude, office.longitude] : START_CENTER}
+        zoom={office ? zoomFor(radiusMeters) : START_ZOOM}
         scrollWheelZoom={false}
         attributionControl={false}
-        className="size-full bg-muted! font-[inherit]!"
+        className="size-full cursor-crosshair! bg-muted! font-[inherit]!"
       >
         <TileLayer url={TILE_URL} attribution={TILE_CREDIT} />
         <AttributionControl prefix={false} />
         <ScaleControl imperial={false} />
-        <Circle center={center} radius={radiusMeters} pathOptions={CIRCLE_STYLE} />
-        <CircleMarker center={center} radius={CENTER_DOT_RADIUS} pathOptions={CENTER_STYLE} />
-        <FollowOffice latitude={latitude} longitude={longitude} zoom={zoom} />
+        <PickPlace onPick={onPick} />
+        {office ? <OfficeCircle office={office} radiusMeters={radiusMeters} /> : null}
       </MapContainer>
     </div>
   );

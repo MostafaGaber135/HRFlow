@@ -28,6 +28,7 @@ const WORKPLACE = {
   workEnd: '16:30',
   gracePeriodMinutes: 10,
   address: { ar: 'شارع النموذج', en: 'Sample Street' },
+  officeRestricted: true,
   office: { latitude: 30.0074, longitude: 31.4913 },
   radiusMeters: 200,
 };
@@ -67,6 +68,7 @@ describe('company settings', () => {
       workingWeekdays: [0, 1, 2, 3, 4],
       workStart: '09:00',
       gracePeriodMinutes: 15,
+      officeRestricted: true,
       office: null,
       radiusMeters: 150,
     });

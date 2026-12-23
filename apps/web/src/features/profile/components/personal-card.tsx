@@ -12,6 +12,7 @@ import { notify } from '@/components/ui/toast';
 import { fieldMessage } from '@/features/auth/field-message';
 import { useServerErrors } from '@/features/auth/hooks/use-server-errors';
 import { SettingsCard } from '@/features/settings/components/settings-card';
+import { useUnsavedChanges } from '@/features/unsaved-changes/use-unsaved-changes';
 import { useSaveProfile } from '../api/profile-api';
 import { PictureField } from './picture-field';
 import { needsArabicHint } from '@/lib/arabic-name';
@@ -36,6 +37,7 @@ function usePersonalForm(profile: Profile) {
       onError: showServerError,
     });
   });
+  useUnsavedChanges(form.formState.isDirty);
   return { form, submit, messages, saving: save.isPending };
 }
 

@@ -1,16 +1,15 @@
 // Watches the browser location to show "Inside office zone · 42 m" before checking in. Only a hint: the
 // server measures the distance again on check-in and decides.
-import { distanceMeters, type CheckInInput, type OfficeZone } from '@hrflow/shared';
+import { distanceMeters, type LocationFix, type OfficeZone } from '@hrflow/shared';
 import { useEffect, useState } from 'react';
-
-/** Where the browser says the person is; what a check-in sends. */
-export type LocationFix = Omit<CheckInInput, 'confirmDayOff'>;
 
 export type OfficeLocation =
   | { state: 'locating' }
   | { state: 'denied' }
   | { state: 'unavailable' }
-  | { state: 'located'; fix: LocationFix; distanceMeters: number | null; inside: boolean };
+  /** No office zone to compare with, so the browser is not asked where the person is. */
+  | { state: 'notNeeded' }
+  | { state: 'located'; fix: LocationFix; distanceMeters: number; inside: boolean };
 
 const SUPPORTED = typeof navigator !== 'undefined' && 'geolocation' in navigator;
 const WATCH_OPTIONS: PositionOptions = {
@@ -19,13 +18,12 @@ const WATCH_OPTIONS: PositionOptions = {
   timeout: 20_000,
 };
 
-function located(position: GeolocationPosition, office: OfficeZone | null): OfficeLocation {
+function located(position: GeolocationPosition, office: OfficeZone): OfficeLocation {
   const fix = {
     latitude: position.coords.latitude,
     longitude: position.coords.longitude,
     accuracyMeters: Math.max(1, Math.round(position.coords.accuracy)),
   };
-  if (!office) return { state: 'located', fix, distanceMeters: null, inside: true };
   const distance = distanceMeters(fix, office);
   return {
     state: 'located',
@@ -42,7 +40,7 @@ export function useOfficeLocation(
 ): OfficeLocation {
   const [location, setLocation] = useState<OfficeLocation>({ state: 'locating' });
   useEffect(() => {
-    if (!enabled || office === undefined || !SUPPORTED) return undefined;
+    if (!enabled || !office || !SUPPORTED) return undefined;
     const watchId = navigator.geolocation.watchPosition(
       (position) => {
         setLocation(located(position, office));
@@ -56,5 +54,6 @@ export function useOfficeLocation(
       navigator.geolocation.clearWatch(watchId);
     };
   }, [office, enabled]);
+  if (office === null) return { state: 'notNeeded' };
   return SUPPORTED ? location : { state: 'unavailable' };
 }

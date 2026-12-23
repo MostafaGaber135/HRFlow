@@ -95,6 +95,16 @@ test('adds a holiday of a few days with both names', async ({ page }) => {
   });
 });
 
+test('BUG-G3 a last day before the first day is an error and saves nothing', async ({ page }) => {
+  const sent = await openCalendar(page);
+  await pickDate(page, 'First day', [20, 12, 2026]);
+  await pickDate(page, 'Last day (optional)', [18, 12, 2026]);
+  await page.getByLabel('Arabic name').fill('إجازة');
+  await page.getByRole('button', { name: 'Add holiday' }).click();
+  await expect(page.getByText(/The last day must be on or after the first day/)).toBeVisible();
+  expect(sent.added).toEqual([]);
+});
+
 test('refuses a holiday without an Arabic name before sending', async ({ page }) => {
   const sent = await openCalendar(page);
   await pickDate(page, 'First day', [20, 12, 2026]);
@@ -131,6 +141,16 @@ test('imports the good lines of a CSV file and names the bad ones', async ({ pag
   await page.getByRole('button', { name: 'Import' }).click();
   await expect.poll(() => sent.imported).toHaveLength(1);
   expect(sent.imported[0]?.map((row) => row.date)).toEqual(['2026-04-12', '2026-03-20']);
+});
+
+test('the CSV preview counts the days that are already in the calendar', async ({ page }) => {
+  await openCalendar(page);
+  await page.getByLabel('CSV file', { exact: true }).setInputFiles({
+    name: 'holidays.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('2026-05-01,عيد العمال,Labour Day\n2026-04-13,شم النسيم,Sham El-Nessim\n'),
+  });
+  await expect(page.getByText('1 holiday ready to import · 1 already there')).toBeVisible();
 });
 
 test('the leave form skips a holiday in the day count and names it', async ({ page }) => {

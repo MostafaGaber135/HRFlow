@@ -23,6 +23,7 @@ const FIELD_OF: Readonly<Record<string, AuditField>> = {
   address: 'officeLocation',
   office: 'officeLocation',
   radiusMeters: 'officeLocation',
+  officeRestricted: 'officeLocation',
   date: 'date',
   kind: 'kind',
 };

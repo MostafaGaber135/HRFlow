@@ -16,7 +16,7 @@ export function LocationBadge({
   const { t } = useTranslation('attendance');
   if (!officeSet) return null;
   if (location.state === 'locating') return <Badge icon={MapPin}>{t('locating')}</Badge>;
-  if (location.state !== 'located' || location.distanceMeters === null) return null;
+  if (location.state !== 'located') return null;
   const distance = distanceParts(location.distanceMeters);
   const label = `${t(location.inside ? 'insideZone' : 'outsideZone')} · ${t(distance.key, { value: distance.value })}`;
   return (

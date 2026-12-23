@@ -1,5 +1,5 @@
 // "Import from a CSV file": the file is read and checked in the browser (date,name_ar,name_en per line), every bad
-// line is listed by number, and only the good rows are sent. Days already in the calendar are skipped by the server.
+// line is listed by number, days already in the calendar are counted apart, and only the good rows are sent.
 import { parseHolidayCsv, type HolidayCsvResult } from '@hrflow/shared';
 import { FileUp, TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -9,7 +9,7 @@ import { Icon } from '@/components/ui/icon';
 import { Note } from '@/components/ui/note';
 import { notify } from '@/components/ui/toast';
 import { useErrorText } from '@/lib/use-error-text';
-import { useImportHolidays } from '../api/holidays-api';
+import { useHolidayNames, useImportHolidays } from '../api/holidays-api';
 
 /** Long files list only their first problems; the rest are counted. */
 const SHOWN_ERRORS = 5;
@@ -59,17 +59,23 @@ function CsvFile({ id, onRead }: { id: string; onRead: (result: HolidayCsvResult
 
 function ReadyRow({
   count,
+  skipped,
   pending,
   onSend,
 }: {
   count: number;
+  /** Rows whose day already has a holiday: the server leaves those as they are. */
+  skipped: number;
   pending: boolean;
   onSend: () => void;
 }) {
   const { t } = useTranslation('settings');
   return (
     <div className="flex flex-wrap items-center justify-end gap-3">
-      <span className="text-body-sm text-ink-muted">{t('holidayCsvReady', { count })}</span>
+      <span className="text-body-sm text-ink-muted">
+        {t('holidayCsvReady', { count })}
+        {skipped ? ` · ${t('holidayCsvExisting', { count: skipped })}` : ''}
+      </span>
       <Button type="button" variant="outline" disabled={count === 0 || pending} onClick={onSend}>
         <Icon icon={FileUp} />
         {t('holidays.importAction')}
@@ -78,15 +84,23 @@ function ReadyRow({
   );
 }
 
+/** The file's good rows, and how many of their days are in the calendar already. */
+function useRows(parsed: HolidayCsvResult | null) {
+  const rows = parsed?.rows ?? [];
+  const calendar = useHolidayNames(rows.map((row) => Number(row.date.slice(0, 4))));
+  return { rows, skipped: rows.filter((row) => calendar.has(row.date)).length };
+}
+
 export function HolidayImport() {
   const { t } = useTranslation('settings');
   const errorText = useErrorText();
   const inputId = useId();
   const [parsed, setParsed] = useState<HolidayCsvResult | null>(null);
   const importRows = useImportHolidays();
+  const { rows, skipped } = useRows(parsed);
   const send = () => {
-    if (!parsed || parsed.rows.length === 0) return;
-    importRows.mutate(parsed.rows, {
+    if (rows.length === 0) return;
+    importRows.mutate(rows, {
       onSuccess: (result) => {
         notify.success(t('holidaysAdded', { count: result.added, skipped: result.skipped }));
         setParsed(null);
@@ -106,7 +120,12 @@ export function HolidayImport() {
       <CsvFile id={inputId} onRead={setParsed} />
       {parsed ? <Problems errors={parsed.errors} /> : null}
       {parsed ? (
-        <ReadyRow count={parsed.rows.length} pending={importRows.isPending} onSend={send} />
+        <ReadyRow
+          count={rows.length - skipped}
+          skipped={skipped}
+          pending={importRows.isPending}
+          onSend={send}
+        />
       ) : null}
     </section>
   );

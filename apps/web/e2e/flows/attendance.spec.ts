@@ -100,6 +100,20 @@ test('check-out happens only after confirming in the dialog', async ({ page }) =
   expect(sent).toEqual([{ path: '/api/attendance/check-out', body: { confirmEarly: true } }]);
 });
 
+test('BUG-G1 without the office restriction a check-in needs and sends no location', async ({
+  page,
+}) => {
+  await page.context().clearPermissions();
+  await mockApi(page, 'employee');
+  const anywhere = { ...todayAttendance(false), office: null };
+  await page.route('**/api/attendance/today', (route) => route.fulfill({ json: anywhere }));
+  const sent = await recordAttendanceWrites(page, { status: 200, body: todayAttendance(true) });
+  await page.goto('/home');
+  await checkInButton(page).click();
+  await expect(page.getByText('Checked in', { exact: true })).toBeVisible();
+  expect(sent[0]?.body).toEqual({ confirmDayOff: false });
+});
+
 test('BUG-D3 a day off is confirmed before checking in', async ({ page }) => {
   await mockApi(page, 'employee');
   const friday = { ...todayAttendance(false), dayOff: 'weekend' };

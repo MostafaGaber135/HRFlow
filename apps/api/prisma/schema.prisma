@@ -81,6 +81,8 @@ model Company {
   officeLatitude         Decimal?     @db.Decimal(9, 6)
   officeLongitude        Decimal?     @db.Decimal(9, 6)
   geofenceRadiusMeters   Int          @default(150)
+  /// Off: people check in from anywhere and their location is neither asked for nor stored.
+  officeRestricted       Boolean      @default(true)
   addressAr              String?
   addressEn              String?
   /// The leave policy (packages/shared/src/leave-policy.ts), never below LEGAL_BASELINE; read through

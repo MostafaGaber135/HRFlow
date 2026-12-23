@@ -10,6 +10,7 @@ import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { useUnsavedChanges } from '@/features/unsaved-changes/use-unsaved-changes';
 
 export interface HolidayDraft {
   from: IsoDate;
@@ -79,7 +80,6 @@ function ToField({ draft, problem, set }: PartProps) {
           {...control}
           label={t('holidays.to')}
           value={draft.to}
-          min={draft.from || undefined}
           onChange={(to) => {
             set({ to });
           }}
@@ -186,10 +186,14 @@ function Actions({ onCancel, pending, saveLabel }: HolidayFieldsProps) {
   );
 }
 
+const isChanged = (draft: HolidayDraft, initial: HolidayDraft) =>
+  (Object.keys(initial) as (keyof HolidayDraft)[]).some((key) => draft[key] !== initial[key]);
+
 export function HolidayFields(props: HolidayFieldsProps) {
   const [draft, setDraft] = useState(props.initial);
   const [tried, setTried] = useState(false);
   const problem = tried ? problemOf(draft) : null;
+  useUnsavedChanges(isChanged(draft, props.initial));
   const set = (change: Partial<HolidayDraft>) => {
     setDraft((current) => ({ ...current, ...change }));
   };

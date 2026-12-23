@@ -2,15 +2,13 @@
 // circle would be drawn around the wrong building.
 import type { WorkplaceSettings } from '@hrflow/shared';
 import { useState } from 'react';
+import { roundDegrees } from '../coordinates';
 
 type OfficePoint = NonNullable<WorkplaceSettings['office']>;
 export type PositionProblem = 'locationDenied' | 'locationInaccurate' | 'locationUnavailable';
 
 const MAX_ACCURACY_METERS = 100;
 const TIMEOUT_MS = 20_000;
-/** Six decimals are about 10 cm; more is noise. */
-const COORDINATE_DECIMALS = 6;
-const rounded = (degrees: number) => Number(degrees.toFixed(COORDINATE_DECIMALS));
 
 export function useCurrentPosition(
   onFound: (point: OfficePoint) => void,
@@ -27,7 +25,11 @@ export function useCurrentPosition(
       ({ coords }) => {
         setLocating(false);
         if (coords.accuracy > MAX_ACCURACY_METERS) onProblem('locationInaccurate');
-        else onFound({ latitude: rounded(coords.latitude), longitude: rounded(coords.longitude) });
+        else
+          onFound({
+            latitude: roundDegrees(coords.latitude),
+            longitude: roundDegrees(coords.longitude),
+          });
       },
       (error) => {
         setLocating(false);

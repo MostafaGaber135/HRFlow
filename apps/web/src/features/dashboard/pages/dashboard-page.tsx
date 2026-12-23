@@ -1,5 +1,5 @@
-// Screens 07 and 15, Dashboard (att.team): today's head counts, then the approvals waiting for this reviewer and
-// the attendance table. What it covers (own team or whole company) comes from the server, not from the role.
+// Screens 07 and 15, Dashboard (att.team): today's head counts, then the approvals waiting for this reviewer, the
+// next holidays and the attendance table. What it covers (own team or whole company) comes from the server, not from the role.
 import type { AttendanceSummary } from '@hrflow/shared';
 import { Check, Clock, Send, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import { useAttendanceSummary } from '@/features/attendance/api/attendance-api';
 import { TeamCard } from '@/features/attendance/components/team-card';
 import { useSessionStore } from '@/features/auth/session-store';
 import { canAny } from '@/features/authorization/can';
+import { UpcomingHolidaysCard } from '@/features/holidays/components/upcoming-holidays-card';
 import { ApprovalsCard } from '@/features/leave/components/approvals-card';
 import { permissionsForPath } from '@/features/shell/navigation';
 import { formatIsoDate, weekdayName } from '@/lib/calendar-format';
@@ -65,7 +66,7 @@ function HeadCounts({ query }: { query: ReturnType<typeof useAttendanceSummary> 
           icon={icon}
           label={t(`attendance:status.${status}`)}
           value={counts[status]}
-          caption={t('ofEmployees', { count: total })}
+          caption={t('todayOfEmployees', { count: total })}
         />
       ))}
     </KpiGrid>
@@ -83,6 +84,7 @@ export function DashboardPage() {
       <div className="grid content-start gap-5 max-phone:gap-3.5 [&>*]:min-w-0">
         <HeadCounts query={summary} />
         {canReview ? <ApprovalsCard /> : null}
+        <UpcomingHolidaysCard wide />
         <TeamCard />
       </div>
     </>

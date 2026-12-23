@@ -9,6 +9,7 @@ import {
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { notify } from '@/components/ui/toast';
+import { useUnsavedChanges } from '@/features/unsaved-changes/use-unsaved-changes';
 import { useErrorText } from '@/lib/use-error-text';
 import { useSaveCompanySettings } from '../api/settings-api';
 
@@ -37,6 +38,7 @@ export function useSettingsForm(settings: CompanySettings) {
     resolver: zodResolver(updateCompanySettingsSchema),
     defaultValues: toFormValues(settings),
   });
+  useUnsavedChanges(form.formState.isDirty);
   const submit = form.handleSubmit((values) => {
     save.mutate(values, {
       onSuccess: (saved) => {

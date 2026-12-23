@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { notify } from '@/components/ui/toast';
+import { useUnsavedChanges } from '@/features/unsaved-changes/use-unsaved-changes';
 import { ApiRequestError } from '@/lib/api-client';
 import { useRoles, useSaveRolePermissions } from '../api/roles-api';
 import { PermissionMatrix, PermissionMatrixSkeleton } from '../components/permission-matrix';
@@ -90,6 +91,7 @@ export function RolesPermissionsPage() {
   const roles = useRoles();
   const draft = usePermissionDraft(roles.data ?? []);
   const { onSave, saving } = useSaveHandler(draft);
+  useUnsavedChanges(draft.dirty);
   return (
     <div className="mx-auto max-w-narrow">
       <PageHeader draft={draft} saving={saving} onSave={onSave} />

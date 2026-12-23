@@ -16,6 +16,7 @@ export interface AttendancePolicy {
   workEnd: string;
   gracePeriodMinutes: number;
   calendar: WorkCalendar;
+  /** null when the office is not placed or its restriction is off: people check in from anywhere. */
   office: OfficeZone | null;
   /** The day the company joined HRFlow, in its time zone. */
   companyCreatedOn: IsoDate;
@@ -24,7 +25,7 @@ export interface AttendancePolicy {
 export async function loadAttendancePolicy(db: TenantTransaction): Promise<AttendancePolicy> {
   const company = await loadCompany(db);
   const office =
-    company.officeLatitude && company.officeLongitude
+    company.officeRestricted && company.officeLatitude && company.officeLongitude
       ? {
           latitude: company.officeLatitude.toNumber(),
           longitude: company.officeLongitude.toNumber(),
@@ -59,6 +60,7 @@ function loadCompany(db: TenantTransaction) {
       officeLatitude: true,
       officeLongitude: true,
       geofenceRadiusMeters: true,
+      officeRestricted: true,
       holidays: { select: { date: true } },
     },
   });

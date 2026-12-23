@@ -8,6 +8,7 @@ const workplace = {
   workEnd: '17:00',
   gracePeriodMinutes: 15,
   address: { ar: '', en: 'Cairo' },
+  officeRestricted: true,
   office: { latitude: 30.0074, longitude: 31.4913 },
   radiusMeters: 150,
 };

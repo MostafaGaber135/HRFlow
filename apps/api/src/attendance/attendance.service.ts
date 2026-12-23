@@ -69,8 +69,8 @@ export class AttendanceService {
     const fields = {
       ...arrival,
       checkInAt: now,
-      checkInLatitude: input.latitude,
-      checkInLongitude: input.longitude,
+      checkInLatitude: location.fix?.latitude ?? null,
+      checkInLongitude: location.fix?.longitude ?? null,
       checkInDistanceMeters: location.distanceMeters,
     };
     try {
@@ -82,7 +82,7 @@ export class AttendanceService {
           ...arrival,
           checkInAt: now.toISOString(),
           distanceMeters: location.distanceMeters,
-          accuracyMeters: input.accuracyMeters,
+          accuracyMeters: location.fix?.accuracyMeters ?? null,
           ip: origin.ip,
         };
         await this.audit(tx, actor, 'attendance.checked_in', date, after);

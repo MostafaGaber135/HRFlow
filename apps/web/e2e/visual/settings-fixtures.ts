@@ -12,6 +12,7 @@ export const SAMPLE_SETTINGS: CompanySettings = {
     workEnd: '17:00',
     gracePeriodMinutes: 15,
     address: COMPANY.address,
+    officeRestricted: true,
     office: { latitude: COMPANY.officeLatitude, longitude: COMPANY.officeLongitude },
     radiusMeters: 150,
   },
