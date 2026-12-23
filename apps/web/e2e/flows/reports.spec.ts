@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DEFAULT_DEPARTMENTS, type PermissionKey } from '@hrflow/shared';
 import { departmentId } from '../visual/employee-fixtures';
+import { sampleLeaveBalanceReport } from '../visual/holiday-fixtures';
 import { sampleReport } from '../visual/report-fixtures';
 import { mockApi, sessionFor } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
@@ -145,4 +146,23 @@ test('BUG-E5 a viewer nobody reports to reads why the report is empty', async ({
   await expect(page.getByText('Nobody reports to you')).toBeVisible();
   await expect(page.getByText(/show only the people who report directly to you/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'PDF' })).toHaveCount(0);
+});
+
+test('an empty leave balances report says which choice left it empty', async ({ page }) => {
+  await mockApi(page, 'admin');
+  await prepareApp(page, EN_LIGHT);
+  await page.route('**/api/reports/leave-balances*', async (route) => {
+    const asked = new URL(route.request().url()).searchParams;
+    const narrowed = asked.get('toSettleOnly') === 'true' || asked.has('departmentId');
+    const report = sampleLeaveBalanceReport('company');
+    await route.fulfill({ json: narrowed ? { ...report, rows: [] } : report });
+  });
+  await page.goto('/reports');
+  await page.getByRole('tab', { name: 'Leave balances' }).click();
+  await page.getByRole('switch').click();
+  await expect(page.getByText('No days to settle')).toBeVisible();
+  await expect(page.getByText('Nobody here has unused days older than 3 years')).toBeVisible();
+  await page.getByRole('switch').click();
+  await pick(page, listField(page, 'Department'), SALES);
+  await expect(page.getByText('No employees in this department')).toBeVisible();
 });

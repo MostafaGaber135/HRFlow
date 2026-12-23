@@ -150,6 +150,18 @@ test('the invite screens use invite words, not the reset ones', async ({ page })
   await expect(page.getByText(/signed out on all your devices/)).toHaveCount(0);
 });
 
+test('after an invite is accepted, the sign-in page already has the address', async ({ page }) => {
+  await mockApi(page);
+  await openAccountStep(page, 'invite-done');
+  await expect(page.getByRole('heading', { name: 'Your account is ready' })).toBeVisible();
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel('Email')).toHaveValue(INVITED_EMAIL);
+  // Also after a reload, before anything was typed.
+  await page.reload();
+  await expect(page.getByLabel('Email')).toHaveValue(INVITED_EMAIL);
+});
+
 test('a replaced, expired or broken invite link says so', async ({ page }) => {
   await mockApi(page);
   for (const hash of ['x'.repeat(43), '%E0%A4%A', '']) {

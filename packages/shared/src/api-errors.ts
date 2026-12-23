@@ -66,6 +66,8 @@ export const API_ERROR_CODES = [
   'REQUEST_STATE_CHANGED',
   'REJECTION_REASON_KEPT',
   'ATTACHMENT_INVALID',
+  /** The name is allowed, but the content is something else or damaged. */
+  'ATTACHMENT_MISMATCH',
   'ATTACHMENT_REQUIRED',
   'PAYLOAD_TOO_LARGE',
   'INTERNAL',

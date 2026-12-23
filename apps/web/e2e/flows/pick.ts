@@ -29,3 +29,9 @@ export async function pickDate(
   await dateBox(page, label).fill(`${pad(day)}/${pad(month)}/${String(year)}`);
   await dateBox(page, label).blur();
 }
+
+/**
+ * How long the first page of a PDF may take. The dev server prepares PDF.js's worker (over 1 MB) again for every new
+ * browser, 2 to 5 seconds when four tests run at once; the default of 5 seconds made those tests fail now and then.
+ */
+export const PDF_OPENS = { timeout: 20_000 };

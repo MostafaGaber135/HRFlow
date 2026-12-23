@@ -35,6 +35,7 @@ const EMPTY_FORM: LeaveRequestInput = {
 const PERIOD_ERRORS: readonly ErrorCopyKey[] = [...LEAVE_PROBLEMS, 'LEAVE_OVERLAP'];
 const FILE_ERRORS: readonly ErrorCopyKey[] = [
   'ATTACHMENT_INVALID',
+  'ATTACHMENT_MISMATCH',
   'ATTACHMENT_REQUIRED',
   'PAYLOAD_TOO_LARGE',
 ];

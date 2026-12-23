@@ -5,8 +5,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { sampleRequestId } from '../visual/leave-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
+import { PDF_OPENS } from './pick';
 
 const FILE = 'medical-report.pdf';
+
+// WebKit loads the app's many separate source files from the dev server slowly when four tests run at once.
+test.slow();
 
 function pdfPage(id: number, content: number): string {
   return `${String(id)} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Resources<</Font<</F 7 0 R>>>>/Contents ${String(content)} 0 R>>endobj\n`;
@@ -58,7 +62,9 @@ for (const theme of ['light', 'dark'] as const)
     for (const name of ['Page 1 of 2', 'Page 2 of 2']) {
       const canvas = dialog.getByRole('img', { name });
       await canvas.scrollIntoViewIfNeeded();
-      await expect.poll(() => drawn(canvas)).toEqual({ paper: [255, 255, 255], hasText: true });
+      await expect
+        .poll(() => drawn(canvas), PDF_OPENS)
+        .toEqual({ paper: [255, 255, 255], hasText: true });
     }
     await expect(dialog.getByText('Rest two days')).toBeAttached();
   });
@@ -66,7 +72,8 @@ for (const theme of ['light', 'dark'] as const)
 test('9d-C5 zoom makes the page wider and stops at its ends', async ({ page }) => {
   const dialog = await openFile(page, TWO_PAGES, 'light');
   const first = dialog.getByRole('img', { name: 'Page 1 of 2' });
-  await expect(first).toBeVisible();
+  // Drawn first: the pages' real height can bring a scrollbar, which makes them a little narrower.
+  await expect.poll(() => drawn(first), PDF_OPENS).toMatchObject({ hasText: true });
   const before = (await first.boundingBox())?.width ?? 0;
   await expect(dialog.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Zoom in' }).click();
@@ -85,15 +92,15 @@ test('9d-C5 the PDF code is fetched only when a PDF is opened', async ({ page })
   await prepareApp(page, { locale: 'en', theme: 'light', reference: 'prototype' });
   await mockApi(page, 'manager');
   await page.goto(`/requests/${sampleRequestId('R-1052')}`);
-  await expect(page.getByRole('button', { name: `Open ${FILE}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Open ${FILE}` })).toBeVisible(PDF_OPENS);
   expect(asked).toEqual([]);
   await page.getByRole('button', { name: `Open ${FILE}` }).click();
-  await expect(page.getByRole('img', { name: /^Page 1/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Page 1/ })).toBeVisible(PDF_OPENS);
   expect(asked.length).toBeGreaterThan(0);
 });
 
 test('9d-C5 a damaged PDF says so, and can still be downloaded', async ({ page }) => {
   const dialog = await openFile(page, 'not a pdf at all', 'light');
-  await expect(dialog.getByRole('alert')).toContainText("can't be shown here");
+  await expect(dialog.getByRole('alert')).toContainText("can't be shown here", PDF_OPENS);
   await expect(dialog.getByRole('button', { name: 'Download' })).toBeEnabled();
 });

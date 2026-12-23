@@ -558,14 +558,24 @@ describe('attachments', () => {
   });
 
   it.each([
-    ['a script named .pdf', Buffer.from('<script>alert(1)</script>'), 'report.pdf', 422],
-    ['a PDF named .html', PDF, 'report.html', 422],
-    ['a file over 5 MB', Buffer.concat([PDF, Buffer.alloc(ATTACHMENT_MAX_BYTES)]), 'big.pdf', 413],
-  ])('refuse %s and keep nothing on disk', async (_label, content, name, status) => {
+    ['a damaged .pdf', Buffer.from('not a pdf'), 'report.pdf', 422, 'ATTACHMENT_MISMATCH'],
+    ['a PDF named .png', PDF, 'report.png', 422, 'ATTACHMENT_MISMATCH'],
+    ['a PDF named .html', PDF, 'report.html', 422, 'ATTACHMENT_INVALID'],
+    [
+      'a file over 5 MB',
+      Buffer.concat([PDF, Buffer.alloc(ATTACHMENT_MAX_BYTES)]),
+      'big.pdf',
+      413,
+      'PAYLOAD_TOO_LARGE',
+    ],
+  ])('refuse %s and keep nothing on disk', async (_label, content, name, status, code) => {
     const before = uploads();
     await create(await employee())
       .attach('attachment', content, name)
-      .expect(status);
+      .expect(status)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({ code });
+      });
     expect(uploads()).toBe(before);
   });
 

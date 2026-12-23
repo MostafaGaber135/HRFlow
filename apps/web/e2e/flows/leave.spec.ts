@@ -80,6 +80,9 @@ test('the preview follows the dates and stops a request over the balance', async
   await day(page, '14 Dec 2026').click();
   await day(page, '31 Dec 2026').click();
   await expect(page.getByText(/Choose fewer days or another leave type/)).toBeVisible();
+  // Nothing is left "after approval" of a request that cannot be sent.
+  await expect(page.getByText('Current balance')).toBeVisible();
+  await expect(page.getByText(/Used after approval|Remaining after/)).toHaveCount(0);
   await submit(page);
   await expect(page.getByText('Not enough balance for this period', { exact: true })).toBeVisible();
   expect(sent).toHaveLength(0);
@@ -91,7 +94,10 @@ test('casual leave is at most two days at a time', async ({ page }) => {
   await page.goto('/leave/new');
   await page.getByRole('button', { name: /^Casual leave/ }).click();
   await fillRequest(page);
+  await expect(page.getByText('Casual leave is at most 2 days per request')).toBeVisible();
+  await expect(page.getByText(/Used after approval|Remaining after/)).toHaveCount(0);
   await submit(page);
+  // Once, not beside the dates and in the preview.
   await expect(page.getByText('Casual leave is at most 2 days per request')).toBeVisible();
   expect(sent).toHaveLength(0);
 });
@@ -162,7 +168,22 @@ test('the server has the last word: an overlap shows under the dates', async ({ 
   await fillRequest(page);
   await submit(page);
   await expect(page.getByText('There is already a request on some of these days')).toBeVisible();
+  await expect(page.getByText(/Used after approval|Remaining after/)).toHaveCount(0);
   await expect(page).toHaveURL(/\/leave\/new$/);
+});
+
+test('a damaged file is told apart from a file of another type', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await recordWrites(page, { status: 422, body: { error: 'No.', code: 'ATTACHMENT_MISMATCH' } });
+  await page.goto('/leave/new');
+  const file = page.locator('input[type=file]');
+  const content = Buffer.from('not a pdf');
+  await file.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: content });
+  await expect(page.getByText('Choose a PDF, JPG or PNG file')).toBeVisible();
+  await file.setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: content });
+  await fillRequest(page);
+  await submit(page);
+  await expect(page.getByText(/^The file's content doesn't match its type/)).toBeVisible();
 });
 
 test('My requests filters by status and opens a request', async ({ page }) => {

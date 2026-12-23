@@ -177,18 +177,28 @@ interface BalanceTableProps {
   filters: LeaveBalanceFilters;
 }
 
+/** Says which choice left the table empty, so the person knows what to change. */
+function NoBalances({ report, filters }: BalanceTableProps) {
+  const { t } = useTranslation('reports');
+  const [title, description] = emptyText();
+  return <EmptyState icon={CalendarCheck} title={title} description={description} />;
+
+  function emptyText(): [string, string] {
+    if (filters.toSettleOnly)
+      return [
+        t('balances.nothingToSettleTitle'),
+        t('balances.nothingToSettleBody', { years: report.settleWithinYears }),
+      ];
+    if (filters.departmentId !== ALL_DEPARTMENTS)
+      return [t('balances.emptyDepartmentTitle'), t('balances.emptyDepartmentBody')];
+    if (report.scope === 'team') return [t('noReportsTitle'), t('noReportsBody')];
+    return [t('balances.emptyTitle'), t('balances.emptyBody')];
+  }
+}
+
 function BalanceTable({ report, filters }: BalanceTableProps) {
   const { t } = useTranslation('reports');
-  const unfilteredTeam =
-    report.scope === 'team' && filters.departmentId === ALL_DEPARTMENTS && !filters.toSettleOnly;
-  if (report.rows.length === 0)
-    return (
-      <EmptyState
-        icon={CalendarCheck}
-        title={t(unfilteredTeam ? 'noReportsTitle' : 'balances.emptyTitle')}
-        description={t(unfilteredTeam ? 'noReportsBody' : 'balances.emptyBody')}
-      />
-    );
+  if (report.rows.length === 0) return <NoBalances report={report} filters={filters} />;
   return (
     <TableWrap>
       <ResponsiveTable>
@@ -245,7 +255,7 @@ function BalanceBody({
     );
   return (
     <>
-      <BalanceSummary report={query.data} />
+      {query.data.rows.length > 0 ? <BalanceSummary report={query.data} /> : null}
       <BalanceTable report={query.data} filters={filters} />
     </>
   );
