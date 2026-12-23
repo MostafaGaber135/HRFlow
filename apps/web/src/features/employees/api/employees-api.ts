@@ -52,7 +52,8 @@ export function useEmployeeFormOptions(enabled = true) {
 
 function useRefreshEmployees() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: [...EMPLOYEES_KEY, 'list'] });
+  // The form's list of line managers follows the people too.
+  return () => queryClient.invalidateQueries({ queryKey: EMPLOYEES_KEY });
 }
 
 /** Adds an employee when `id` is undefined, otherwise saves the edit. */

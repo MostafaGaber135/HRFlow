@@ -1,7 +1,7 @@
 // The team attendance table from the prototype's `teamBody`: person (avatar, name, role), department, status
 // badge, check-in, check-out and hours; plus skeleton, error and "no results" states and the footer.
 import type { TeamAttendance, TeamAttendanceRow } from '@hrflow/shared';
-import { RotateCw, Search, TriangleAlert } from 'lucide-react';
+import { RotateCw, Search, TriangleAlert, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { AttendanceBadge } from '@/components/hr/attendance-badge';
@@ -152,6 +152,12 @@ export function TeamEmpty({ onClear }: { onClear: () => void }) {
       }
     />
   );
+}
+
+/** The table is empty because the scope is: no filter would help. */
+export function TeamNoReports() {
+  const { t } = useTranslation('team');
+  return <EmptyState icon={Users} title={t('noReportsTitle')} description={t('noReportsBody')} />;
 }
 
 export function TeamTable({ data }: { data: TeamAttendance }) {

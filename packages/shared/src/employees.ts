@@ -25,8 +25,11 @@ export type EmployeeListQuery = z.output<typeof employeeListQuerySchema>;
 export const employeeRowSchema = z.object({
   id: z.uuid(),
   name: bilingualSchema,
-  email: z.string(),
+  /** The address and the number are null for viewers without pp.edit. */
+  email: z.string().nullable(),
   phone: z.string().nullable(),
+  /** Their line manager, who approves their leave and sees their attendance. */
+  manager: z.object({ id: z.uuid(), name: bilingualSchema }).nullable(),
   department: z.object({ id: z.uuid(), name: bilingualSchema }).nullable(),
   role: z.object({ id: z.uuid(), key: roleKeySchema, name: bilingualSchema }),
   status: employeeStatusSchema,
@@ -43,7 +46,7 @@ export const employeeListSchema = z.object({
   items: z.array(employeeRowSchema),
   /** Rows matching the filters. */
   total: z.number().int().nonnegative(),
-  /** All employees in the company, for the "N of M" footer. */
+  /** Everyone the viewer may see (the company, or their direct reports), for the "N of M" footer. */
   companyTotal: z.number().int().nonnegative(),
   /** The person asking is the owner, so "Transfer ownership" is offered. */
   viewerIsOwner: z.boolean(),
@@ -53,6 +56,8 @@ export type EmployeeList = z.infer<typeof employeeListSchema>;
 export const employeeFormOptionsSchema = z.object({
   departments: z.array(z.object({ id: z.uuid(), name: bilingualSchema })),
   roles: z.array(z.object({ id: z.uuid(), key: roleKeySchema, name: bilingualSchema })),
+  /** Who can be a line manager: the active people. Empty for viewers without pp.edit. */
+  managers: z.array(z.object({ id: z.uuid(), name: bilingualSchema })),
 });
 export type EmployeeFormOptions = z.infer<typeof employeeFormOptionsSchema>;
 
@@ -66,6 +71,8 @@ export const employeeInputSchema = z.object({
   /** Null: no department. A company may have none, and a person may belong to none. */
   departmentId: z.uuid().nullable(),
   roleId: z.uuid(),
+  /** Null: no line manager. Left out: unchanged. */
+  managerId: z.uuid().nullable().optional(),
   joinedOn: isoDateSchema,
   active: z.boolean(),
   /** Language of the invite, and then of the new person's account. Only read when somebody is added. */

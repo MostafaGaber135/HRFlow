@@ -27,10 +27,11 @@ export function initialValues(
     return {
       nameAr: employee.name.ar,
       nameEn: employee.name.en,
-      email: employee.email,
+      email: employee.email ?? '',
       phone: employee.phone ?? '',
       departmentId: employee.department?.id ?? null,
       roleId: employee.role.id,
+      managerId: employee.manager?.id ?? null,
       joinedOn: employee.joinedOn,
       jobTitle: employee.jobTitle ?? '',
       active: employee.status !== 'inactive',
@@ -43,6 +44,7 @@ export function initialValues(
     // Chosen on purpose: a new company may have no departments, and a person may belong to none.
     departmentId: null,
     roleId: options?.roles.find((role) => role.key === 'employee')?.id ?? '',
+    managerId: null,
     joinedOn: isoDateInTimeZone(new Date(), DEFAULT_TIME_ZONE),
     active: true,
     jobTitle: '',
@@ -63,6 +65,7 @@ function useEmployeeMessages() {
     jobTitle: t('employees:jobTitleTooLong'),
     departmentId: t('employees:departmentInvalid'),
     roleId: t('employees:roleRequired'),
+    managerId: t('employees:lineManagerInvalid'),
     joinedOn: t('employees:hireDateRequired'),
     locale: t('employees:inviteLanguageRequired'),
   };

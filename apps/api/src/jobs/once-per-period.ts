@@ -33,8 +33,3 @@ export async function markDone(
     },
   });
 }
-
-/** Two servers may reach the same company together; the second waits here and then sees the mark. */
-export async function lockCompany(tx: TenantTransaction): Promise<void> {
-  await tx.$queryRaw`SELECT 1 FROM "Company" WHERE "id" = ${requireCompanyId()}::uuid FOR UPDATE`;
-}

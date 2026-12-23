@@ -18,7 +18,7 @@ import { MailQueue } from '../mail/mail.queue.js';
 import { notify } from '../notifications/notify.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { minutes, type CompanyJob } from './company-job.js';
-import { lockCompany } from './once-per-period.js';
+import { lockCompany } from '../tenancy/lock-company.js';
 
 const CHECK_EVERY_MINUTES = 5;
 const REMIND_BEFORE_START_MINUTES = 10;

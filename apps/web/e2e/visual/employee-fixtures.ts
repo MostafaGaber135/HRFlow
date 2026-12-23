@@ -48,6 +48,10 @@ export const SAMPLE_FORM_OPTIONS: EmployeeFormOptions = {
     name: DEFAULT_DEPARTMENTS[code] ?? { ar: code, en: code },
   })),
   roles: SAMPLE_ROLES.map((role) => ({ id: role.id, key: role.key, name: role.name })),
+  managers: EMPLOYEES.filter((person) => person.role !== 'employee').map((person) => ({
+    id: sampleEmployeeId(person.key),
+    name: person.name,
+  })),
 };
 
 /** The fixture id of a sample person ('e1' … 'e13'), shared by every mocked list so avatars keep one colour. */
@@ -59,6 +63,11 @@ export const SAMPLE_DEPARTMENT_ROWS: DepartmentRow[] = SAMPLE_FORM_OPTIONS.depar
 export function sampleEmployeeId(key: string): string {
   const index = EMPLOYEES.findIndex((person) => person.key === key);
   return idWithTone(index, prototypeTone(key));
+}
+
+function managerOf(key: string | null): EmployeeRow['manager'] {
+  const manager = EMPLOYEES.find((person) => person.key === key);
+  return manager ? { id: sampleEmployeeId(manager.key), name: manager.name } : null;
 }
 
 const SAMPLE_EMPLOYEES: EmployeeRow[] = EMPLOYEES.map((person) => {
@@ -80,6 +89,7 @@ const SAMPLE_EMPLOYEES: EmployeeRow[] = EMPLOYEES.map((person) => {
     inviteExpiresAt: null,
     joinedOn: person.joinedOn,
     jobTitle: null,
+    manager: managerOf(person.managerKey),
   };
 });
 

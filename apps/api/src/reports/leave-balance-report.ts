@@ -1,6 +1,6 @@
 // Leave balances report: each active employee's annual account for the current leave year, from the same engine
-// as My balances and HR's account. It names people, so it is narrower than the attendance report: the whole
-// company needs lv.all or lv.pol, a manager with lv.team sees the people who report to them, anyone else nothing.
+// as My balances and HR's account. The whole company needs lv.all or lv.pol; a manager with lv.team sees the people
+// who report to them (authorization/people-scope.ts), and anyone else nothing (the route's guard).
 import {
   isoDateInTimeZone,
   type LeaveBalanceReport,
@@ -8,7 +8,7 @@ import {
   type LeaveBalanceReportRow,
 } from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
-import { ApiException } from '../common/api-exception.js';
+import { peopleWhere, scopeOf } from '../authorization/people-scope.js';
 import { departmentWhere } from '../common/department-filter.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
@@ -27,13 +27,6 @@ const PERSON_SELECT = {
   department: { select: { id: true, nameAr: true, nameEn: true } },
 } as const;
 type ReportPerson = Prisma.UserGetPayload<{ select: typeof PERSON_SELECT }>;
-
-/** Who the caller may see in the report. */
-export function balanceScope(actor: AuthenticatedUser): Prisma.UserWhereInput {
-  if (actor.permissions.has('lv.all') || actor.permissions.has('lv.pol')) return {};
-  if (actor.permissions.has('lv.team')) return { managerId: actor.id };
-  throw new ApiException('FORBIDDEN');
-}
 
 const named = (row: { id: string; nameAr: string; nameEn: string }) => ({
   id: row.id,
@@ -75,12 +68,15 @@ export async function loadLeaveBalanceReport(
   query: LeaveBalanceReportQuery,
   now: Date,
 ): Promise<LeaveBalanceReport> {
-  const scope = balanceScope(actor);
   const setup = await loadLeaveSetup(db);
   const year = currentLeaveYear(setup, isoDateInTimeZone(now, setup.timeZone));
   const [people, departments] = await Promise.all([
     db.user.findMany({
-      where: { status: 'active', ...scope, ...departmentWhere(query.departmentId) },
+      where: {
+        status: 'active',
+        ...peopleWhere(actor, 'leaveBalances'),
+        ...departmentWhere(query.departmentId),
+      },
       orderBy: [{ nameAr: 'asc' }, { id: 'asc' }],
       select: PERSON_SELECT,
     }),
@@ -94,6 +90,7 @@ export async function loadLeaveBalanceReport(
   for (const person of people) rows.push(await rowOf(db, setup, year, person));
   const shown = query.toSettleOnly ? rows.filter((row) => row.toSettleDays > 0) : rows;
   return {
+    scope: scopeOf(actor, 'leaveBalances'),
     year,
     settleWithinYears: setup.policy.settleWithinYears,
     departments: departments.map(named),

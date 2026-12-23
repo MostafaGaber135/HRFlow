@@ -10,6 +10,7 @@ const FIELD_OF: Readonly<Record<string, AuditField>> = {
   phone: 'phone',
   jobTitle: 'jobTitle',
   departmentId: 'department',
+  managerId: 'manager',
   roleKey: 'role',
   status: 'status',
   joinedOn: 'joinedOn',

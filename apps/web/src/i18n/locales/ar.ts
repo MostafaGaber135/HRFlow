@@ -696,6 +696,8 @@ export const ar = {
     retry: 'إعادة المحاولة',
     emptyTitle: 'لا توجد نتائج',
     emptyBody: 'لا يوجد موظفون يطابقون عوامل التصفية الحالية.',
+    noReportsTitle: 'لا يتبعك أحد مباشرة',
+    noReportsBody: 'يظهر هنا فقط من يتبعونك مباشرة. يستطيع مدير الشركة تعيينك مديرًا مباشرًا لهم',
     clearFilters: 'مسح عوامل التصفية',
   },
   dashboard: {
@@ -714,6 +716,10 @@ export const ar = {
   reports: {
     title: 'التقارير',
     subtitle: 'تحليل الحضور والتأخير على مستوى الشركة.',
+    teamSubtitle: 'حضور وتأخير من يتبعونك مباشرة.',
+    noReportsTitle: 'لا يتبعك أحد مباشرة',
+    noReportsBody:
+      'تعرض تقاريرك فقط من يتبعونك مباشرة، وليس هناك أحد حاليًا. يستطيع مدير الشركة تعيينك مديرًا مباشرًا لهم',
     balances: {
       title: 'أرصدة الإجازات {{year}}',
       basis: 'استنادًا إلى القانون 14 لسنة 2025، المادتان 124 و125 · بانتظار المراجعة القانونية',
@@ -1212,6 +1218,11 @@ export const ar = {
     email: 'البريد الإلكتروني',
     emailPlaceholder: 'name@nile-tech.example',
     mobile: 'رقم الموبايل',
+    lineManager: 'المدير المباشر',
+    lineManagerHelp: 'يوافق على إجازاته ويرى حضوره',
+    noLineManager: 'بدون مدير مباشر',
+    searchPeople: 'ابحث عن شخص',
+    lineManagerInvalid: 'اختر زميلًا نشطًا لا يتبع هذا الشخص',
     jobTitle: 'المسمى الوظيفي',
     jobTitlePlaceholder: 'اختياري',
     inviteLanguage: 'لغة الدعوة',
@@ -1319,6 +1330,7 @@ export const ar = {
       phone: 'رقم الموبايل',
       jobTitle: 'المسمى الوظيفي',
       department: 'القسم',
+      manager: 'المدير المباشر',
       role: 'الدور',
       status: 'الحالة',
       joinedOn: 'تاريخ التعيين',

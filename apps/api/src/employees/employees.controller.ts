@@ -60,8 +60,8 @@ export class EmployeesController {
 
   @Get('form-options')
   @RequirePermissions('pp.view')
-  formOptions(): Promise<EmployeeFormOptions> {
-    return this.employees.formOptions();
+  formOptions(@CurrentUser() actor: AuthenticatedUser): Promise<EmployeeFormOptions> {
+    return this.employees.formOptions(actor);
   }
 
   @Post()

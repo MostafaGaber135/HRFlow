@@ -105,6 +105,7 @@ export function sampleLeaveBalanceReport(scope: 'company' | 'team'): LeaveBalanc
   const rows = people.map(reportRow);
   const settling = rows.filter((row) => row.toSettleDays > 0);
   return {
+    scope,
     year: 2026,
     settleWithinYears: DEFAULT_LEAVE_POLICY.settleWithinYears,
     departments: SAMPLE_FORM_OPTIONS.departments,

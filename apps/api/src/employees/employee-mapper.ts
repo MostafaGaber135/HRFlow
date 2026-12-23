@@ -16,6 +16,7 @@ export const EMPLOYEE_ROW_SELECT = {
   inviteExpiresAt: true,
   joinedOn: true,
   jobTitle: true,
+  manager: { select: { id: true, nameAr: true, nameEn: true } },
   department: { select: { id: true, nameAr: true, nameEn: true } },
   role: { select: { id: true, key: true, nameAr: true, nameEn: true } },
 } as const;
@@ -32,16 +33,28 @@ export interface StoredEmployee {
   inviteExpiresAt: Date | null;
   joinedOn: Date;
   jobTitle: string | null;
+  manager: { id: string; nameAr: string; nameEn: string } | null;
   department: { id: string; nameAr: string; nameEn: string } | null;
   role: { id: string; key: string; nameAr: string; nameEn: string };
 }
 
-export function toEmployeeRow(user: StoredEmployee): EmployeeRow {
+/** A row for somebody who may edit people: with the address and the number. */
+export type ManagedEmployee = EmployeeRow & { email: string };
+
+/** The same person for a viewer without pp.edit. */
+export function withoutContact(row: EmployeeRow): EmployeeRow {
+  return { ...row, email: null, phone: null };
+}
+
+export function toEmployeeRow(user: StoredEmployee): ManagedEmployee {
   return {
     id: user.id,
     name: { ar: user.nameAr, en: user.nameEn },
     email: user.email,
     phone: user.phone,
+    manager: user.manager
+      ? { id: user.manager.id, name: { ar: user.manager.nameAr, en: user.manager.nameEn } }
+      : null,
     department: user.department
       ? { id: user.department.id, name: { ar: user.department.nameAr, en: user.department.nameEn } }
       : null,

@@ -24,7 +24,13 @@ export type ReportExportQuery = z.output<typeof reportExportQuerySchema>;
 const departmentSchema = z.object({ id: z.uuid(), name: bilingualSchema });
 const percentSchema = z.number().min(0).max(100);
 
+/** Whom a report covers: everyone, or only the people who report to the viewer. */
+const reportScopeSchema = z.enum(['company', 'team']);
+
 export const attendanceReportSchema = z.object({
+  scope: reportScopeSchema,
+  /** People in the scope before the department filter; 0 for a viewer nobody reports to. */
+  people: z.number().int().min(0),
   from: isoDateSchema,
   to: isoDateSchema,
   /** Every department of the company, for the filter. */
@@ -82,6 +88,7 @@ export const leaveBalanceReportRowSchema = z.object({
 export type LeaveBalanceReportRow = z.infer<typeof leaveBalanceReportRowSchema>;
 
 export const leaveBalanceReportSchema = z.object({
+  scope: reportScopeSchema,
   year: z.number().int(),
   settleWithinYears: z.number().int(),
   departments: z.array(departmentSchema),
