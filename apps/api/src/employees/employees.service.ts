@@ -23,6 +23,7 @@ import { ApiException } from '../common/api-exception.js';
 import { isMissingRecord, isUniqueViolation } from '../common/prisma-errors.js';
 import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { withLeaveRouting } from '../leave/leave-routing.js';
 import { MailQueue } from '../mail/mail.queue.js';
 import { notifyAboutJoiners } from '../notifications/joined-notice.js';
 import { RateLimiter } from '../security/rate-limiter.js';
@@ -268,7 +269,7 @@ export class EmployeesService {
   ): Promise<ManagedEmployee> {
     const { id } = before;
     const mailChanged = before.email !== input.email;
-    const row = await this.tenant.db.$transaction(async (tx) => {
+    const { result: row, mails } = await this.changePeople(async (tx) => {
       // A manager who has left since stays until somebody chooses another one.
       if (input.managerId && input.managerId !== before.manager?.id)
         await assertLineManager(tx, input.managerId, id);
@@ -285,9 +286,17 @@ export class EmployeesService {
       await this.audit(tx, actor, 'employee.updated', id, auditView(before), auditView(row));
       return row;
     });
+    await this.mails.addQuietly(mails);
     if (mailChanged || before.status === 'inactive') await this.invites.startIfWaiting(id);
     if (before.role.id !== row.role.id) await this.tellAboutRole(id, before.role.id, row.role.id);
     return row;
+  }
+
+  /** A new line manager, role or status can move pending leave requests to somebody else. */
+  private changePeople<Result>(change: (tx: TenantTransaction) => Promise<Result>) {
+    return this.tenant.db.$transaction((tx) =>
+      withLeaveRouting(tx, this.clock.now(), () => change(tx)),
+    );
   }
 
   /** A security notice to the person. Being deactivated or activated sends none, on purpose (docs/EMAIL.md). */
@@ -303,9 +312,10 @@ export class EmployeesService {
     const before = await this.manageable(id, actor);
     assertOwnerKept(before, { active }, actor);
     try {
-      const row = await this.tenant.db.$transaction((tx) =>
+      const { result: row, mails } = await this.changePeople((tx) =>
         this.storeActive(tx, before, active, actor),
       );
+      await this.mails.addQuietly(mails);
       if (active) await this.invites.startIfWaiting(id);
       return row;
     } catch (error) {

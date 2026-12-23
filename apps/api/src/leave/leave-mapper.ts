@@ -6,6 +6,7 @@ import {
   type LeavePerson,
   type LeaveRequestDetail,
   type LeaveRequestSummary,
+  type LeaveApprover,
   type PendingApproval,
 } from '@hrflow/shared';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -95,11 +96,17 @@ export function toSummary(row: SummaryRow): LeaveRequestSummary {
   };
 }
 
-export function toApproval(row: ApprovalRow): PendingApproval {
+export function toApproval(
+  row: ApprovalRow,
+  approver: LeaveApprover,
+  awaitsYou: boolean,
+): PendingApproval {
   return {
     ...toSummary(row),
     employee: toEmployee(row.user),
     reason: row.reason,
+    approver,
+    awaitsYou,
   };
 }
 
@@ -125,8 +132,8 @@ export function toDetail(
   row: DetailRow,
   history: readonly HistoryRow[],
   viewer: LeaveRequestDetail['viewer'],
-  balanceImpact: LeaveRequestDetail['balanceImpact'] = null,
-): LeaveRequestDetail {
+): Omit<LeaveRequestDetail, 'approver' | 'balanceImpact'> {
+  const events = toHistory(history);
   return {
     ...toSummary(row),
     employee: toEmployee(row.user),
@@ -134,11 +141,14 @@ export function toDetail(
     reason: row.reason,
     submittedAt: row.submittedAt?.toISOString() ?? null,
     decision: row.decidedAt
-      ? { by: row.decidedBy ? toPerson(row.decidedBy) : null, at: row.decidedAt.toISOString() }
+      ? {
+          by: row.decidedBy ? toPerson(row.decidedBy) : null,
+          at: row.decidedAt.toISOString(),
+          automatic: events.some(({ event }) => event === 'auto_approved'),
+        }
       : null,
     comments: toComments(row),
-    history: toHistory(history),
+    history: events,
     viewer,
-    balanceImpact,
   };
 }

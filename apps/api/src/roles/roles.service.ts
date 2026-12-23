@@ -11,6 +11,9 @@ import {
 } from '@hrflow/shared';
 import { knownPermissions } from '../auth/known-permissions.js';
 import { ApiException } from '../common/api-exception.js';
+import { Clock } from '../common/clock.js';
+import { withLeaveRouting } from '../leave/leave-routing.js';
+import { MailQueue } from '../mail/mail.queue.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantClient } from '../tenancy/tenant-prisma.service.js';
 
@@ -54,7 +57,11 @@ const sameGrants = (left: readonly string[], right: readonly string[]) =>
 
 @Injectable()
 export class RolesService {
-  constructor(private readonly tenant: TenantPrismaService) {}
+  constructor(
+    private readonly tenant: TenantPrismaService,
+    private readonly clock: Clock,
+    private readonly mails: MailQueue,
+  ) {}
 
   async list(): Promise<RoleSummary[]> {
     const roles = await this.tenant.db.role.findMany({ select: ROLE_WITH_GRANTS });
@@ -67,7 +74,7 @@ export class RolesService {
   }
 
   async updatePermissions(input: UpdateRolePermissions, actorId: string): Promise<RoleSummary[]> {
-    await this.tenant.db.$transaction(async (tx) => {
+    const { mails } = await this.changeGrants(async (tx) => {
       const stored = await tx.role.findMany({
         where: { id: { in: input.roles.map((role) => role.roleId) } },
         select: ROLE_WITH_GRANTS,
@@ -79,7 +86,15 @@ export class RolesService {
         if (role) await this.replaceGrants(tx, role, change.permissions, actorId);
       }
     });
+    await this.mails.addQuietly(mails);
     return this.list();
+  }
+
+  /** Taking or giving the right to approve can move pending leave requests to somebody else. */
+  private changeGrants(change: (tx: TenantTransaction) => Promise<void>) {
+    return this.tenant.db.$transaction((tx) =>
+      withLeaveRouting(tx, this.clock.now(), () => change(tx)),
+    );
   }
 
   private async replaceGrants(

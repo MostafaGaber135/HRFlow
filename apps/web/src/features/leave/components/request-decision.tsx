@@ -1,7 +1,7 @@
 // Side card of a request: the reviewer's decision form, or the status in words (draft with "Submit now",
 // waiting for someone, or who decided and when).
 import { MAX_COMMENT_LENGTH, type LeaveRequestDetail } from '@hrflow/shared';
-import { Send } from 'lucide-react';
+import { Info, Send } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
@@ -9,10 +9,13 @@ import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 import { Textarea } from '@/components/ui/input';
+import { Note } from '@/components/ui/note';
 import { notify } from '@/components/ui/toast';
+import { useIsSelf } from '@/features/employees/hooks/use-is-self';
 import { formatShortDateTime } from '@/lib/format';
 import { useErrorText } from '@/lib/use-error-text';
 import { useSubmitDraft } from '../api/leave-api';
+import { useApproverName, useSentToast } from '../hooks/use-approver';
 import { useDecision } from '../hooks/use-decision';
 import { DecisionButtons } from './decision-buttons';
 import { RequestStatusBadge } from './request-status-badge';
@@ -23,11 +26,24 @@ interface RequestProps {
   request: LeaveRequestDetail;
 }
 
+function WaitingFor({ approver }: Pick<LeaveRequestDetail, 'approver'>) {
+  const { t } = useTranslation('leave');
+  const name = useApproverName()(approver);
+  return (
+    <p className="m-0 text-body-sm text-ink-muted">
+      <Trans t={t} i18nKey="waitingFor" values={{ name }} components={BOLD} />
+    </p>
+  );
+}
+
 function DecisionForm({ request }: RequestProps) {
   const { t } = useTranslation('leave');
   const decision = useDecision(request);
+  const isSelf = useIsSelf();
+  const manager = request.approver?.kind === 'manager' ? request.approver.person : null;
   return (
     <CardBody className="grid gap-4">
+      {manager && !isSelf(manager.id) ? <WaitingFor approver={request.approver} /> : null}
       <Field label={t('columnComment')} error={decision.error}>
         {(control) => (
           <Textarea
@@ -51,13 +67,12 @@ function DecisionForm({ request }: RequestProps) {
 function DraftStatus({ request }: RequestProps) {
   const { t } = useTranslation(['leave', 'errors']);
   const errorText = useErrorText();
-  const { locale } = useLocale();
   const submit = useSubmitDraft();
-  const reviewer = request.lineManager?.name[locale] ?? t('companyAdmins');
+  const showSent = useSentToast();
   const onSubmit = () => {
     submit.mutate(request.id, {
       onSuccess: () => {
-        notify.success(t('submittedToast'), t('submittedDetail', { name: reviewer }));
+        showSent(request.approver);
       },
       onError: (error) => {
         notify.danger(errorText(error));
@@ -67,6 +82,11 @@ function DraftStatus({ request }: RequestProps) {
   return (
     <>
       <p className="m-0 mb-3.5 text-body-sm text-ink-muted">{t('draftNote')}</p>
+      {request.approver?.kind === 'automatic' ? (
+        <Note tone="info" icon={Info} className="mb-3.5">
+          {t('autoApprove')}
+        </Note>
+      ) : null}
       <Button disabled={submit.isPending} onClick={onSubmit}>
         <Icon icon={Send} directional />
         {t('submitNow')}
@@ -78,22 +98,17 @@ function DraftStatus({ request }: RequestProps) {
 function StatusText({ request }: RequestProps) {
   const { t } = useTranslation('leave');
   const { locale } = useLocale();
-  const { decision, lineManager } = request;
-  const admins = t('companyAdmins');
-  const values = decision
-    ? {
-        name: decision.by?.name[locale] ?? admins,
-        date: formatShortDateTime(new Date(decision.at), locale),
-      }
-    : { name: lineManager?.name[locale] ?? admins };
+  const { decision, approver } = request;
+  if (!decision) return <WaitingFor approver={approver} />;
+  if (decision.automatic)
+    return <p className="m-0 text-body-sm text-ink-muted">{t('autoApproved')}</p>;
+  const values = {
+    name: decision.by?.name[locale] ?? t('companyAdmins'),
+    date: formatShortDateTime(new Date(decision.at), locale),
+  };
   return (
     <p className="m-0 text-body-sm text-ink-muted">
-      <Trans
-        t={t}
-        i18nKey={decision ? 'decidedBy' : 'waitingFor'}
-        values={values}
-        components={BOLD}
-      />
+      <Trans t={t} i18nKey="decidedBy" values={values} components={BOLD} />
     </p>
   );
 }

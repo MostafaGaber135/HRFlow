@@ -17,6 +17,7 @@ import {
   TABLE_EDGE_INSET,
 } from '@/components/ui/table';
 import { formatDateRange } from '@/lib/calendar-format';
+import { useApproverName } from '../hooks/use-approver';
 import { useDecision, type Decision, type LastActed } from '../hooks/use-decision';
 import { AttachmentLink } from './attachment-link';
 import { DecisionButtons } from './decision-buttons';
@@ -46,8 +47,9 @@ function TableHeader() {
 }
 
 function PersonLink({ request }: { request: PendingRequest }) {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'leave']);
   const { locale } = useLocale();
+  const nameOf = useApproverName();
   const name = request.employee.name[locale];
   return (
     <Link
@@ -61,6 +63,11 @@ function PersonLink({ request }: { request: PendingRequest }) {
         <small className="text-(length:--text-caption) text-ink-muted">
           {request.employee.department?.[locale] ?? t('noDepartment')}
         </small>
+        {request.awaitsYou ? null : (
+          <small className="text-(length:--text-caption) text-ink-muted">
+            {t('leave:awaitsOther', { name: nameOf(request.approver) })}
+          </small>
+        )}
       </span>
     </Link>
   );

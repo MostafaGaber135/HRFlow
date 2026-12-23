@@ -48,6 +48,8 @@ const actorOf = (key: string) => {
   return { id, name };
 };
 
+const MANAGER_APPROVES = { kind: 'manager' as const, person: actorOf(MANAGER) };
+
 /** A stable uuid for a request code: 'R-1052' ends in …1052. */
 export function sampleRequestId(code: string): string {
   return `00000000-0000-4000-b000-${code.slice(2).padStart(12, '0')}`;
@@ -95,6 +97,8 @@ export function saraApprovals(locale: SampleLocale): PendingApprovals {
       ...summaryOf(request),
       employee: personOf(request.employeeKey),
       reason: request.reason[locale],
+      approver: MANAGER_APPROVES,
+      awaitsYou: true,
     }));
   return { items, total: items.length };
 }
@@ -113,7 +117,8 @@ export function requestDetail(
     lineManager: actorOf(MANAGER),
     reason: request.reason[locale],
     submittedAt: eventAt(request, 'submitted') ?? null,
-    decision: decidedAt ? { by: actorOf(MANAGER), at: decidedAt } : null,
+    decision: decidedAt ? { by: actorOf(MANAGER), at: decidedAt, automatic: false } : null,
+    approver: decidedAt ? null : MANAGER_APPROVES,
     comments: request.comments.map((comment, index) => ({
       id: `00000000-0000-4001-b000-${String(index).padStart(12, '0')}`,
       author: actorOf(comment.byKey),
@@ -163,6 +168,6 @@ export const AHMED_FORM_OPTIONS: LeaveFormOptions = {
   },
   warnings: [],
   toSettle: 0,
-  approver: actorOf(MANAGER),
+  approver: MANAGER_APPROVES,
   attachmentsAllowed: true,
 };

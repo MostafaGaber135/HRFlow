@@ -48,11 +48,18 @@ function LoadedForm() {
   );
 }
 
+/** Says where the request goes, as the server routes it; blank until that is known. */
+function useSubtitle(): string {
+  const { t } = useTranslation('leave');
+  const approver = useLeaveFormOptions().data?.approver;
+  return approver ? t(`newSubtitle.${approver.kind}`) : '\u00a0';
+}
+
 export function NewLeavePage() {
   const { t } = useTranslation('leave');
   return (
     <div className="mx-auto max-w-narrow">
-      <PageHeader title={t('newTitle')} subtitle={t('newSubtitle')} />
+      <PageHeader title={t('newTitle')} subtitle={useSubtitle()} />
       <LoadedForm />
     </div>
   );

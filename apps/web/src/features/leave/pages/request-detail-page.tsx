@@ -1,7 +1,7 @@
 // Screen 13, Request details, opened from My requests or Approvals: workflow, facts, comments, the decision (or
 // status) card, what approving does to the balance (annual and casual requests) and the audit history. "Back" returns to the list it was opened from.
 import type { BalanceImpact, LeaveRequestDetail } from '@hrflow/shared';
-import { Link } from '@tanstack/react-router';
+import { Link, Navigate } from '@tanstack/react-router';
 import { ChevronLeft, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/hr/page-header';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useIsSelf } from '@/features/employees/hooks/use-is-self';
 import { formatDate } from '@/lib/format';
 import { errorKey } from '@/lib/known-error';
 import { useLeaveRequest } from '../api/leave-api';
@@ -95,11 +96,26 @@ function RequestDetail({ request }: { request: LeaveRequestDetail }) {
   );
 }
 
-function LoadedRequest({ requestId }: { requestId: string }) {
+interface RequestDetailPageProps {
+  requestId: string;
+  list: RequestListPath;
+}
+
+/** Opened by a link that names the wrong list: your own request belongs to My requests, anyone else's to Approvals,
+ *  so the menu highlights the right one and Back returns to it. */
+function LoadedRequest({ requestId, list }: RequestDetailPageProps) {
   const { t } = useTranslation('leave');
+  const isSelf = useIsSelf();
   const query = useLeaveRequest(requestId);
   if (query.isPending) return <Skeleton className="h-96 w-full" />;
-  if (query.isSuccess) return <RequestDetail request={query.data} />;
+  if (query.isSuccess) {
+    const own = isSelf(query.data.employee.id);
+    if (own && list !== '/requests')
+      return <Navigate to="/requests/$requestId" params={{ requestId }} replace />;
+    if (!own && list !== '/approvals')
+      return <Navigate to="/approvals/$requestId" params={{ requestId }} replace />;
+    return <RequestDetail request={query.data} />;
+  }
   return (
     <Card>
       {errorKey(query.error) === 'NOT_FOUND' ? (
@@ -116,11 +132,6 @@ function LoadedRequest({ requestId }: { requestId: string }) {
   );
 }
 
-interface RequestDetailPageProps {
-  requestId: string;
-  list: RequestListPath;
-}
-
 export function RequestDetailPage({ requestId, list }: RequestDetailPageProps) {
   const { t } = useTranslation('leave');
   return (
@@ -132,7 +143,7 @@ export function RequestDetailPage({ requestId, list }: RequestDetailPageProps) {
         <Icon icon={ChevronLeft} directional />
         {t('back')}
       </Link>
-      <LoadedRequest key={requestId} requestId={requestId} />
+      <LoadedRequest key={requestId} requestId={requestId} list={list} />
     </>
   );
 }

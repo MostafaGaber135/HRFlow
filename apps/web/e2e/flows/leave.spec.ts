@@ -2,7 +2,12 @@
 // multipart request, previews the balance and shows the server's refusals; reviewers must explain a rejection;
 // drafts are submitted from their page. Employees cannot open Approvals.
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { requestDetail, sampleRequestId, saraApprovals } from '../visual/leave-fixtures';
+import {
+  AHMED_FORM_OPTIONS,
+  requestDetail,
+  sampleRequestId,
+  saraApprovals,
+} from '../visual/leave-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
 
@@ -256,4 +261,45 @@ test('the missing-reason error leaves when typing or acting on another row', asy
   await expect(row('Omar Khaled').getByText('Please add a reason for rejecting')).toHaveCount(0);
   await row('Tarek Mansour').getByRole('button', { name: 'Approve' }).click();
   await expect(error).toHaveCount(0);
+});
+
+test('BUG-E2 the form says before sending that nobody else can approve', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await page.route('**/api/leave/requests/form-options', async (route) => {
+    const response = { ...AHMED_FORM_OPTIONS, approver: { kind: 'automatic', person: null } };
+    await route.fulfill({ json: response });
+  });
+  const approved = { ...requestDetail(NOTARY, 'employee', 'en'), status: 'approved' };
+  await recordWrites(page, { status: 201, body: { ...approved, approver: null } });
+  await page.goto('/leave/new');
+  await expect(
+    page.getByText('There is no other approver, so your request is approved when you submit it.'),
+  ).toBeVisible();
+  await expect(page.getByText(/Nobody else can approve your leave/)).toBeVisible();
+  await fillRequest(page);
+  await submit(page);
+  await expect(page.getByText('Request approved')).toBeVisible();
+});
+
+test('BUG-E5 the form names the admins when there is no line manager', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await page.route('**/api/leave/requests/form-options', (route) =>
+    route.fulfill({ json: { ...AHMED_FORM_OPTIONS, approver: { kind: 'admins', person: null } } }),
+  );
+  await page.goto('/leave/new');
+  await expect(page.getByText(/it goes to the Company Admins/)).toBeVisible();
+  await expect(page.getByText(/line manager/)).toHaveCount(0);
+});
+
+test('BUG-E7 someone else’s request highlights Approvals, whatever link opened it', async ({
+  page,
+}) => {
+  await mockApi(page, 'manager', { locale: 'en' });
+  await page.goto(`/requests/${SICK}`);
+  await expect(page).toHaveURL(new RegExp(`/approvals/${SICK}$`));
+  await expect(page.getByRole('link', { name: /^Approvals/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('link', { name: 'My requests' })).not.toHaveAttribute('aria-current');
 });

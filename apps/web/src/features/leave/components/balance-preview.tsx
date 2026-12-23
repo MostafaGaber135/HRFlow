@@ -1,7 +1,7 @@
 // Sticky "Balance preview" card: current days, the days asked for and what would remain after approval, plus
 // who the request goes to. Leave without a balance shows only its days and the rule it follows.
 import type { LeaveFormOptions, LeaveTypeKey } from '@hrflow/shared';
-import { Calendar, TriangleAlert } from 'lucide-react';
+import { Calendar, Info, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { EmptyState } from '@/components/hr/empty-state';
@@ -20,6 +20,7 @@ import {
   type LimitedBalance,
   type PickedPeriod,
 } from '../hooks/leave-period';
+import { useApproverName } from '../hooks/use-approver';
 import { BalanceChange, CasualNote } from './balance-change';
 
 interface BalanceRowsProps {
@@ -131,15 +132,22 @@ function BalanceRows({ balance, days }: BalanceRowsProps) {
 
 function Approver({ approver }: Pick<LeaveFormOptions, 'approver'>) {
   const { t } = useTranslation('leave');
-  const { locale } = useLocale();
-  const name = approver?.name[locale] ?? t('companyAdmins');
+  const name = useApproverName()(approver);
+  if (approver.kind === 'automatic')
+    return (
+      <CardBody className="border-t border-border pt-4">
+        <Note tone="info" icon={Info}>
+          {t('autoApprove')}
+        </Note>
+      </CardBody>
+    );
   return (
     <CardBody className="flex items-center gap-3 border-t border-border pt-4">
-      <Avatar name={name} seed={approver?.id} />
+      <Avatar name={name} seed={approver.person?.id} />
       <div>
         <div className="text-caption font-normal text-ink-muted">{t('goesTo')}</div>
         <b>{name}</b>
-        {approver ? (
+        {approver.kind === 'manager' ? (
           <span className="text-caption font-normal text-ink-muted"> · {t('lineManager')}</span>
         ) : null}
       </div>

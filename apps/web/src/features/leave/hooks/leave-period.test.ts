@@ -26,7 +26,7 @@ const options: LeaveFormOptions = {
   usage: { casualDaysThisYear: 6, childbirthTimes: 0, hajjTimes: 0, maternityTimes: 0 },
   warnings: [],
   toSettle: 0,
-  approver: null,
+  approver: { kind: 'admins', person: null },
   attachmentsAllowed: false,
 };
 const EMPTY = { from: '', to: '' } as const;
