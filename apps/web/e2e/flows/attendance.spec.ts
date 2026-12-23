@@ -1,8 +1,8 @@
 // Attendance against a mocked API on the design's demo morning: checking in sends only the device's location
-// fix (never a time), outside the zone the button is off, check-out needs the confirm dialog, the server's
+// fix and whether a day off was confirmed (never a time), outside the zone the button is off, check-out needs the confirm dialog, the server's
 // refusal wins over the device, and the team table filters through the API. Employees can't open /team.
 import { expect, test, type Page } from '@playwright/test';
-import { AT_DESK, todayAttendance } from '../visual/attendance-fixtures';
+import { AT_DESK, SARA_TEAM, todayAttendance } from '../visual/attendance-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp } from '../visual/screen-steps';
 import { listField, pick } from './pick';
@@ -52,6 +52,7 @@ test('checking in sends the location fix only, then offers Check out', async ({ 
   expect(sent[0]?.path).toBe('/api/attendance/check-in');
   expect(Object.keys(sent[0]?.body as object).sort()).toEqual([
     'accuracyMeters',
+    'confirmDayOff',
     'latitude',
     'longitude',
   ]);
@@ -87,14 +88,92 @@ test('check-out happens only after confirming in the dialog', async ({ page }) =
   const checkOut = page.getByRole('button', { name: 'Check out', exact: true });
   await checkOut.click();
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText('Check out now?');
+  // 08:52 is well before 17:00, so the dialog says the day is not over.
+  await expect(dialog).toContainText('Leave early?');
+  await expect(dialog).toContainText('05:00 PM');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
   expect(sent).toHaveLength(0);
   await checkOut.click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm check-out' }).click();
   await expect(page.getByText('Checked out', { exact: true }).first()).toBeVisible();
-  expect(sent.map((request) => request.path)).toEqual(['/api/attendance/check-out']);
+  expect(sent).toEqual([{ path: '/api/attendance/check-out', body: { confirmEarly: true } }]);
+});
+
+test('BUG-D3 a day off is confirmed before checking in', async ({ page }) => {
+  await mockApi(page, 'employee');
+  const friday = { ...todayAttendance(false), dayOff: 'weekend' };
+  await page.route('**/api/attendance/today', (route) => route.fulfill({ json: friday }));
+  const sent = await recordAttendanceWrites(page, { status: 200, body: todayAttendance(true) });
+  await page.goto('/home');
+  await checkInButton(page).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText('Check in on a day off?');
+  expect(sent).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Check in anyway' }).click();
+  await expect(page.getByText('Checked in', { exact: true })).toBeVisible();
+  expect(sent[0]?.body).toMatchObject({ confirmDayOff: true });
+});
+
+test('BUG-D3 asks when only the server knows it is a day off', async ({ page }) => {
+  await mockApi(page, 'employee');
+  await recordAttendanceWrites(page, {
+    status: 409,
+    body: { error: 'Today is a day off.', code: 'DAY_OFF_CONFIRMATION' },
+  });
+  await page.goto('/home');
+  await checkInButton(page).click();
+  await expect(page.getByRole('alertdialog')).toContainText('Check in on a day off?');
+});
+
+test('BUG-D5 BUG-D6 without an office the message names no zone, and the target is the shift', async ({
+  page,
+}) => {
+  await mockApi(page, 'employee');
+  const today = { ...todayAttendance(false), office: null, dailyTargetMinutes: 450 };
+  await page.route('**/api/attendance/today', (route) => route.fulfill({ json: today }));
+  await recordAttendanceWrites(page, {
+    status: 200,
+    body: { ...todayAttendance(true), office: null },
+  });
+  await page.goto('/home');
+  await expect(page.getByText('Daily target: 7h 30m')).toBeVisible();
+  await checkInButton(page).click();
+  await expect(page.getByText('Checked in', { exact: true })).toBeVisible();
+  await expect(page.getByText('08:52 AM').first()).toBeVisible();
+  await expect(page.getByText(/office zone/i)).toHaveCount(0);
+});
+
+test('BUG-D1 BUG-D7 the team table shows a dash, the flags, and every status filter', async ({
+  page,
+}) => {
+  await mockApi(page, 'manager');
+  const [first, second, ...others] = SARA_TEAM.items;
+  if (!first || !second) throw new Error('The sample team is empty');
+  const items = [
+    { ...first, status: 'untracked' },
+    { ...second, status: 'present', workedOnDayOff: true, leftEarly: true },
+    ...others,
+  ];
+  await page.route(/\/api\/attendance\/team/, (route) =>
+    route.fulfill({ json: { ...SARA_TEAM, items } }),
+  );
+  await page.goto('/team');
+  await expect(page.getByRole('row').nth(1)).toContainText('Attendance had not started yet');
+  await expect(page.getByRole('row').nth(2)).toContainText('Worked on a day off');
+  await expect(page.getByRole('row').nth(2)).toContainText('Left early');
+  await listField(page, 'Status').click();
+  await expect(page.getByRole('option')).toHaveText([
+    'All statuses',
+    'Present',
+    'Late',
+    'Absent',
+    'Not checked in',
+    'On leave',
+    'Weekend',
+    'Holiday',
+    'Worked on a day off',
+  ]);
 });
 
 test('the team table filters by name and status through the API', async ({ page }) => {

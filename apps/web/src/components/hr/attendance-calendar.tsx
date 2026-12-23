@@ -28,6 +28,7 @@ const CELL_STYLE: Record<ApiDayStatus, string> = {
   holiday: 'border-dashed border-border-strong bg-transparent',
   weekend: 'border-dashed border-border bg-transparent',
   none: '',
+  untracked: 'bg-transparent',
 };
 
 const CELL_ICON: Partial<Record<ApiDayStatus, LucideIcon>> = {
@@ -40,14 +41,18 @@ const CELL_ICON: Partial<Record<ApiDayStatus, LucideIcon>> = {
 
 const LEGEND = ['present', 'late', 'absent', 'leave'] as const;
 
-function DayCell({ date, status, today }: { date: IsoDate; status: ApiDayStatus; today: boolean }) {
+type Day = MonthAttendance['days'][number];
+
+function DayCell({ day, today }: { day: Day; today: boolean }) {
+  const { date, status, workedOnDayOff } = day;
   const { t } = useTranslation('attendance');
   const { locale } = useLocale();
   const icon = CELL_ICON[status];
-  const label =
-    status === 'none'
-      ? formatIsoDate(date, locale)
-      : `${formatIsoDate(date, locale)} — ${t(`status.${status}`)}`;
+  const words = [
+    ...(status === 'none' ? [] : [t(`status.${status}`)]),
+    ...(workedOnDayOff ? [t('status.workedOnDayOff')] : []),
+  ];
+  const label = [formatIsoDate(date, locale), ...words].join(' — ');
   return (
     <div
       role="img"
@@ -61,6 +66,7 @@ function DayCell({ date, status, today }: { date: IsoDate; status: ApiDayStatus;
     >
       <span>{Number(date.slice(8))}</span>
       {icon ? <Icon icon={icon} size="badge" className="self-end max-phone:size-3" /> : null}
+      {status === 'untracked' ? <span className="self-end leading-none">—</span> : null}
     </div>
   );
 }
@@ -142,7 +148,7 @@ function MonthGrid({
         <div key={`blank-${String(index)}`} />
       ))}
       {days.map((day) => (
-        <DayCell key={day.date} date={day.date} status={day.status} today={day.date === today} />
+        <DayCell key={day.date} day={day} today={day.date === today} />
       ))}
     </div>
   );

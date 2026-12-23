@@ -290,3 +290,15 @@ export async function setRolePermissions(
     .send({ roles: [{ roleId, permissions }] })
     .expect(200);
 }
+
+const BACKDATED = '400 days';
+
+/** Attendance counts from the day a company and its people were added (docs/ATTENDANCE.md), so a test about earlier
+ *  days makes everyone in the company so far that much older; hire dates stay. */
+export async function backdateCompany(testApp: TestApp, company: SignedInCompany): Promise<void> {
+  const id = company.session.user.company.id;
+  await testApp.prisma.$executeRaw`
+    UPDATE "User" SET "createdAt" = "createdAt" - ${BACKDATED}::interval WHERE "companyId" = ${id}::uuid`;
+  await testApp.prisma.$executeRaw`
+    UPDATE "Company" SET "createdAt" = "createdAt" - ${BACKDATED}::interval WHERE "id" = ${id}::uuid`;
+}

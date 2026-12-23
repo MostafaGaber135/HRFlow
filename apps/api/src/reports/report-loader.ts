@@ -7,10 +7,11 @@ import {
   listDatesInRange,
   type AttendanceReport,
   type IsoDate,
-  type WorkCalendar,
 } from '@hrflow/shared';
 import { loadApprovedLeaves } from '../attendance/approved-leaves.js';
+import type { AttendancePolicy } from '../attendance/attendance-policy.js';
 import { asDbDate, toIsoDate } from '../attendance/day-status.js';
+import { trackingStart } from '../attendance/tracking-start.js';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { buildAttendanceReport, type ReportFacts } from './attendance-report.js';
 
@@ -19,7 +20,7 @@ export interface ReportPeriod {
   to: IsoDate;
   /** The last day that counts: today joins only once the working day is over. */
   lastFinishedDay: IsoDate;
-  calendar: WorkCalendar;
+  policy: Pick<AttendancePolicy, 'calendar' | 'timeZone' | 'companyCreatedOn'>;
 }
 
 /** Everyone, or the people who report to one manager. */
@@ -30,7 +31,7 @@ const COUNTED = { status: 'active' as const, awaitingPassword: false };
 
 async function loadFacts(
   db: TenantTransaction,
-  { from, to, lastFinishedDay, calendar }: ReportPeriod,
+  { from, to, lastFinishedDay, policy }: ReportPeriod,
   departmentId: DepartmentFilter,
   scope: ReportPeople,
 ): Promise<ReportFacts> {
@@ -39,19 +40,30 @@ async function loadFacts(
   const [people, records, leaves] = await Promise.all([
     db.user.findMany({
       where: inDepartment,
-      select: { id: true, departmentId: true, joinedOn: true },
+      select: { id: true, departmentId: true, joinedOn: true, createdAt: true },
     }),
     db.attendance.findMany({
       where: { workDate: range, user: inDepartment },
-      select: { userId: true, workDate: true, status: true, checkInAt: true, checkOutAt: true },
+      select: {
+        userId: true,
+        workDate: true,
+        status: true,
+        checkInAt: true,
+        checkOutAt: true,
+        workedOnDayOff: true,
+      },
     }),
     loadApprovedLeaves(db, undefined, range.gte, range.lte),
   ]);
   return {
     workingDays: listDatesInRange(from, to).filter(
-      (date) => date <= lastFinishedDay && isWorkingDay(date, calendar),
+      (date) => date <= lastFinishedDay && isWorkingDay(date, policy.calendar),
     ),
-    people: people.map((person) => ({ ...person, joinedOn: toIsoDate(person.joinedOn) })),
+    people: people.map((person) => ({
+      id: person.id,
+      departmentId: person.departmentId,
+      trackedFrom: trackingStart(person, policy),
+    })),
     records: records.map(({ workDate, ...record }) => ({ ...record, date: toIsoDate(workDate) })),
     leaves,
   };

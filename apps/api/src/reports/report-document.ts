@@ -39,6 +39,7 @@ const LABELS = {
     lateArrivals: 'مرات التأخير',
     absenceRate: 'نسبة الغياب',
     hours: 'متوسط ساعات العمل',
+    daysOffWorked: 'أيام عمل في عطلات',
     trend: 'اتجاه نسبة الحضور',
     date: 'التاريخ',
     rate: 'نسبة الحضور',
@@ -58,6 +59,7 @@ const LABELS = {
     lateArrivals: 'Late arrivals',
     absenceRate: 'Absence rate',
     hours: 'Avg. daily hours',
+    daysOffWorked: 'Days off worked',
     trend: 'Attendance trend',
     date: 'Date',
     rate: 'Attendance rate',
@@ -104,6 +106,7 @@ function figuresOf(report: AttendanceReport, locale: ReportLocale): ReportFigure
     { label: labels.lateArrivals, value: report.lateArrivals, suffix: '' },
     { label: labels.absenceRate, value: report.absenceRate, suffix: PERCENT },
     { label: labels.hours, value: report.averageDailyHours, suffix: '' },
+    { label: labels.daysOffWorked, value: report.daysOffWorked, suffix: '' },
   ];
 }
 

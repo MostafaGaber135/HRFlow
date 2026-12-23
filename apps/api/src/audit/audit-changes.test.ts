@@ -11,7 +11,13 @@ const SOURCE = fileURLToPath(new URL('..', import.meta.url));
 const ACTION =
   /'((?:employee|account|session|attendance|role|company|department|holiday|report|leave)\.[a-z_]+)'/g;
 /** Keys of notifications, which look the same. */
-const NOTIFICATIONS = ['leave.submitted', 'leave.approved', 'leave.rejected', 'leave.commented'];
+const NOTIFICATIONS = [
+  'leave.submitted',
+  'leave.approved',
+  'leave.rejected',
+  'leave.commented',
+  'leave.withdrawn',
+];
 
 function actionsInCode(): string[] {
   const files = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' }).filter(

@@ -8,7 +8,8 @@ import type { AttendanceStatus } from '../generated/prisma/client.js';
 export interface ReportPerson {
   id: string;
   departmentId: string | null;
-  joinedOn: IsoDate;
+  /** The first day attendance counts for this person; earlier days are in no figure. */
+  trackedFrom: IsoDate;
 }
 
 export interface ReportRecord {
@@ -17,6 +18,7 @@ export interface ReportRecord {
   status: AttendanceStatus;
   checkInAt: Date | null;
   checkOutAt: Date | null;
+  workedOnDayOff: boolean;
 }
 
 export interface ReportFacts {
@@ -32,6 +34,8 @@ export interface ReportFigures {
   absenceRate: number | null;
   lateArrivals: number;
   averageDailyHours: number | null;
+  /** Check-ins on a weekend or holiday: in no rate, but listed for payroll. */
+  daysOffWorked: number;
   trend: { date: IsoDate; rate: number }[];
   /** Keyed by department id; null groups people without a department. */
   lateByDepartment: Map<string | null, number>;
@@ -52,7 +56,7 @@ function tallyDay(
 ) {
   const tally = { date, scheduled: 0, attended: 0, absent: 0 };
   for (const person of people) {
-    if (date < person.joinedOn) continue;
+    if (date < person.trackedFrom) continue;
     tally.scheduled += 1;
     const status = statuses.get(dayKey(person.id, date));
     if (status === 'present' || status === 'late') tally.attended += 1;
@@ -84,7 +88,10 @@ function countLate(people: readonly ReportPerson[], records: readonly ReportReco
 
 export function buildAttendanceReport(facts: ReportFacts): ReportFigures {
   const days = new Set(facts.workingDays);
-  const records = facts.records.filter((record) => days.has(record.date));
+  const trackedFrom = new Map(facts.people.map((person) => [person.id, person.trackedFrom]));
+  const records = facts.records.filter(
+    ({ userId, date }) => days.has(date) && date >= (trackedFrom.get(userId) ?? date),
+  );
   const statuses = new Map(
     records.map((record) => [dayKey(record.userId, record.date), record.status]),
   );
@@ -98,6 +105,7 @@ export function buildAttendanceReport(facts: ReportFacts): ReportFigures {
     absenceRate: scheduled ? percent(sum('absent'), scheduled) : null,
     lateArrivals: [...lateByDepartment.values()].reduce((total, count) => total + count, 0),
     averageDailyHours: averageHours(records),
+    daysOffWorked: facts.records.filter((record) => record.workedOnDayOff).length,
     trend: tallies
       .filter((tally) => tally.scheduled > 0)
       .map((tally) => ({ date: tally.date, rate: percent(tally.attended, tally.scheduled) })),

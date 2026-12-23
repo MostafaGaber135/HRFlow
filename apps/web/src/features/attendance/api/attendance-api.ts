@@ -1,5 +1,5 @@
 // Server state for attendance: your day, check-in / check-out, your month on the calendar, your team's day and
-// the home leave summary. Check-in sends only a location; the server sets the time and the status.
+// the home leave summary. Check-in sends only a location (and that a day off is known); the server sets the time and the status.
 import {
   attendanceSummarySchema,
   leaveOverviewSchema,
@@ -7,6 +7,7 @@ import {
   teamAttendanceSchema,
   todayAttendanceSchema,
   type CheckInInput,
+  type CheckOutInput,
   type TodayAttendance,
 } from '@hrflow/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -101,7 +102,11 @@ export function useCheckIn() {
 }
 
 export function useCheckOut() {
-  return useAttendanceMutation(() =>
-    apiRequest('/attendance/check-out', { method: 'POST', schema: todayAttendanceSchema }),
+  return useAttendanceMutation((input: CheckOutInput) =>
+    apiRequest('/attendance/check-out', {
+      method: 'POST',
+      body: input,
+      schema: todayAttendanceSchema,
+    }),
   );
 }

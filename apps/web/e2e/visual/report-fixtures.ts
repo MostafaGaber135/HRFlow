@@ -53,6 +53,7 @@ export function sampleReport(days: number): AttendanceReport {
     absenceRate: oneDecimal((100 - attendanceRate) * ABSENT_SHARE),
     lateArrivals: lateByDepartment.reduce((sum, row) => sum + row.count, 0),
     averageDailyHours: oneDecimal(7.3 + (prototypeHash(`all${String(days)}`) % 6) / 10),
+    daysOffWorked: 0,
     trend,
     lateByDepartment,
   };

@@ -37,6 +37,7 @@ export type ContentLanguage = 'ar' | 'en';
 /** Stores a file for a company and returns its storage key. */
 export type SaveFile = (companyId: string, content: Buffer) => Promise<string>;
 
+const MILLISECONDS_PER_MINUTE = 60_000;
 export const asDate = (isoDate: string) => new Date(`${isoDate}T00:00:00Z`);
 export const cairoInstant = (localDateTime: string) => {
   const [date = '', time = ''] = localDateTime.split(' ');
@@ -114,6 +115,10 @@ export async function createHolidays(tx: Transaction, companyId: string): Promis
   });
 }
 
+/** Added on the first day of the year, in order: attendance counts from then (docs/ATTENDANCE.md). */
+export const addedAt = (year: number, index: number) =>
+  new Date(asDate(`${String(year)}-01-01`).getTime() + index * MILLISECONDS_PER_MINUTE);
+
 interface UserReferences {
   companyId: string;
   passwordHash: string;
@@ -123,7 +128,7 @@ interface UserReferences {
 
 export async function createUsers(tx: Transaction, references: UserReferences): Promise<IdMap> {
   const ids: IdMap = new Map();
-  for (const employee of EMPLOYEES) {
+  for (const [index, employee] of EMPLOYEES.entries()) {
     const user = await tx.user.create({
       data: {
         companyId: references.companyId,
@@ -139,6 +144,7 @@ export async function createUsers(tx: Transaction, references: UserReferences): 
         emailVerifiedAt: new Date(),
         status: employee.active ? 'active' : 'inactive',
         joinedOn: asDate(employee.joinedOn),
+        createdAt: addedAt(DEMO_YEAR, index),
       },
     });
     ids.set(employee.key, user.id);

@@ -36,14 +36,14 @@ export class MonthlyReportJob implements CompanyJob {
 
   async run(): Promise<void> {
     const { db } = this.tenant;
-    const { timeZone, calendar } = await loadAttendancePolicy(db);
+    const policy = await loadAttendancePolicy(db);
+    const { timeZone, companyCreatedOn } = policy;
     const thisMonth = isoDateInTimeZone(this.clock.now(), timeZone).slice(0, YEAR_AND_MONTH_LENGTH);
     const to = addDays(`${thisMonth}-01`, -1);
     const month = to.slice(0, YEAR_AND_MONTH_LENGTH);
     if (await isDone(db, ACTION, month)) return;
-    const company = await db.company.findFirstOrThrow({ select: { createdAt: true } });
-    if (isoDateInTimeZone(company.createdAt, timeZone) > to) return;
-    const period = { from: `${month}-01`, to, lastFinishedDay: to, calendar };
+    if (companyCreatedOn > to) return;
+    const period = { from: `${month}-01`, to, lastFinishedDay: to, policy };
     const report = await loadAttendanceReport(db, period);
     if (!report || report.attendanceRate === null) return;
     const figures = {

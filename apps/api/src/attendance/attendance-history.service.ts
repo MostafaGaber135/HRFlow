@@ -8,6 +8,7 @@ import {
   workedMinutes,
   type AttendanceSummary,
   type DepartmentFilter,
+  type TeamStatusFilter,
   type IsoDate,
   type MonthAttendance,
   type TeamAttendance,
@@ -22,19 +23,24 @@ import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { loadApprovedLeaves } from './approved-leaves.js';
 import { loadAttendancePolicy, type AttendancePolicy } from './attendance-policy.js';
 import { asDbDate, isInAnyRange, resolveDayStatus, toIsoDate } from './day-status.js';
+import { trackingStart } from './tracking-start.js';
 
 export interface TeamFilters {
   date?: IsoDate | undefined;
   q?: string | undefined;
   departmentId?: DepartmentFilter;
-  status?: string | undefined;
+  status?: TeamStatusFilter | undefined;
 }
+
+const matches = (row: TeamAttendanceRow, status: TeamStatusFilter) =>
+  status === 'workedOnDayOff' ? row.workedOnDayOff : row.status === status;
 
 const PERSON_SELECT = {
   id: true,
   nameAr: true,
   nameEn: true,
   joinedOn: true,
+  createdAt: true,
   role: { select: { key: true, nameAr: true, nameEn: true } },
   department: { select: { id: true, nameAr: true, nameEn: true } },
 } as const;
@@ -45,7 +51,8 @@ interface StoredDay {
   status: AttendanceStatus;
   checkInAt: Date | null;
   checkOutAt: Date | null;
-  workedOnHoliday: boolean;
+  workedOnDayOff: boolean;
+  leftEarly: boolean;
 }
 
 function lastDayOfMonth(month: string): IsoDate {
@@ -78,7 +85,8 @@ function toRow(person: Person, record: StoredDay | undefined, status: TeamAttend
     checkOutAt: checkOutAt?.toISOString() ?? null,
     workedMinutes:
       checkInAt && checkOutAt ? workedMinutes(checkInAt, checkOutAt, checkOutAt) : null,
-    workedOnHoliday: record?.workedOnHoliday ?? false,
+    workedOnDayOff: record?.workedOnDayOff ?? false,
+    leftEarly: record?.leftEarly ?? false,
   };
 }
 
@@ -95,24 +103,29 @@ export class AttendanceHistoryService {
     const dates = listDatesInRange(`${month}-01`, lastDayOfMonth(month));
     const range = { gte: asDbDate(dates[0] ?? today), lte: asDbDate(dates.at(-1) ?? today) };
     const [person, records, leaves] = await Promise.all([
-      this.tenant.db.user.findFirstOrThrow({ where: { id: actor.id }, select: { joinedOn: true } }),
+      this.tenant.db.user.findFirstOrThrow({
+        where: { id: actor.id },
+        select: { joinedOn: true, createdAt: true },
+      }),
       this.tenant.db.attendance.findMany({
         where: { userId: actor.id, workDate: range },
-        select: { workDate: true, status: true },
+        select: { workDate: true, status: true, workedOnDayOff: true },
       }),
       loadApprovedLeaves(this.tenant.db, [actor.id], range.gte, range.lte),
     ]);
-    const byDate = new Map(records.map((record) => [toIsoDate(record.workDate), record.status]));
+    const byDate = new Map(records.map((record) => [toIsoDate(record.workDate), record]));
+    const trackedFrom = trackingStart(person, policy);
     const days = dates.map((date) => ({
       date,
       status: resolveDayStatus({
         date,
         today,
-        joinedOn: toIsoDate(person.joinedOn),
-        recordStatus: byDate.get(date) ?? null,
+        trackedFrom,
+        recordStatus: byDate.get(date)?.status ?? null,
         onApprovedLeave: isInAnyRange(date, leaves.get(actor.id) ?? []),
         calendar: policy.calendar,
       }),
+      workedOnDayOff: byDate.get(date)?.workedOnDayOff ?? false,
     }));
     return { month, today, days };
   }
@@ -141,18 +154,21 @@ export class AttendanceHistoryService {
       this.tenant.db.user.count({ where: everyone }),
     ]);
     const rows = await this.rowsFor(people, date, today, policy);
+    const { status } = filters;
     return {
       date,
       scope,
       department: scope === 'team' ? await this.departmentOf(actor) : null,
       people: total,
-      items: filters.status ? rows.filter((row) => row.status === filters.status) : rows,
+      items: status ? rows.filter((row) => matches(row, status)) : rows,
     };
   }
 
   /** Today's head counts for the dashboard, over the same people as the unfiltered team table. */
   async summary(actor: AuthenticatedUser): Promise<AttendanceSummary> {
-    const { items, date, scope, department } = await this.team(actor, {});
+    const { items: rows, date, scope, department } = await this.team(actor, {});
+    // Somebody hired for a later date is in the table with a dash, but not among today's people.
+    const items = rows.filter((row) => row.status !== 'untracked');
     const countOf = (status: TeamAttendanceRow['status']) =>
       items.filter((row) => row.status === status).length;
     return {
@@ -185,7 +201,8 @@ export class AttendanceHistoryService {
           status: true,
           checkInAt: true,
           checkOutAt: true,
-          workedOnHoliday: true,
+          workedOnDayOff: true,
+          leftEarly: true,
         },
       }),
       loadApprovedLeaves(this.tenant.db, ids, day, day),
@@ -196,7 +213,7 @@ export class AttendanceHistoryService {
       const status = resolveDayStatus({
         date,
         today,
-        joinedOn: toIsoDate(person.joinedOn),
+        trackedFrom: trackingStart(person, policy),
         recordStatus: record?.status ?? null,
         onApprovedLeave: isInAnyRange(date, leaves.get(person.id) ?? []),
         calendar: policy.calendar,

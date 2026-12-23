@@ -46,6 +46,8 @@ export const attendanceReportSchema = z.object({
   lateArrivals: z.number().int().min(0),
   /** Null when nobody has both checked in and out yet. */
   averageDailyHours: z.number().min(0).nullable(),
+  /** Check-ins on a weekend or holiday; in no rate (docs/ATTENDANCE.md). */
+  daysOffWorked: z.number().int().min(0),
   /** Finished working days only, oldest first. */
   trend: z.array(z.object({ date: isoDateSchema, rate: percentSchema })),
   /** Most late arrivals first; a null department groups people without one. */

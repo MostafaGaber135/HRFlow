@@ -2,12 +2,11 @@
 // clock in the company time zone; the location rule runs here, and every change is audited.
 import { Injectable } from '@nestjs/common';
 import {
-  DAILY_TARGET_HOURS,
-  classifyArrival,
   clockTimeInTimeZone,
-  isWorkingDay,
   isoDateInTimeZone,
+  shiftMinutes,
   type CheckInInput,
+  type CheckOutInput,
   type IsoDate,
   type TodayAttendance,
 } from '@hrflow/shared';
@@ -21,21 +20,12 @@ import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-p
 import { ATTENDANCE_RECORD_SELECT, toAttendanceRecord } from './attendance-mapper.js';
 import { loadAttendancePolicy, type AttendancePolicy } from './attendance-policy.js';
 import { checkLocation } from './check-in-rules.js';
-import { asDbDate } from './day-status.js';
-
-const MINUTES_PER_HOUR = 60;
+import { classifyCheckIn, isEarlyCheckOut } from './day-classification.js';
+import { asDbDate, dayOffOn } from './day-status.js';
 
 /** Where a check-in came from, kept in the audit log next to the location result. */
 export interface RequestOrigin {
   ip: string;
-}
-
-/** A day off (weekend or holiday) is never late; a holiday worked is kept for payroll (Art. 129). */
-function arrival(now: Date, date: IsoDate, policy: AttendancePolicy) {
-  const workedOnHoliday = policy.calendar.holidays.includes(date);
-  if (!isWorkingDay(date, policy.calendar))
-    return { status: 'present' as const, minutesLate: 0, workedOnHoliday };
-  return { ...classifyArrival(clockTimeInTimeZone(now, policy.timeZone), policy), workedOnHoliday };
 }
 
 @Injectable()
@@ -59,7 +49,8 @@ export class AttendanceService {
       timeZone: policy.timeZone,
       workStart: policy.workStart,
       workEnd: policy.workEnd,
-      dailyTargetMinutes: DAILY_TARGET_HOURS * MINUTES_PER_HOUR,
+      dailyTargetMinutes: shiftMinutes(policy),
+      dayOff: dayOffOn(date, policy.calendar),
       office: policy.office,
       record: row ? toAttendanceRecord(row) : null,
     };
@@ -74,11 +65,9 @@ export class AttendanceService {
     const policy = await loadAttendancePolicy(this.tenant.db);
     const location = checkLocation(input, policy.office);
     const date = isoDateInTimeZone(now, policy.timeZone);
-    const { status, minutesLate, workedOnHoliday } = arrival(now, date, policy);
+    const arrival = classifyCheckIn(now, date, policy);
     const fields = {
-      status,
-      minutesLate,
-      workedOnHoliday,
+      ...arrival,
       checkInAt: now,
       checkInLatitude: input.latitude,
       checkInLongitude: input.longitude,
@@ -87,17 +76,17 @@ export class AttendanceService {
     try {
       await this.tenant.db.$transaction(async (tx) => {
         await this.storeCheckIn(tx, actor, date, fields);
+        if (arrival.workedOnDayOff && !input.confirmDayOff)
+          throw new ApiException('DAY_OFF_CONFIRMATION');
         const after = {
-          status,
-          minutesLate,
-          workedOnHoliday,
+          ...arrival,
           checkInAt: now.toISOString(),
           distanceMeters: location.distanceMeters,
           accuracyMeters: input.accuracyMeters,
           ip: origin.ip,
         };
         await this.audit(tx, actor, 'attendance.checked_in', date, after);
-        await this.notifyManager(tx, actor, now, policy, status === 'late');
+        await this.notifyManager(tx, actor, now, policy, arrival.status === 'late');
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw new ApiException('ALREADY_CHECKED_IN');
@@ -106,22 +95,29 @@ export class AttendanceService {
     return this.today(actor);
   }
 
-  async checkOut(actor: AuthenticatedUser, origin: RequestOrigin): Promise<TodayAttendance> {
+  async checkOut(
+    actor: AuthenticatedUser,
+    input: CheckOutInput,
+    origin: RequestOrigin,
+  ): Promise<TodayAttendance> {
     const now = this.clock.now();
     const policy = await loadAttendancePolicy(this.tenant.db);
     const date = isoDateInTimeZone(now, policy.timeZone);
+    const leftEarly = isEarlyCheckOut(now, date, policy);
     await this.tenant.db.$transaction(async (tx) => {
       const where = { userId: actor.id, workDate: asDbDate(date), checkInAt: { not: null } };
       const open = await tx.attendance.updateMany({
         where: { ...where, checkOutAt: null },
-        data: { checkOutAt: now },
+        data: { checkOutAt: now, leftEarly },
       });
       if (open.count === 0) {
         const checkedIn = await tx.attendance.count({ where });
         throw new ApiException(checkedIn ? 'ALREADY_CHECKED_OUT' : 'NOT_CHECKED_IN');
       }
+      if (leftEarly && !input.confirmEarly) throw new ApiException('EARLY_CHECKOUT_CONFIRMATION');
       await this.audit(tx, actor, 'attendance.checked_out', date, {
         checkOutAt: now.toISOString(),
+        leftEarly,
         ip: origin.ip,
       });
     });

@@ -11,20 +11,22 @@ function record(
   date: string,
   status: ReportRecord['status'],
   hours?: number,
+  workedOnDayOff = false,
 ): ReportRecord {
   const checkInAt = new Date(`${date}T07:00:00Z`);
   return {
     userId,
     date,
     status,
+    workedOnDayOff,
     checkInAt: hours ? checkInAt : null,
     checkOutAt: hours ? new Date(checkInAt.getTime() + hours * MILLISECONDS_PER_HOUR) : null,
   };
 }
-const person = (id: string, departmentId: string | null, joinedOn = '2026-01-01') => ({
+const person = (id: string, departmentId: string | null, trackedFrom = '2026-01-01') => ({
   id,
   departmentId,
-  joinedOn,
+  trackedFrom,
 });
 const facts = (change: Partial<ReportFacts> = {}): ReportFacts => ({
   workingDays: [SUNDAY, MONDAY],
@@ -62,7 +64,7 @@ describe('buildAttendanceReport', () => {
     ]);
   });
 
-  it('does not schedule people before they joined, or count days outside the calendar', () => {
+  it('BUG-D1 does not schedule people before tracking started, or count days outside the calendar', () => {
     const report = buildAttendanceReport(
       facts({
         people: [person('a', 'it'), person('new', 'it', MONDAY)],
@@ -75,6 +77,27 @@ describe('buildAttendanceReport', () => {
       }),
     );
     expect(report).toMatchObject({ attendanceRate: 100, absenceRate: 0, lateArrivals: 0 });
+  });
+
+  it('BUG-D1 leaves days before tracking started out of every figure', () => {
+    const report = buildAttendanceReport(
+      facts({
+        people: [person('new', 'it', MONDAY)],
+        records: [record('new', SUNDAY, 'late', 2), record('new', MONDAY, 'present', 8)],
+      }),
+    );
+    expect(report).toMatchObject({ attendanceRate: 100, lateArrivals: 0, averageDailyHours: 8 });
+    expect(report.trend).toEqual([{ date: MONDAY, rate: 100 }]);
+  });
+
+  it('BUG-D3 counts work on days off apart from the rates', () => {
+    const report = buildAttendanceReport(
+      facts({
+        people: [person('a', 'it')],
+        records: [record('a', '2026-12-05', 'present', 4, true)],
+      }),
+    );
+    expect(report).toMatchObject({ daysOffWorked: 1, attendanceRate: 0, averageDailyHours: null });
   });
 
   it('has no rates when nobody was scheduled', () => {

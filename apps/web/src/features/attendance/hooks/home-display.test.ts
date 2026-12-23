@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { clockFace, dayState, distanceParts, formatClockTime, greetingKey } from './home-display';
+import {
+  clockFace,
+  dayState,
+  distanceParts,
+  formatClockTime,
+  greetingKey,
+  isBeforeWorkEnd,
+} from './home-display';
 
 const CAIRO = 'Africa/Cairo';
 const MORNING = new Date('2026-12-14T06:52:10Z');
@@ -31,11 +38,19 @@ describe('home display', () => {
       checkInAt: MORNING.toISOString(),
       checkOutAt: null,
       minutesLate: 0,
-      workedOnHoliday: false,
+      workedOnDayOff: false,
+      leftEarly: false,
     };
     expect(dayState(record)).toBe('in');
     expect(dayState({ ...record, checkOutAt: MORNING.toISOString() })).toBe('done');
     expect(dayState({ ...record, status: 'absent', checkInAt: null })).toBe('out');
+  });
+
+  it('BUG-D6 asks before an early check-out, on working days only', () => {
+    const today = { dayOff: null, workEnd: '17:00', timeZone: CAIRO };
+    expect(isBeforeWorkEnd(today, new Date('2026-12-14T14:59:00Z'))).toBe(true);
+    expect(isBeforeWorkEnd(today, new Date('2026-12-14T15:00:00Z'))).toBe(false);
+    expect(isBeforeWorkEnd({ ...today, dayOff: 'weekend' }, MORNING)).toBe(false);
   });
 
   it('words distances and working hours', () => {

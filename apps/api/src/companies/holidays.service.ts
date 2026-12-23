@@ -1,7 +1,8 @@
 // The company's holiday calendar (Company settings): list by year, add (one day or a few in a row), edit, delete,
 // add the fixed-date official holidays of a year, and import rows from a CSV the browser has already parsed. A date
 // holds at most one holiday; days already in the calendar are skipped by the batch actions and refused by the
-// others. Every change is audited and counts the leave over its dates again (leave-recalculation.ts); editing or
+// others. Every change is audited and counts the leave and flags the attendance over its dates again
+// (leave-recalculation.ts, attendance-reflag.ts); editing or
 // deleting a holiday inside approved leave is refused until the admin confirms, knowing how many people it touches.
 import { Injectable } from '@nestjs/common';
 import {
@@ -20,6 +21,7 @@ import {
   type IsoDate,
 } from '@hrflow/shared';
 import type { z } from 'zod';
+import { reflagAttendance } from '../attendance/attendance-reflag.js';
 import { asDbDate, toIsoDate } from '../attendance/day-status.js';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
@@ -194,12 +196,15 @@ export class HolidaysService {
     });
   }
 
-  private recalculate(
+  /** Attendance and leave over the dates follow the new calendar; returns how many people's approved leave changed. */
+  private async recalculate(
     tx: TenantTransaction,
     actor: AuthenticatedUser,
     dates: readonly IsoDate[],
   ): Promise<number> {
-    return recalculateForDates(tx, dates, { actorId: actor.id, at: this.clock.now() });
+    const change = { actorId: actor.id, at: this.clock.now() };
+    await reflagAttendance(tx, dates, change);
+    return recalculateForDates(tx, dates, change);
   }
 
   /** Without the admin's confirmation, a change to anyone's approved leave undoes the whole transaction. */

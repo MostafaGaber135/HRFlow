@@ -19,6 +19,7 @@ import { runWithRequestContext } from '../src/tenancy/request-context.js';
 import {
   addPerson,
   adminOf,
+  backdateCompany,
   createTestApp,
   setRolePermissions,
   signUpCompany,
@@ -115,6 +116,7 @@ describe('monthly report', () => {
       where: { id: employee.id },
       data: { managerId: manager.id },
     });
+    await backdateCompany(testApp, company);
     await Promise.all([run(MonthlyReportJob, MONDAY_0852), run(MonthlyReportJob, MONDAY_0852)]);
     const expected = [manager.id, adminOf(company).id].sort();
     expect(await recipientsOf('reports.monthlyReady')).toEqual(expected);

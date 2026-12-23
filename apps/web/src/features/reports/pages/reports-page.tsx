@@ -131,6 +131,11 @@ function ReportBody({
   return (
     <>
       <Headlines report={query.data} />
+      {query.data.daysOffWorked > 0 ? (
+        <p className="m-0 text-body-sm text-ink-muted">
+          {t('daysOffWorked', { count: query.data.daysOffWorked })}
+        </p>
+      ) : null}
       <ReportDetails report={query.data} view={view} />
     </>
   );

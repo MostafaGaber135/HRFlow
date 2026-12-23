@@ -3,10 +3,12 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req } from '@nestjs/common';
 import {
   checkInInputSchema,
+  checkOutInputSchema,
   monthAttendanceQuerySchema,
   teamAttendanceQuerySchema,
   type AttendanceSummary,
   type CheckInInput,
+  type CheckOutInput,
   type MonthAttendance,
   type TeamAttendance,
   type TodayAttendance,
@@ -51,10 +53,11 @@ export class AttendanceController {
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('att.self')
   checkOut(
+    @Body(new ZodValidationPipe(checkOutInputSchema)) input: CheckOutInput,
     @CurrentUser() actor: AuthenticatedUser,
     @Req() request: Request,
   ): Promise<TodayAttendance> {
-    return this.attendance.checkOut(actor, originOf(request));
+    return this.attendance.checkOut(actor, input, originOf(request));
   }
 
   @Get('month')

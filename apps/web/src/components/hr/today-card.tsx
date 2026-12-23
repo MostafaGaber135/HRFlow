@@ -3,9 +3,11 @@
 import { TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Progress } from '@/components/ui/progress';
+import { formatDuration } from '@/lib/calendar-format';
 
 interface TodayCardProps {
   badge: ReactNode;
@@ -18,6 +20,15 @@ interface TodayCardProps {
 }
 
 const MINUTES_PER_HOUR = 60;
+
+/** "8 hours", or "7h 30m" when the working day is not whole hours. */
+function DailyTarget({ minutes }: { minutes: number }) {
+  const { t } = useTranslation('attendance');
+  const { locale } = useLocale();
+  if (minutes % MINUTES_PER_HOUR === 0)
+    return t('dailyTarget', { count: minutes / MINUTES_PER_HOUR });
+  return t('dailyTargetDuration', { duration: formatDuration(minutes, locale) });
+}
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -50,7 +61,7 @@ export function TodayCard(props: TodayCardProps) {
           label={t('hoursWorked')}
         />
         <div className="text-caption text-ink-muted">
-          {t('dailyTarget', { count: props.targetMinutes / MINUTES_PER_HOUR })}
+          <DailyTarget minutes={props.targetMinutes} />
         </div>
         {props.minutesLate > 0 ? (
           <div className="mt-3 flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2.5 text-body-sm text-warning-soft-fg">

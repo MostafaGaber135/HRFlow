@@ -4,10 +4,9 @@ import type { TeamAttendance, TeamAttendanceRow } from '@hrflow/shared';
 import { RotateCw, Search, TriangleAlert, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
-import { AttendanceBadge } from '@/components/hr/attendance-badge';
+import { AttendanceBadge, AttendanceFlags } from '@/components/hr/attendance-badge';
 import { EmptyState } from '@/components/hr/empty-state';
 import { Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import {
@@ -44,20 +43,12 @@ function TableHeader() {
   );
 }
 
-/** Working on a holiday is kept for payroll (Art. 129): it shows next to the status, never as lateness. */
+/** Flags (worked on a day off, left early) show next to the status, never as lateness. */
 function StatusCell({ row }: { row: TeamAttendanceRow }) {
-  const { t } = useTranslation('team');
-  const status =
-    row.status === 'holiday' ? (
-      <Badge>{t('holiday')}</Badge>
-    ) : (
-      <AttendanceBadge status={row.status} />
-    );
-  if (!row.workedOnHoliday) return status;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      {status}
-      <Badge tone="info">{t('workedOnHoliday')}</Badge>
+      <AttendanceBadge status={row.status} />
+      <AttendanceFlags record={row} />
     </span>
   );
 }
