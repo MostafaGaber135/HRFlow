@@ -63,9 +63,11 @@ function LeaveSection() {
   return (
     <div className="grid gap-3">
       <LeaveReminders warnings={overview.data.warnings} toSettle={overview.data.toSettle} />
-      <LeaveBalanceCards balances={overview.data.balances} />
+      <LeaveBalanceCards
+        balances={overview.data.balances}
+        annualStartsOn={overview.data.annualStartsOn}
+      />
       {canRequest ? (
-        // The phone bar has no room for My balances, so it opens from here.
         <Link
           to="/leave/balances"
           className="hidden justify-self-end text-ui-sm font-semibold text-primary hover:underline max-phone:block focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

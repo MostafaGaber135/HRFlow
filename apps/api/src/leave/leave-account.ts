@@ -286,7 +286,7 @@ export async function loadYearPicture(
     if (type === ANNUAL)
       return {
         type,
-        totalDays: available + usedAnnual,
+        totalDays: Math.max(0, available + usedAnnual),
         usedDays: usedAnnual,
         remainingDays: available,
       };
@@ -295,7 +295,8 @@ export async function loadYearPicture(
         type,
         totalDays: setup.policy.casual.maxDaysPerYear,
         usedDays: sumOf(approved, 'casual'),
-        remainingDays: Math.max(0, Math.min(casualLeft, available)),
+        // Over its own cap shows as over; otherwise it is what the annual balance still allows.
+        remainingDays: casualLeft < 0 ? casualLeft : Math.max(0, Math.min(casualLeft, available)),
       };
     return { type, totalDays: null, usedDays: sumOf(approved, type), remainingDays: null };
   };

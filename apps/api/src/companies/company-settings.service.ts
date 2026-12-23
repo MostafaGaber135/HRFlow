@@ -2,6 +2,7 @@
 // transaction with their audit rows; a part the caller may not manage is hidden and refused.
 import { Injectable } from '@nestjs/common';
 import {
+  isoDateInTimeZone,
   LEGAL_BASELINE,
   normalizeLeavePolicy,
   type CompanySettings,
@@ -13,7 +14,9 @@ import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { recalculateFutureLeave } from '../leave/leave-recalculation.js';
 import { holdersOf } from '../notifications/notification-recipients.js';
+import { lockCompany } from '../tenancy/lock-company.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 
@@ -82,6 +85,7 @@ export class CompanySettingsService {
     if (workplace && !actor.permissions.has('co.set')) throw new ApiException('FORBIDDEN');
     if (leavePolicy && !actor.permissions.has('lv.pol')) throw new ApiException('FORBIDDEN');
     await this.tenant.db.$transaction(async (tx) => {
+      await lockCompany(tx);
       if (workplace) await this.saveWorkplace(tx, actor, workplace);
       if (leavePolicy) await this.saveLeavePolicy(tx, actor, leavePolicy);
     });
@@ -94,9 +98,10 @@ export class CompanySettingsService {
     next: WorkplaceSettings,
   ): Promise<void> {
     const before = await readWorkplace(tx);
+    const workingWeekdays = [...next.workingWeekdays].sort((a, b) => a - b);
     await tx.company.updateMany({
       data: {
-        workingWeekdays: [...next.workingWeekdays].sort((a, b) => a - b),
+        workingWeekdays,
         workStart: next.workStart,
         workEnd: next.workEnd,
         gracePeriodMinutes: next.gracePeriodMinutes,
@@ -108,6 +113,14 @@ export class CompanySettingsService {
       },
     });
     await this.audit(tx, actor, 'company.workplace_updated', before, next);
+    const weekBefore = [...before.workingWeekdays].sort((a, b) => a - b);
+    if (weekBefore.join() !== workingWeekdays.join()) await this.recountLeave(tx, actor);
+  }
+
+  private async recountLeave(tx: TenantTransaction, actor: AuthenticatedUser): Promise<void> {
+    const { timeZone } = await tx.company.findFirstOrThrow({ select: { timeZone: true } });
+    const at = this.clock.now();
+    await recalculateFutureLeave(tx, isoDateInTimeZone(at, timeZone), { actorId: actor.id, at });
   }
 
   /** The schema already refused anything below the legal minimum; the policy applies from the next calculation on. */

@@ -6,6 +6,7 @@ import {
   DEFAULT_TIME_ZONE,
   countLeaveDays,
   zonedTimeToUtc,
+  type BalanceImpact,
   type LeaveFormOptions,
   type LeaveRequestDetail,
   type LeaveRequestList,
@@ -91,6 +92,23 @@ export function ahmedRequests(status: string | null): LeaveRequestList {
   return { items, total: items.length };
 }
 
+/** Annual leave taken from the person's 21 days, as the approver sees it before deciding. */
+function impactOf(request: Sample): BalanceImpact[] {
+  if (request.type !== 'annual' && request.type !== 'casual') return [];
+  const used = USED_LEAVE_DAYS[request.employeeKey] ?? {};
+  const before = DEFAULT_LEAVE_POLICY.annual.days - (used.annual ?? 0) - (used.casual ?? 0);
+  const { days } = summaryOf(request);
+  const casual =
+    request.type === 'casual'
+      ? {
+          usedBefore: used.casual ?? 0,
+          usedAfter: (used.casual ?? 0) + days,
+          maxDaysPerYear: DEFAULT_LEAVE_POLICY.casual.maxDaysPerYear,
+        }
+      : null;
+  return [{ year: YEARS[0], before, after: before - days, casual }];
+}
+
 export function saraApprovals(locale: SampleLocale): PendingApprovals {
   const items = LEAVE_REQUESTS.filter((request) => request.status === 'pending')
     .sort((a, b) => a.from.localeCompare(b.from))
@@ -100,6 +118,7 @@ export function saraApprovals(locale: SampleLocale): PendingApprovals {
       reason: request.reason[locale],
       approver: MANAGER_APPROVES,
       awaitsYou: true,
+      balanceImpact: impactOf(request),
     }));
   return { items, total: items.length };
 }

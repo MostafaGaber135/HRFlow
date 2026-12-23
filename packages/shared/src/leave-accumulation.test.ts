@@ -46,6 +46,14 @@ describe('leave account', () => {
     expect(account).toMatchObject({ available: -3, overdrawn: 3 });
   });
 
+  it('counts days removed beyond a year\u2019s credit as owed, never as 0 (BUG-K1)', () => {
+    const only = leaveAccount(years([2026, -9, 0]), 2026, 3, 2026);
+    expect(only).toMatchObject({ available: -9, overdrawn: 9 });
+    // Another usable year pays first.
+    const paid = leaveAccount(years([2025, 21, 0], [2026, -9, 0]), 2026, 3, 2025);
+    expect(paid).toMatchObject({ available: 12, overdrawn: 0 });
+  });
+
   it('ignores years before the switch and after the current year', () => {
     const account = leaveAccount(years([2020, 99, 0], [2026, 21, 0], [2027, 21, 0]), 2026, 3, 2026);
     expect(account.available).toBe(21);

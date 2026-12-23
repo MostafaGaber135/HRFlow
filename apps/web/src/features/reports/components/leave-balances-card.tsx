@@ -6,8 +6,10 @@ import { ArrowDownToLine, CalendarCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
+import { DayCount } from '@/components/hr/day-count';
 import { EmptyState } from '@/components/hr/empty-state';
 import { LoadError } from '@/components/hr/load-error';
+import { ProrationNote } from '@/components/hr/proration-note';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -152,9 +154,18 @@ function BalanceRow({ row }: { row: LeaveBalanceReportRow }) {
         {row.department?.name[locale] ?? t('noDepartment')}
       </TableCell>
       <TableCell label={label('joinedOn')}>{formatIsoDate(row.joinedOn, locale)}</TableCell>
-      <TableCell label={label('entitlement')}>{row.entitlementDays}</TableCell>
+      <TableCell label={label('entitlement')}>
+        {row.entitlementDays}
+        {row.proration ? <ProrationNote proration={row.proration} /> : null}
+      </TableCell>
       <TableCell label={label('used')}>{row.usedDays}</TableCell>
-      <TableCell label={label('available')}>{row.availableDays}</TableCell>
+      <TableCell label={label('available')}>
+        {row.annualStartsOn ? (
+          t('balances.startsOn', { date: formatIsoDate(row.annualStartsOn, locale) })
+        ) : (
+          <DayCount days={row.availableDays} />
+        )}
+      </TableCell>
       <TableCell label={label('toSettle')}>
         {row.toSettleDays > 0 ? <Badge tone="warning">{row.toSettleDays}</Badge> : 0}
       </TableCell>

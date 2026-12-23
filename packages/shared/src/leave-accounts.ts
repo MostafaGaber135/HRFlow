@@ -39,16 +39,26 @@ export const entitlementTierSchema = z.enum([
   'disability',
 ]);
 
+/** How a first year's days were worked out: tierDays × months ÷ 12, rounded up, plus the hardship days. */
+export const prorationSchema = z.object({
+  tierDays: z.number().int(),
+  months: z.number().int(),
+  hardshipDays: z.number().int(),
+});
+export type Proration = z.infer<typeof prorationSchema>;
+
 export const leaveAccountYearSchema = z.object({
   year: z.number().int(),
   /** Days the entitlement gives (or the balance the year had before the switch, if more). */
   entitlementDays: z.number().int(),
   tier: entitlementTierSchema,
-  prorated: z.boolean(),
+  /** Null when the year's days are not prorated. */
+  proration: prorationSchema.nullable(),
   /** Days carried in from before the switch to the three-year account. */
   carriedOverDays: z.number().int(),
   adjustedDays: z.number().int(),
   usedDays: z.number().int(),
+  /** The current year also carries what was taken beyond every credit, so it can be below zero. */
   leftDays: z.number().int(),
   expired: z.boolean(),
 });
@@ -56,6 +66,8 @@ export type LeaveAccountYear = z.infer<typeof leaveAccountYearSchema>;
 
 export const leaveAccountSchema = z.object({
   currentYear: z.number().int(),
+  /** The first day annual leave can be taken (Art. 124); null once it has come. */
+  annualStartsOn: isoDateSchema.nullable(),
   available: z.number().int(),
   toSettle: z.number().int(),
   overdrawn: z.number().int(),
@@ -75,7 +87,7 @@ export const myLeaveBalancesSchema = z.object({
   annualFrom: isoDateSchema,
   /** This leave year's tier. */
   tier: entitlementTierSchema,
-  account: leaveAccountSchema.omit({ adjustments: true }),
+  account: leaveAccountSchema.omit({ adjustments: true, annualStartsOn: true }),
   casual: z.object({
     maxDaysPerYear: z.number().int().min(0),
     maxDaysPerRequest: z.number().int().min(0),

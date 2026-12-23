@@ -58,6 +58,7 @@ test('times follow the page language with Western digits', async ({ page }) => {
   await prepareApp(page, { ...EN_LIGHT, locale: 'ar' });
   await page.goto('/admin/settings');
   const end = page.getByRole('textbox', { name: 'نهاية الدوام' });
+  await end.waitFor();
   await expect(end).toHaveValue('05:00 م');
   await page.getByRole('button', { name: 'اختر الوقت: نهاية الدوام' }).click();
   const [hours, minutes, halves] = await page.getByRole('listbox').all();

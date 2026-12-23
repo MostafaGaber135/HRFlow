@@ -121,6 +121,7 @@ export const AHMED_LEAVE: LeaveOverview = {
         (balance) => balance.type === type,
       ) as LeaveBalanceSummary,
   ),
+  annualStartsOn: null,
   warnings: [],
   toSettle: 0,
   recent: LEAVE_REQUESTS.filter((request) => request.employeeKey === AHMED)

@@ -1,4 +1,4 @@
-// Pending approvals table: who asks, for what, why, a comment and the two decisions, all in one row. The person
+// Pending approvals table: who asks, for what, what it does to their balance, why, a comment and the two decisions, all in one row. The person
 // opens the full request.
 import { MAX_COMMENT_LENGTH, type PendingApprovals } from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
@@ -17,17 +17,23 @@ import {
   TABLE_EDGE_INSET,
 } from '@/components/ui/table';
 import { formatDateRange } from '@/lib/calendar-format';
+import { cn } from '@/lib/cn';
 import { useApproverName } from '../hooks/use-approver';
 import { useDecision, type Decision, type LastActed } from '../hooks/use-decision';
 import { AttachmentLink } from './attachment-link';
+import { ImpactCell } from './balance-change';
 import { DecisionButtons } from './decision-buttons';
 
 type PendingRequest = PendingApprovals['items'][number];
 
+/** Seven columns fit a laptop screen with both decisions in sight. */
+const NARROW_CELLS = 'phone:[&_td]:px-3 phone:[&_th]:px-3';
 const LOADING_ROWS = 4;
 const LOADING_BARS = [
   { barClassName: 'w-27.5', withAvatar: true },
-  ...['w-20', 'w-5', 'w-27.5', 'w-37.5', 'w-37.5'].map((barClassName) => ({ barClassName })),
+  ...['w-20', 'w-5', 'w-20', 'w-27.5', 'w-37.5', 'w-37.5'].map((barClassName) => ({
+    barClassName,
+  })),
 ];
 
 function TableHeader() {
@@ -38,6 +44,7 @@ function TableHeader() {
         <TableHead>{t('columnEmployee')}</TableHead>
         <TableHead>{t('columnRequest')}</TableHead>
         <TableHead>{t('columnDays')}</TableHead>
+        <TableHead>{t('columnImpact')}</TableHead>
         <TableHead>{t('columnReason')}</TableHead>
         <TableHead>{t('columnComment')}</TableHead>
         <TableHead>{t('columnAction')}</TableHead>
@@ -79,7 +86,7 @@ function ReasonCell({ request }: { request: PendingRequest }) {
     <TableCell card="wide" label={t('columnReason')}>
       {/* The box sits at the start of the cell; inside it the text keeps its own direction, so a long Arabic
           reason is cut at its end, not its beginning. */}
-      <div className="grid max-w-50 justify-items-start">
+      <div className="grid max-w-40 justify-items-start">
         <span dir="auto" title={request.reason} className="max-w-full truncate">
           {request.reason}
         </span>
@@ -134,6 +141,9 @@ function ApprovalRow({ request, lastActed }: { request: PendingRequest; lastActe
         </div>
       </TableCell>
       <TableCell label={t('leave:columnDays')}>{request.days}</TableCell>
+      <TableCell label={t('leave:columnImpact')}>
+        <ImpactCell impact={request.balanceImpact} />
+      </TableCell>
       <ReasonCell request={request} />
       <CommentCell decision={decision} />
       <TableCell card="wide">
@@ -149,7 +159,10 @@ export function ApprovalsTable({ requests }: { requests?: readonly PendingReques
   const [lastActedId, setLastActedId] = useState<string>();
   const lastActed = { id: lastActedId, set: setLastActedId };
   return (
-    <TableWrap aria-busy={requests ? undefined : true} className={TABLE_EDGE_INSET}>
+    <TableWrap
+      aria-busy={requests ? undefined : true}
+      className={cn(TABLE_EDGE_INSET, NARROW_CELLS)}
+    >
       <ResponsiveTable>
         <TableHeader />
         <tbody>

@@ -112,6 +112,7 @@ export const SAMPLE_SENSITIVE: EmployeeSensitive = {
 /** A person hired in 2023: the standard 21 days this leave year, 10 of them used. */
 export const SAMPLE_LEAVE_ACCOUNT: LeaveAccountView = {
   currentYear: 2026,
+  annualStartsOn: null,
   available: 11,
   toSettle: 0,
   overdrawn: 0,
@@ -120,7 +121,7 @@ export const SAMPLE_LEAVE_ACCOUNT: LeaveAccountView = {
       year: 2026,
       entitlementDays: 21,
       tier: 'standard',
-      prorated: false,
+      proration: null,
       carriedOverDays: 0,
       adjustedDays: 0,
       usedDays: 10,

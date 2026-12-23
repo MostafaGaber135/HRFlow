@@ -3,6 +3,7 @@
 import {
   leaveEventSchema,
   leaveTypeKeySchema,
+  type BalanceImpact,
   type LeavePerson,
   type LeaveRequestDetail,
   type LeaveRequestSummary,
@@ -32,13 +33,13 @@ export const SUMMARY_SELECT = {
 export const APPROVAL_SELECT = {
   ...SUMMARY_SELECT,
   reason: true,
+  years: { select: { year: true, days: true }, orderBy: { year: 'asc' } },
   user: { select: { ...PERSON_SELECT, department: { select: DEPARTMENT_SELECT } } },
-} as const;
+} as const satisfies Prisma.LeaveRequestSelect;
 
 export const DETAIL_SELECT = {
   ...APPROVAL_SELECT,
   userId: true,
-  years: { select: { year: true, days: true }, orderBy: { year: 'asc' } },
   decidedAt: true,
   decidedBy: { select: PERSON_SELECT },
   user: {
@@ -62,7 +63,7 @@ export const HISTORY_SELECT = {
 } as const;
 
 type SummaryRow = Prisma.LeaveRequestGetPayload<{ select: typeof SUMMARY_SELECT }>;
-type ApprovalRow = Prisma.LeaveRequestGetPayload<{ select: typeof APPROVAL_SELECT }>;
+export type ApprovalRow = Prisma.LeaveRequestGetPayload<{ select: typeof APPROVAL_SELECT }>;
 type DetailRow = Prisma.LeaveRequestGetPayload<{ select: typeof DETAIL_SELECT }>;
 type HistoryRow = Prisma.AuditLogGetPayload<{ select: typeof HISTORY_SELECT }>;
 
@@ -102,6 +103,7 @@ export function toApproval(
   row: ApprovalRow,
   approver: LeaveApprover,
   awaitsYou: boolean,
+  balanceImpact: BalanceImpact[],
 ): PendingApproval {
   return {
     ...toSummary(row),
@@ -109,6 +111,7 @@ export function toApproval(
     reason: row.reason,
     approver,
     awaitsYou,
+    balanceImpact,
   };
 }
 

@@ -10,12 +10,16 @@ import {
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
+import { DayCount, dayCountText } from '@/components/hr/day-count';
+import { ProrationNote } from '@/components/hr/proration-note';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
+import { formatIsoDate } from '@/lib/calendar-format';
+import { cn } from '@/lib/cn';
 import { useErrorText } from '@/lib/use-error-text';
 import { useAdjustLeave, useLeaveAccount } from '../api/employee-leave-api';
 import { EmployeesError } from './employees-table';
@@ -48,13 +52,14 @@ function AccountRow({ year }: { year: LeaveAccountView['years'][number] }) {
       <td className="py-1.5">
         {year.entitlementDays}{' '}
         <small className="text-ink-muted">({t(`account.tier.${year.tier}`)})</small>
+        {year.proration ? <ProrationNote proration={year.proration} /> : null}
       </td>
       <td className="py-1.5" dir="ltr">
         {year.adjustedDays + year.carriedOverDays}
       </td>
       <td className="py-1.5">{year.usedDays}</td>
       <td className="py-1.5">
-        {year.leftDays}
+        <DayCount days={year.leftDays} />
         {year.expired && year.leftDays > 0 ? (
           <small className="ms-1 text-warning">{t('account.toSettle')}</small>
         ) : null}
@@ -202,6 +207,27 @@ function Adjustments({ account }: { account: LeaveAccountView }) {
   );
 }
 
+/** What can be taken now, or the day annual leave starts while it is still ahead (Art. 124). */
+function AvailableNow({ account }: { account: LeaveAccountView }) {
+  const { t } = useTranslation('employees');
+  const { locale } = useLocale();
+  const { available, toSettle, annualStartsOn } = account;
+  const settle = toSettle > 0 ? ` · ${t('account.toSettleDays', { days: toSettle })}` : '';
+  if (annualStartsOn)
+    return (
+      <p className="m-0 text-body-sm">
+        {t('account.startsOn', { date: formatIsoDate(annualStartsOn, locale) })}
+        {settle}
+      </p>
+    );
+  return (
+    <p className={cn('m-0 text-body-sm', available < 0 && 'font-semibold text-danger')}>
+      {t('account.available', { days: dayCountText(available) })}
+      {settle}
+    </p>
+  );
+}
+
 export function LeaveAccountPanel({ employeeId }: { employeeId: string }) {
   const { t } = useTranslation('employees');
   const query = useLeaveAccount(employeeId, true);
@@ -213,12 +239,7 @@ export function LeaveAccountPanel({ employeeId }: { employeeId: string }) {
       </h3>
       {account ? (
         <>
-          <p className="m-0 text-body-sm">
-            {t('account.available', { days: account.available })}
-            {account.toSettle > 0
-              ? ` · ${t('account.toSettleDays', { days: account.toSettle })}`
-              : ''}
-          </p>
+          <AvailableNow account={account} />
           <AccountYears account={account} />
           <Adjustments account={account} />
           <AdjustForm employeeId={employeeId} account={account} />

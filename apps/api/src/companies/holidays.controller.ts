@@ -14,6 +14,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  holidayConfirmSchema,
   holidayImportSchema,
   holidayInputSchema,
   holidayUpdateSchema,
@@ -85,8 +86,9 @@ export class HolidaysController {
     @CurrentUser() actor: AuthenticatedUser,
     @Param('id', ID) id: string,
     @Body(new ZodValidationPipe(holidayUpdateSchema)) input: HolidayUpdate,
+    @Query(new ZodValidationPipe(holidayConfirmSchema)) { confirm }: { confirm: boolean },
   ): Promise<Holiday> {
-    return this.holidays.update(actor, id, input);
+    return this.holidays.update(actor, id, input, confirm);
   }
 
   @Delete(':id')
@@ -95,7 +97,8 @@ export class HolidaysController {
   async remove(
     @CurrentUser() actor: AuthenticatedUser,
     @Param('id', ID) id: string,
+    @Query(new ZodValidationPipe(holidayConfirmSchema)) { confirm }: { confirm: boolean },
   ): Promise<void> {
-    await this.holidays.remove(actor, id);
+    await this.holidays.remove(actor, id, confirm);
   }
 }

@@ -2,7 +2,13 @@
 // sees every pending request and may step in, but only counts those that wait for them (leave-approver.ts). A decision, the
 // balance it charges, the comment, the history and the notification all commit together or not at all.
 import { Injectable } from '@nestjs/common';
-import { LEAVE_LIST_LIMIT, type PendingApprovals, type PendingCount } from '@hrflow/shared';
+import {
+  LEAVE_LIST_LIMIT,
+  leaveTypeKeySchema,
+  type BalanceImpact,
+  type PendingApprovals,
+  type PendingCount,
+} from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
@@ -12,6 +18,7 @@ import { requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 import { reviewableBy, visibleTo } from './leave-access.js';
 import { loadApproverRoutes, toApprover } from './leave-approver.js';
+import { loadBalanceImpacts } from './leave-balances.js';
 import { lockPerson } from './leave-checks.js';
 import { chargeApproved } from './leave-days.js';
 import {
@@ -20,7 +27,7 @@ import {
   recordLeaveEvents,
   type LeaveEventEntry,
 } from './leave-events.js';
-import { APPROVAL_SELECT, toApproval } from './leave-mapper.js';
+import { APPROVAL_SELECT, toApproval, type ApprovalRow } from './leave-mapper.js';
 
 export interface LeaveDecision {
   outcome: 'approved' | 'rejected';
@@ -58,11 +65,30 @@ export class LeaveApprovalsService {
     const routes = await loadApproverRoutes(this.tenant.db, [
       ...new Set(rows.map((row) => row.user.id)),
     ]);
+    const impacts = await this.impactsOf(rows);
     const items = rows.flatMap((row) => {
       const route = routes.get(row.user.id);
-      return route ? [toApproval(row, toApprover(route), route.ids.includes(actor.id))] : [];
+      if (!route) return [];
+      const impact = impacts.get(row.id) ?? [];
+      return [toApproval(row, toApprover(route), route.ids.includes(actor.id), impact)];
     });
     return { items, total };
+  }
+
+  /** What approving each request does to its person's balance; each person's account is read once. */
+  private async impactsOf(rows: readonly ApprovalRow[]): Promise<Map<string, BalanceImpact[]>> {
+    const impacts = new Map<string, BalanceImpact[]>();
+    for (const userId of new Set(rows.map((row) => row.user.id))) {
+      const own = rows.filter((row) => row.user.id === userId);
+      const requests = own.map(({ leaveType, status, years }) => ({
+        type: leaveTypeKeySchema.parse(leaveType.key),
+        status,
+        years,
+      }));
+      const loaded = await loadBalanceImpacts(this.tenant.db, userId, requests);
+      own.forEach((row, index) => impacts.set(row.id, loaded[index] ?? []));
+    }
+    return impacts;
   }
 
   async pendingCount(actor: AuthenticatedUser): Promise<PendingCount> {

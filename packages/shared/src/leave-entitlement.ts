@@ -30,7 +30,9 @@ export type EntitlementTier = 'none' | 'firstYear' | 'standard' | 'senior' | 'di
 export interface AnnualEntitlement {
   days: number;
   tier: EntitlementTier;
-  /** True when first-year days were prorated. */
+  /** The tier's days for a whole year, before any proration. */
+  tierDays: number;
+  /** True when first-year days were prorated: tierDays × serviceMonths ÷ 12, rounded up. */
   prorated: boolean;
   /** The hardship days included in `days`. */
   hardshipDays: number;
@@ -77,6 +79,7 @@ export function annualEntitlement(
   const none = {
     days: 0,
     tier: 'none' as const,
+    tierDays: 0,
     prorated: false,
     hardshipDays: 0,
     serviceMonths: months,
@@ -88,5 +91,12 @@ export function annualEntitlement(
   const prorated = hiredThisYear && months < MONTHS_PER_YEAR;
   const base = prorated ? Math.ceil((tierDays * months) / MONTHS_PER_YEAR) : tierDays;
   const hardshipDays = person.hardship ? policy.annual.hardshipExtraDays : 0;
-  return { days: base + hardshipDays, tier, prorated, hardshipDays, serviceMonths: months };
+  return {
+    days: base + hardshipDays,
+    tier,
+    tierDays,
+    prorated,
+    hardshipDays,
+    serviceMonths: months,
+  };
 }

@@ -3,6 +3,8 @@
 // them; the report filters and exports; My balances shows each figure with its legal basis. English and Arabic.
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { HolidayInput, HolidayRow } from '@hrflow/shared';
+import { AHMED_LEAVE } from '../visual/attendance-fixtures';
+import { AHMED_BALANCES, sampleHolidays } from '../visual/holiday-fixtures';
 import { mockApi } from '../visual/screen-fixtures';
 import { prepareApp, type Mode } from '../visual/screen-steps';
 import { pick } from './pick';
@@ -194,13 +196,128 @@ test('My balances shows each figure with its legal basis', async ({ page }) => {
   await expect(page.getByText('based on Labour Law 14 of 2025')).toBeVisible();
 });
 
-test('on a phone, Home links to My balances, which has no slot in the bottom bar', async ({
-  page,
-}) => {
+test('on a phone, My balances has its own place in the bottom bar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await prepareApp(page, EN_LIGHT);
   await mockApi(page, 'employee');
   await page.goto('/home');
-  await page.getByRole('link', { name: 'All my balances' }).click();
+  const bar = page.getByRole('navigation', { name: 'Bottom navigation' });
+  await expect(bar.getByRole('link')).toHaveCount(4);
+  await bar.getByRole('link', { name: 'My balances' }).click();
   await expect(page).toHaveURL(/\/leave\/balances$/);
+});
+
+/** Refuses the first try, as the API does while a holiday lies inside approved leave. */
+async function refuseUntilConfirmed(page: Page, method: 'DELETE' | 'PUT') {
+  const sent: string[] = [];
+  await page.route(
+    (url) => /^\/api\/holidays\/.+/.test(url.pathname),
+    (route) => {
+      if (route.request().method() !== method) return route.fallback();
+      const { search } = new URL(route.request().url());
+      sent.push(search);
+      if (search !== '?confirm=true')
+        return route.fulfill({
+          status: 409,
+          json: { error: 'Confirm', code: 'HOLIDAY_CHANGES_LEAVE', people: 3 },
+        });
+      return method === 'DELETE'
+        ? route.fulfill({ status: 204 })
+        : route.fulfill({ json: sampleHolidays(2026).items[0] });
+    },
+  );
+  return sent;
+}
+
+test('BUG-H1 deleting a holiday inside approved leave says how many people it changes', async ({
+  page,
+}) => {
+  await openCalendar(page);
+  const sent = await refuseUntilConfirmed(page, 'DELETE');
+  await page.getByRole('button', { name: 'Delete Labour Day' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  const question = page.getByRole('alertdialog', { name: 'Change approved leave?' });
+  await expect(question).toContainText('approved leave of 3 people');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toBeHidden();
+  expect(sent).toEqual(['']);
+  await page.getByRole('button', { name: 'Delete Labour Day' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await question.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('Holiday deleted')).toBeVisible();
+  expect(sent).toEqual(['', '', '?confirm=true']);
+});
+
+test('BUG-H1 moving a holiday inside approved leave asks the same question', async ({ page }) => {
+  await openCalendar(page);
+  const sent = await refuseUntilConfirmed(page, 'PUT');
+  await page.getByRole('button', { name: 'Edit Labour Day' }).click();
+  const list = page.getByRole('list', { name: 'Holidays in 2026' });
+  await list.getByRole('button', { name: 'Save', exact: true }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Change approved leave?' })
+    .getByRole('button', { name: 'Continue' })
+    .click();
+  await expect(page.getByText('Holiday saved')).toBeVisible();
+  expect(sent).toEqual(['', '?confirm=true']);
+});
+
+const answer = (page: Page, path: string, json: unknown) =>
+  page.route(
+    (url) => url.pathname === path,
+    (route) => route.fulfill({ json }),
+  );
+
+test('BUG-K1 a negative balance is red, never 0', async ({ page }) => {
+  await prepareApp(page, AR_LIGHT);
+  await mockApi(page, 'employee');
+  const [year] = AHMED_BALANCES.account.years;
+  await answer(page, '/api/leave/balances', {
+    ...AHMED_BALANCES,
+    account: {
+      ...AHMED_BALANCES.account,
+      available: -3,
+      overdrawn: 3,
+      years: [{ ...year, usedDays: 24, leftDays: -3 }],
+    },
+  });
+  await page.goto('/leave/balances');
+  const figures = page.getByText('-3', { exact: true });
+  await expect(figures).toHaveCount(2);
+  for (const figure of await figures.all()) await expect(figure).toHaveClass(/text-danger/);
+});
+
+test('BUG-E4 a first year shows how its days were worked out', async ({ page }) => {
+  await prepareApp(page, EN_LIGHT);
+  await mockApi(page, 'employee');
+  const [year] = AHMED_BALANCES.account.years;
+  const proration = { tierDays: 15, months: 9, hardshipDays: 0 };
+  await answer(page, '/api/leave/balances', {
+    ...AHMED_BALANCES,
+    account: {
+      ...AHMED_BALANCES.account,
+      years: [{ ...year, entitlementDays: 12, tier: 'firstYear', proration }],
+    },
+  });
+  await page.goto('/leave/balances');
+  await expect(
+    page.getByText('15 days a year × 9 of 12 months = 11.25, rounded up to 12'),
+  ).toBeVisible();
+});
+
+test('before six months Home says when annual leave starts instead of 0 of 0', async ({ page }) => {
+  await prepareApp(page, EN_LIGHT);
+  await mockApi(page, 'employee');
+  await answer(page, '/api/leave/overview', { ...AHMED_LEAVE, annualStartsOn: '2027-04-01' });
+  await page.goto('/home');
+  await expect(page.getByText('Starts on')).toHaveCount(2);
+  await expect(page.getByText('1 Apr 2027')).toHaveCount(2);
+});
+
+test('the approvals table shows what each request does to the balance', async ({ page }) => {
+  await prepareApp(page, EN_LIGHT);
+  await mockApi(page, 'manager');
+  await page.goto('/approvals');
+  await expect(page.getByRole('columnheader', { name: 'Balance impact' })).toBeVisible();
+  await expect(page.getByRole('group', { name: /^Annual: \d+ to \d+$/ }).first()).toBeVisible();
 });

@@ -269,6 +269,8 @@ export const en = {
     SERVICE_TOO_SHORT:
       'Annual and casual leave start after your first months of service (Law 14/2025, Art. 124). The page shows the date they start.',
     HOLIDAY_EXISTS: 'There is already a holiday on one of these days.',
+    HOLIDAY_CHANGES_LEAVE: 'This change affects approved leave',
+    ADJUSTMENT_BELOW_ZERO: 'This would make the available balance negative',
     HAJJ_SERVICE: 'Hajj leave is available after 5 years of continuous service.',
     HAJJ_LIMIT: 'Hajj leave is granted once during your service.',
     HAJJ_TOO_LONG: 'Hajj leave is longer than the days allowed.',
@@ -285,7 +287,6 @@ export const en = {
     bottomNavigation: 'Bottom navigation',
     toggleSidebar: 'Toggle sidebar',
     language: 'Language',
-    alerts: 'Alerts',
     more: 'More',
     signOut: 'Sign out',
     profile: 'My profile',
@@ -360,6 +361,7 @@ export const en = {
     daysUnit_other: 'days',
     used: 'Used {{used}} of {{total}}',
     takenThisYear: 'Days taken this year',
+    leaveStartsOn: 'Starts on',
     monthlyAttendance: 'Monthly attendance',
     previousMonth: 'Previous month',
     nextMonth: 'Next month',
@@ -453,6 +455,8 @@ export const en = {
       aria: '{{label}}: {{before}} to {{after}}',
       of: 'of {{total}}',
       annual: 'Annual leave',
+      annualShort: 'Annual',
+      annualIn: 'Annual {{year}}',
       casualThisYear: 'Casual leave this year',
       casualFromAnnual: 'Casual leave is taken from your annual balance (Law 14/2025, Art. 128).',
       impactTitle: 'If approved',
@@ -513,6 +517,15 @@ export const en = {
       errorTitle: "Couldn't load your balances",
       errorBody: 'Something went wrong while contacting the server.',
     },
+    startsOn: 'Starts {{date}}',
+    startsOnBody: 'Annual and casual leave can be taken from this day on.',
+    balanceNow: 'Balance {{days}}',
+    proration: {
+      exact: '{{tierDays}} days a year × {{months}} of 12 months = {{result}}',
+      rounded:
+        '{{tierDays}} days a year × {{months}} of 12 months = {{result}}, rounded up to {{rounded}}',
+      hardship: '+ hardship work: {{days}}',
+    },
     serviceStartTitle_one: 'Annual leave starts after {{count}} month of service',
     serviceStartTitle_other: 'Annual leave starts after {{count}} months of service',
     serviceYears_one: '{{count}} year',
@@ -572,6 +585,7 @@ export const en = {
     pendingApprovals: 'Pending approvals',
     columnEmployee: 'Employee',
     columnRequest: 'Request',
+    columnImpact: 'Balance impact',
     columnReason: 'Reason',
     columnComment: 'Comment',
     columnAction: 'Action',
@@ -640,6 +654,7 @@ export const en = {
       commented: 'Added a comment',
       edited: 'Edited the draft',
       withdrawn: 'Withdrew the request',
+      recalculated: 'Days counted again after a calendar change',
     },
   },
   team: {
@@ -692,6 +707,7 @@ export const en = {
     noReportsBody:
       'Your reports show only the people who report directly to you, and you have none. A Company Admin can make you their line manager',
     balances: {
+      startsOn: 'Starts {{date}}',
       title: 'Leave balances {{year}}',
       basis: 'Based on Law 14/2025, Art. 124 to 125 · pending legal review',
       toSettleOnly: 'Older than the settlement window only',
@@ -988,6 +1004,8 @@ export const en = {
       deleteBody: 'Leave and attendance will count this day as a working day again.',
       deleteAction: 'Delete',
       deleted: 'Holiday deleted',
+      affectedTitle: 'Change approved leave?',
+      affectedAction: 'Continue',
       errors: {
         date: 'Choose a date.',
         to: 'The last day must be on or after the first day.',
@@ -1008,6 +1026,10 @@ export const en = {
         too_many_rows: 'only 100 holidays can be imported at once',
       },
     },
+    holidayAffected_one:
+      'This changes the approved leave of {{count}} person. Their days and balance will be counted again, and the balance may go below zero.',
+    holidayAffected_other:
+      'This changes the approved leave of {{count}} people. Their days and balances will be counted again, and a balance may go below zero.',
     holidaysAdded_one: '{{count}} holiday added ({{skipped}} already there)',
     holidaysAdded_other: '{{count}} holidays added ({{skipped}} already there)',
     holidaysCreated_one: 'Holiday added',
@@ -1070,6 +1092,7 @@ export const en = {
     account: {
       title: 'Annual leave account',
       available: 'Days available now: {{days}}',
+      startsOn: 'Annual leave starts on {{date}}',
       toSettleDays: 'older than the settlement period: {{days}}',
       toSettle: 'to settle',
       year: 'Leave year',
@@ -1312,6 +1335,7 @@ export const en = {
       'leave_request.edited': 'Leave draft edited',
       'leave_request.discarded': 'Leave draft discarded',
       'leave_request.withdrawn': 'Leave request withdrawn',
+      'leave_request.recalculated': 'Leave days counted again',
       'leave.balance_adjusted': 'Leave balance corrected',
       'role.permissions_updated': 'Role permissions changed',
       'company.created': 'Company created',

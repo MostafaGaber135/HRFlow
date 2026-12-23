@@ -73,17 +73,15 @@ describe('navigationFor', () => {
 
 describe('bottomBarFor', () => {
   const bar = (permissions: readonly PermissionKey[]) => {
-    const { items, more, alertsSlot } = bottomBarFor(permissions);
+    const { items, more } = bottomBarFor(permissions);
     const keys = (list: typeof items) => list.map((item) => item.labelKey);
-    return { items: keys(items), more: keys(more), alertsSlot };
+    return { items: keys(items), more: keys(more) };
   };
 
-  it('keeps the design’s bar for employees: three items and Alerts', () => {
-    // My balances stays off this bar: Home links to it.
+  it('gives employees all four of their pages, My balances included', () => {
     expect(bar(DEFAULT_ROLE_PERMISSIONS.employee)).toEqual({
-      items: ['home', 'newLeave', 'myRequests'],
+      items: ['home', 'newLeave', 'myRequests', 'myBalances'],
       more: [],
-      alertsSlot: true,
     });
   });
 
@@ -91,7 +89,6 @@ describe('bottomBarFor', () => {
     expect(bar(DEFAULT_ROLE_PERMISSIONS.manager)).toEqual({
       items: ['dashboard', 'approvals', 'teamAttendance'],
       more: ['reports', ...SELF],
-      alertsSlot: false,
     });
     const admin = bar(DEFAULT_ROLE_PERMISSIONS.admin);
     expect([...admin.items, ...admin.more]).toEqual(
@@ -105,7 +102,6 @@ describe('bottomBarFor', () => {
     expect(bar(['lv.all', 'rp.view', 'pp.roles', 'co.set'])).toEqual({
       items: ['approvals', 'reports', 'roles', 'settings'],
       more: [],
-      alertsSlot: false,
     });
   });
 });
