@@ -71,11 +71,34 @@ const PHASE_10B_RULES =
 const PHASE_10B_MENU =
   'Phase 10B: the sidebar has a new item, "My balances", under My requests. Nothing else on the screen changed.';
 
+const BALANCE_IMPACT =
+  'Asked for later: the approvals table has a "Balance impact" column, so the other columns are narrower ' +
+  'and some names and dates wrap.';
+const DEPARTMENT_SUMMARY =
+  'Asked for later: the department summary card sits under the charts, where the prototype is empty.';
+const LINE_MANAGER =
+  'Asked for later: the form has a "Line manager" field, so the fields below it move down.';
+const GRACE_PERIOD_HELP =
+  'Asked for later: the help under the grace period also says where the minutes late count from, which takes a second ' +
+  'line and moves the cards below down.';
+
 export const DIFF_BUDGETS: Record<string, DiffBudget> = {
+  '07-ManagerDashboard.ar-dark': { maxPercent: 1.7, reason: BALANCE_IMPACT },
+  '07-ManagerDashboard.en-light': { maxPercent: 3.4, reason: BALANCE_IMPACT },
+  '08-Approvals.ar-dark': { maxPercent: 1.7, reason: BALANCE_IMPACT },
+  '08-Approvals.en-light': { maxPercent: 3.0, reason: BALANCE_IMPACT },
+  '14-Reports.ar-dark': { maxPercent: 4.1, reason: DEPARTMENT_SUMMARY },
+  '15-AdminDashboard.ar-dark': { maxPercent: 1.7, reason: BALANCE_IMPACT },
+  '15-AdminDashboard.en-light': { maxPercent: 3.4, reason: BALANCE_IMPACT },
+  '17-AddEmployeeDrawer.en-dark': { maxPercent: 1.2, reason: LINE_MANAGER },
+  '19-CompanySettings.en-dark': { maxPercent: 2.0, reason: GRACE_PERIOD_HELP },
   '18-RolesPermissions.ar-light': { maxPercent: 1.4, reason: ARABIC_AUDIT },
   '06-MyRequests.en-dark': { maxPercent: 2.2, reason: FILE_IN_MY_REQUESTS },
   '06-MyRequests.ar-dark': { maxPercent: 2.1, reason: FILE_IN_MY_REQUESTS },
-  '17-AddEmployeeDrawer.ar-light': { maxPercent: 1.2, reason: PHONE_WITH_COUNTRY },
+  '17-AddEmployeeDrawer.ar-light': {
+    maxPercent: 1.4,
+    reason: `${PHONE_WITH_COUNTRY} ${LINE_MANAGER}`,
+  },
   'element.switch-unchecked.ar-dark': { maxPercent: 33.5, reason: DARK_SWITCH_OFF },
   'element.switch-unchecked.en-dark': { maxPercent: 33.5, reason: DARK_SWITCH_OFF },
   '01-LoginScreen.ar-light': {
@@ -150,7 +173,7 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
   },
   '05-LeaveRequest.ar-dark': { maxPercent: 7.0, reason: `${LAW_14_TILES} ${PHASE_10B_RULES}` },
   '05-LeaveRequest.en-dark': { maxPercent: 8.8, reason: `${LAW_14_TILES} ${PHASE_10B_RULES}` },
-  '14-Reports.en-dark': { maxPercent: 1.2, reason: PHASE_10B_MENU },
+  '14-Reports.en-dark': { maxPercent: 4.3, reason: `${PHASE_10B_MENU} ${DEPARTMENT_SUMMARY}` },
   '05-LeaveRequest.en-light': { maxPercent: 1.8, reason: LAW_14_TILES },
   '13-RequestDetail.en-dark': { maxPercent: 1.2, reason: LAW_14_NAMES },
   '18-RolesPermissions.ar-dark': { maxPercent: 1.3, reason: LAW_14_ROLES },

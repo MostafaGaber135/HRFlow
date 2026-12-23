@@ -41,7 +41,7 @@ async function expectSignOutInside(page: Page, height: number): Promise<void> {
 }
 
 for (const viewport of VIEWPORTS)
-  for (const { path, role } of APP_ROUTES)
+  for (const { path, role, landsOn = path } of APP_ROUTES)
     test(`${path} (${role}) scrolls only <main> at ${String(viewport.width)}x${String(viewport.height)}`, async ({
       page,
     }) => {
@@ -50,7 +50,7 @@ for (const viewport of VIEWPORTS)
       await mockApi(page, role, { locale: 'ar' });
       await page.goto(path, { waitUntil: 'networkidle' });
       await expect(page.locator('#main')).toBeVisible();
-      expect(new URL(page.url()).pathname).toBe(path);
+      await expect(page).toHaveURL((url) => url.pathname === landsOn);
 
       const report = await measureScroll(page);
       expect(report.documentHeight).toBeLessThanOrEqual(report.viewportHeight);

@@ -52,9 +52,10 @@ describe('query schemas', () => {
     expect(teamAttendanceQuerySchema.parse({ status: 'all', departmentId: '' })).toEqual({});
   });
 
-  it('accepts not-checked-in as a status filter and rejects unknown ones', () => {
-    expect(teamAttendanceQuerySchema.parse({ status: 'none' }).status).toBe('none');
-    expect(teamAttendanceQuerySchema.safeParse({ status: 'weekend' }).success).toBe(false);
+  it('BUG-D7 accepts every status shown and worked on a day off, and rejects unknown ones', () => {
+    for (const status of ['none', 'weekend', 'holiday', 'workedOnDayOff'])
+      expect(teamAttendanceQuerySchema.parse({ status }).status).toBe(status);
+    expect(teamAttendanceQuerySchema.safeParse({ status: 'untracked' }).success).toBe(false);
   });
 
   it('wants a YYYY-MM month', () => {
