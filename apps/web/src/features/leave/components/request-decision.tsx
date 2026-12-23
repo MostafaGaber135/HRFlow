@@ -12,12 +12,13 @@ import { Icon } from '@/components/ui/icon';
 import { Textarea } from '@/components/ui/input';
 import { Note } from '@/components/ui/note';
 import { notify } from '@/components/ui/toast';
+import { useIsDemo } from '@/features/demo/use-is-demo';
 import { useIsSelf } from '@/features/employees/hooks/use-is-self';
 import { formatShortDateTime } from '@/lib/format';
 import { useErrorText } from '@/lib/use-error-text';
 import { useSubmitDraft } from '../api/leave-api';
 import { useApproverName, useSentToast } from '../hooks/use-approver';
-import { useDecision } from '../hooks/use-decision';
+import { useDecision, type Decision } from '../hooks/use-decision';
 import { DecisionButtons } from './decision-buttons';
 import { DiscardDraft, WithdrawRequest } from './request-removal';
 import { RequestStatusBadge } from './request-status-badge';
@@ -38,27 +39,34 @@ function WaitingFor({ approver }: Pick<LeaveRequestDetail, 'approver'>) {
   );
 }
 
-function DecisionForm({ request }: RequestProps) {
+function DecisionComment({ decision }: { decision: Decision }) {
   const { t } = useTranslation('leave');
+  return (
+    <Field label={t('columnComment')} error={decision.error}>
+      {(control) => (
+        <Textarea
+          {...control}
+          value={decision.comment}
+          maxLength={MAX_COMMENT_LENGTH}
+          placeholder={t('addComment')}
+          onChange={(event) => {
+            decision.setComment(event.target.value);
+          }}
+        />
+      )}
+    </Field>
+  );
+}
+
+function DecisionForm({ request }: RequestProps) {
   const decision = useDecision(request);
+  const isDemo = useIsDemo();
   const isSelf = useIsSelf();
   const manager = request.approver?.kind === 'manager' ? request.approver.person : null;
   return (
     <CardBody className="grid gap-4">
       {manager && !isSelf(manager.id) ? <WaitingFor approver={request.approver} /> : null}
-      <Field label={t('columnComment')} error={decision.error}>
-        {(control) => (
-          <Textarea
-            {...control}
-            value={decision.comment}
-            maxLength={MAX_COMMENT_LENGTH}
-            placeholder={t('addComment')}
-            onChange={(event) => {
-              decision.setComment(event.target.value);
-            }}
-          />
-        )}
-      </Field>
+      {isDemo ? null : <DecisionComment decision={decision} />}
       <div className="flex items-center gap-3">
         <DecisionButtons decision={decision} size="md" className="flex-1" />
       </div>

@@ -64,6 +64,11 @@ attendance, the leave requests and their notifications for the 13 sample employe
 replaces any check-ins and requests made with those accounts while testing. It keeps users, passwords, roles,
 company settings, and people you added yourself. The sample `medical-report.pdf` files are real PDFs you can open.
 
+### Public demo
+
+`DEMO_MODE=true` turns a server into a public demo of Nile Tech with one-click sign-in, almost no changes allowed and an
+hourly reset. Off by default: [docs/DEMO.md](docs/DEMO.md).
+
 ## Design system and visual regression
 
 - `pnpm dev`, then open <http://localhost:5173/design-system>: every UI primitive in the current

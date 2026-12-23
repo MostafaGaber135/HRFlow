@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icon';
 import { Textarea } from '@/components/ui/input';
 import { RequiredLegend } from '@/components/ui/required-legend';
 import { Note } from '@/components/ui/note';
+import { useIsDemo } from '@/features/demo/use-is-demo';
 import { useHolidayNames, type HolidayNames } from '@/features/holidays/api/holidays-api';
 import {
   canPickDay,
@@ -139,21 +140,24 @@ function PeriodField({
 
 function FormFooter({ form }: { form: LeaveFormState }) {
   const { t } = useTranslation('leave');
+  const isDemo = useIsDemo();
   return (
     <div className="flex items-center gap-2 rounded-b-lg border-t border-border bg-muted px-5 py-3.5 max-phone:flex-wrap">
       <Button asChild variant="ghost">
         <Link to="/home">{t('cancel')}</Link>
       </Button>
       <div className="flex-1" />
-      <Button
-        variant="outline"
-        disabled={form.pending}
-        onClick={() => {
-          form.save('draft');
-        }}
-      >
-        {t('saveDraft')}
-      </Button>
+      {isDemo ? null : (
+        <Button
+          variant="outline"
+          disabled={form.pending}
+          onClick={() => {
+            form.save('draft');
+          }}
+        >
+          {t('saveDraft')}
+        </Button>
+      )}
       <Button type="submit" disabled={form.pending}>
         <Icon icon={Send} directional />
         {t('submit')}
@@ -162,8 +166,30 @@ function FormFooter({ form }: { form: LeaveFormState }) {
   );
 }
 
-function FormFields({ form, options }: LeaveFormProps) {
+function ReasonAndFile({ form }: { form: LeaveFormState }) {
   const { t } = useTranslation('leave');
+  return (
+    <>
+      <Field label={t('reason')} required error={form.reasonError}>
+        {(control) => (
+          <Textarea
+            {...control}
+            {...form.reasonField}
+            placeholder={t('reasonPlaceholder')}
+            maxLength={MAX_LEAVE_REASON_LENGTH}
+          />
+        )}
+      </Field>
+      {form.documentRule.allowed ? (
+        <AttachmentField type={form.type} attachment={form.attachment} rule={form.documentRule} />
+      ) : null}
+    </>
+  );
+}
+
+function FormFields({ form, options }: LeaveFormProps) {
+  const { t } = useTranslation('demo');
+  const isDemo = useIsDemo();
   const thisYear = Number(options.today.slice(0, 4));
   const holidayNames = useHolidayNames([thisYear, thisYear + 1]);
   return (
@@ -178,19 +204,13 @@ function FormFields({ form, options }: LeaveFormProps) {
       />
       <TypeRules type={form.type} options={options} />
       <PeriodField form={form} options={options} holidayNames={holidayNames} />
-      <Field label={t('reason')} required error={form.reasonError}>
-        {(control) => (
-          <Textarea
-            {...control}
-            {...form.reasonField}
-            placeholder={t('reasonPlaceholder')}
-            maxLength={MAX_LEAVE_REASON_LENGTH}
-          />
-        )}
-      </Field>
-      {form.documentRule.allowed ? (
-        <AttachmentField type={form.type} attachment={form.attachment} rule={form.documentRule} />
-      ) : null}
+      {isDemo ? (
+        <Note tone="info" icon={Info}>
+          {t('leaveNote')}
+        </Note>
+      ) : (
+        <ReasonAndFile form={form} />
+      )}
     </CardBody>
   );
 }

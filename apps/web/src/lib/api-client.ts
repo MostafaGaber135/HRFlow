@@ -64,7 +64,11 @@ export function readCsrfCookie(): string | undefined {
 }
 
 function headersFor(body: unknown, accessToken: string | undefined): Headers {
-  const headers = new Headers({ Accept: 'application/json' });
+  const headers = new Headers({
+    Accept: 'application/json',
+    // The language on screen, which can differ from the browser's.
+    'Accept-Language': document.documentElement.lang,
+  });
   // The browser writes a form's own Content-Type, with its boundary.
   if (body !== undefined && !(body instanceof FormData))
     headers.set('Content-Type', 'application/json');

@@ -1,6 +1,6 @@
 // The notifications the prototype shows each sample person, as GET /api/notifications would return them.
 import type { NotificationItem, NotificationList, RoleKey } from '@hrflow/shared';
-import { EMPLOYEES } from '../../../api/prisma/seed/sample-data';
+import { EMPLOYEES } from '../../../api/src/demo/data/sample-data';
 import { DEMO_NOW } from './attendance-fixtures';
 import { sampleRequestId } from './leave-fixtures';
 

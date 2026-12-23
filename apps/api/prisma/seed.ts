@@ -5,25 +5,19 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { DEFAULT_WORKING_WEEKDAYS } from '@hrflow/shared';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { AttachmentStorage } from '../src/leave/attachment-storage.js';
-import { DEMO_MORNING, createAttendance } from './seed/attendance-step.js';
-import { createNotifications } from './seed/notification-step.js';
-import { HOLIDAYS, LEAVE_REQUESTS, NOTIFICATIONS } from './seed/sample-data.js';
+import { DEMO_MORNING, createAttendance } from '../src/demo/data/attendance-step.js';
+import { createDemoCompany } from '../src/demo/data/demo-company.js';
+import { createNotifications } from '../src/demo/data/notification-step.js';
+import { HOLIDAYS, LEAVE_REQUESTS, NOTIFICATIONS } from '../src/demo/data/sample-data.js';
 import { readSeedEnvironment, TRANSACTION_TIMEOUT_MILLISECONDS } from './seed/seed-environment.js';
 import {
-  createBalances,
-  createCompany,
-  createDepartments,
-  createHolidays,
   createLeaveRequests,
-  createLeaveTypes,
-  createRoles,
-  createUsers,
   removeDemoCompany,
   seedPermissionCatalogue,
   type ContentLanguage,
   type SaveFile,
   type Transaction,
-} from './seed/seed-steps.js';
+} from '../src/demo/data/seed-steps.js';
 
 const WORK_CALENDAR = {
   workingWeekdays: DEFAULT_WORKING_WEEKDAYS,
@@ -38,13 +32,7 @@ async function seedTenant(
 ): Promise<{ attendanceRows: number; replacedFiles: string[] }> {
   await seedPermissionCatalogue(tx);
   const replacedFiles = await removeDemoCompany(tx);
-  const companyId = await createCompany(tx);
-  const departmentIds = await createDepartments(tx, companyId);
-  const roleIds = await createRoles(tx, companyId);
-  const leaveTypeIds = await createLeaveTypes(tx, companyId);
-  await createHolidays(tx, companyId);
-  const userIds = await createUsers(tx, { companyId, passwordHash, departmentIds, roleIds });
-  await createBalances(tx, companyId, userIds, leaveTypeIds);
+  const { companyId, userIds, leaveTypeIds } = await createDemoCompany(tx, { passwordHash });
   await createLeaveRequests(tx, {
     companyId,
     userIds,

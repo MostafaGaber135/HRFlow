@@ -14,6 +14,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { runWithRequestContext } from '../tenancy/request-context.js';
 import { CheckInReminderJob } from './check-in-reminder.job.js';
 import type { CompanyJob } from './company-job.js';
+import { DemoResetJob } from './demo-reset.job.js';
 import { LeaveRoutingJob } from './leave-routing.job.js';
 import { MonthlyReportJob } from './monthly-report.job.js';
 
@@ -48,8 +49,9 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
     reminder: CheckInReminderJob,
     monthlyReport: MonthlyReportJob,
     leaveRouting: LeaveRoutingJob,
+    demoReset: DemoResetJob,
   ) {
-    this.jobs = [reminder, monthlyReport, leaveRouting];
+    this.jobs = [reminder, monthlyReport, leaveRouting, demoReset];
   }
 
   async onApplicationBootstrap(): Promise<void> {

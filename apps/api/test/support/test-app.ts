@@ -19,9 +19,10 @@ import { expect, vi } from 'vitest';
 import { MailTransport, type MailMessage } from '../../src/mail/mail-transport.js';
 import { MailQueue } from '../../src/mail/mail.queue.js';
 import { AppModule } from '../../src/app.module.js';
-import { ENVIRONMENT, type Environment } from '../../src/config/environment.js';
+import { ENVIRONMENT, loadEnvironment, type Environment } from '../../src/config/environment.js';
 import { PasswordHasher } from '../../src/auth/password-hasher.js';
 import { otpThrottleKeys } from '../../src/otp/otp.service.js';
+import { DEMO_EMAIL_DOMAIN } from '../../src/demo/demo-policy.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { MemoryRateLimiterStore } from '../../src/security/memory-rate-limiter.store.js';
 import { RATE_LIMITER_STORE } from '../../src/security/rate-limiter.js';
@@ -66,7 +67,14 @@ function fakeTransport(outbox: MailMessage[], failing: Set<string>) {
   };
 }
 
-export async function createTestApp(): Promise<TestApp> {
+export interface TestAppOptions {
+  /** Settings that differ from .env, such as DEMO_MODE. */
+  environment?: Partial<Environment>;
+  /** The part after the @ of the public demo's accounts, so no test touches the developer's own sample company. */
+  demoDomain?: string;
+}
+
+export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const outbox: MailMessage[] = [];
   const failingAddresses = new Set<string>();
   const limits = new MemoryRateLimiterStore();
@@ -75,6 +83,10 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(limits)
     .overrideProvider(MailTransport)
     .useValue(fakeTransport(outbox, failingAddresses))
+    .overrideProvider(ENVIRONMENT)
+    .useValue({ ...loadEnvironment(), ...options.environment })
+    .overrideProvider(DEMO_EMAIL_DOMAIN)
+    .useValue(options.demoDomain ?? 'demo.integration.test')
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
   const environment = app.get<Environment>(ENVIRONMENT);

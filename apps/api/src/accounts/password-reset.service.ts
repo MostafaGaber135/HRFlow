@@ -7,6 +7,7 @@ import { PasswordHasher } from '../auth/password-hasher.js';
 import { digestOf, newOpaqueToken } from '../auth/token-hash.js';
 import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { DemoPolicy } from '../demo/demo-policy.js';
 import { MailQueue } from '../mail/mail.queue.js';
 import { OtpService } from '../otp/otp.service.js';
 import { RateLimiter } from '../security/rate-limiter.js';
@@ -32,6 +33,7 @@ export class PasswordResetService {
     private readonly limiter: RateLimiter,
     private readonly otp: OtpService,
     private readonly mails: MailQueue,
+    private readonly demo: DemoPolicy,
   ) {}
 
   /**
@@ -39,10 +41,13 @@ export class PasswordResetService {
    * Invited people get no code here: only their latest invite link can ask for one.
    */
   async requestCode(email: string, locale: Locale, clientIp: string): Promise<OtpChallenge> {
-    const user = await this.prisma.user.findFirst({
-      where: { email, status: 'active', awaitingPassword: false },
-      select: { id: true },
-    });
+    // A shared demo account is treated like an unknown address.
+    const user = this.demo.isDemoAccount(email)
+      ? null
+      : await this.prisma.user.findFirst({
+          where: { email, status: 'active', awaitingPassword: false },
+          select: { id: true },
+        });
     const challenge = await this.otp.open(
       { purpose: 'password_reset', email, locale, ...(user ? { userId: user.id } : {}) },
       clientIp,
@@ -58,7 +63,8 @@ export class PasswordResetService {
       where: { id: userId ?? '', email, status: 'active' },
       select: { id: true, companyId: true, awaitingPassword: true, inviteExpiresAt: true },
     });
-    if (!user || !stillInvited(user)) throw new ApiException('OTP_EXPIRED');
+    if (!user || !stillInvited(user) || this.demo.isDemoAccount(email))
+      throw new ApiException('OTP_EXPIRED');
     const token = newOpaqueToken();
     await this.prisma.$transaction([
       this.prisma.passwordToken.deleteMany({ where: { userId: user.id, usedAt: null } }),
@@ -85,7 +91,7 @@ export class PasswordResetService {
       },
       include: { user: { select: { email: true } } },
     });
-    if (!pass) throw new ApiException('LINK_INVALID');
+    if (!pass || this.demo.isDemoAccount(pass.user.email)) throw new ApiException('LINK_INVALID');
     const passwordHash = await this.hasher.hash(password);
     await this.store(pass, passwordHash, locale);
     // Codes sent before the reset (to sign in, to change something) stop working with the old password.

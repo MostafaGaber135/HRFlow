@@ -3,6 +3,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { PermissionsGuard } from '../authorization/permissions.guard.js';
+import { DemoWriteGuard } from '../demo/demo-write.guard.js';
 import { MailModule } from '../mail/mail.module.js';
 import { OtpModule } from '../otp/otp.module.js';
 import { AccessTokenGuard } from './access-token.guard.js';
@@ -42,7 +43,8 @@ import { StepUpService } from './step-up.service.js';
     // Order matters: Nest runs global guards in registration order, so identity is known before permissions.
     { provide: APP_GUARD, useClass: AccessTokenGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_GUARD, useClass: DemoWriteGuard },
   ],
-  exports: [PasswordChangeService, StepUpService],
+  exports: [PasswordChangeService, StepUpService, SessionService, PasswordHasher],
 })
 export class AuthModule {}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMAIL_DOMAIN } from '../../prisma/seed/sample-data.js';
+import { EMAIL_DOMAIN } from '../demo/data/sample-data.js';
 import {
   isDemoAddress,
   isRefusedRecipient,
@@ -29,12 +29,30 @@ describe('the demo address guard', () => {
 
   it('refuses only during real delivery outside production', () => {
     const address = 'a@example.com';
-    expect(isRefusedRecipient(address, { NODE_ENV: 'development', MAIL_MODE: 'smtp' })).toBe(true);
-    expect(isRefusedRecipient(address, { NODE_ENV: 'test', MAIL_MODE: 'smtp' })).toBe(true);
-    expect(isRefusedRecipient(address, { NODE_ENV: 'development', MAIL_MODE: 'mailpit' })).toBe(
-      false,
-    );
-    expect(isRefusedRecipient(address, { NODE_ENV: 'production', MAIL_MODE: 'smtp' })).toBe(false);
+    expect(
+      isRefusedRecipient(address, { NODE_ENV: 'development', MAIL_MODE: 'smtp', DEMO_MODE: false }),
+    ).toBe(true);
+    expect(
+      isRefusedRecipient(address, { NODE_ENV: 'test', MAIL_MODE: 'smtp', DEMO_MODE: false }),
+    ).toBe(true);
+    expect(
+      isRefusedRecipient(address, {
+        NODE_ENV: 'development',
+        MAIL_MODE: 'mailpit',
+        DEMO_MODE: false,
+      }),
+    ).toBe(false);
+    expect(
+      isRefusedRecipient(address, { NODE_ENV: 'production', MAIL_MODE: 'smtp', DEMO_MODE: false }),
+    ).toBe(false);
+  });
+
+  it('9d-C6 sends nothing to the shared accounts while the demo is on, in any mode', () => {
+    for (const MAIL_MODE of ['mailpit', 'smtp'] as const) {
+      const mode = { NODE_ENV: 'production', MAIL_MODE, DEMO_MODE: true } as const;
+      expect(isRefusedRecipient(`hoda.fathy@${EMAIL_DOMAIN}`, mode)).toBe(true);
+      expect(isRefusedRecipient('someone@company.eg', mode)).toBe(false);
+    }
   });
 
   it('uses Mailpit unless real delivery is on', () => {

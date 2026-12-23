@@ -89,6 +89,11 @@ export const environmentSchema = z.object({
     .optional(),
   /** Runs the background jobs in this process. Turn off on servers that should only answer requests. */
   JOBS_ENABLED: z.stringbool().default(true),
+  /**
+   * The public demo (docs/DEMO.md): one-click sign-in to the sample company, where strangers share the accounts, almost
+   * nothing can be changed and the data is put back every hour. Never on a server with real companies.
+   */
+  DEMO_MODE: z.stringbool().default(false),
   /** Reverse proxies in front of the API; client IPs for rate limits are read through this many hops. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(DEFAULT_TRUST_PROXY_HOPS),
 });

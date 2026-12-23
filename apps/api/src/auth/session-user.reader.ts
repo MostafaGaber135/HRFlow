@@ -4,11 +4,15 @@ import { Injectable } from '@nestjs/common';
 import type { SessionUser } from '@hrflow/shared';
 import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { DemoPolicy } from '../demo/demo-policy.js';
 import { knownPermissions } from './known-permissions.js';
 
 @Injectable()
 export class SessionUserReader {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly demo: DemoPolicy,
+  ) {}
 
   async read(userId: string, companyId: string): Promise<SessionUser> {
     const user = await this.prisma.user.findFirst({
@@ -27,6 +31,7 @@ export class SessionUserReader {
       permissions: [...knownPermissions(user.role.permissions.map((grant) => grant.permissionKey))],
       company: { id: user.company.id, name: { ar: user.company.nameAr, en: user.company.nameEn } },
       locale: user.locale,
+      ...((await this.demo.isDemoCompany(companyId)) ? { demo: true as const } : {}),
     };
   }
 }

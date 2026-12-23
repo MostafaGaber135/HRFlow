@@ -1,11 +1,17 @@
 // The four leave-type tiles: icon, name and days left ("No deduction" for leave without a limit). Two columns
 // on phones; exactly one is chosen.
-import { LEAVE_TYPE_KEYS, type LeaveFormOptions, type LeaveTypeKey } from '@hrflow/shared';
+import {
+  LEAVE_TYPE_KEYS,
+  needsDocument,
+  type LeaveFormOptions,
+  type LeaveTypeKey,
+} from '@hrflow/shared';
 import { useTranslation } from 'react-i18next';
 import { LEAVE_TYPE_ICON } from '@/components/hr/leave-balance-cards';
 import { useLocale } from '@/app/providers/locale-provider';
 import { dayCountText } from '@/components/hr/day-count';
 import { Icon } from '@/components/ui/icon';
+import { useIsDemo } from '@/features/demo/use-is-demo';
 import { formatIsoDate } from '@/lib/calendar-format';
 import { RequiredMark } from '@/components/ui/required-legend';
 import { cn } from '@/lib/cn';
@@ -71,6 +77,9 @@ function TypeTile({
 
 export function LeaveTypeTiles(props: LeaveTypeTilesProps) {
   const { t } = useTranslation('leave');
+  const isDemo = useIsDemo();
+  // The public demo takes no files, so the types that cannot be sent without one are not offered.
+  const types = LEAVE_TYPE_KEYS.filter((type) => !isDemo || !needsDocument(type));
   return (
     <div role="group" aria-label={t('type')} className="grid gap-1.5">
       <span className="flex text-label">
@@ -78,7 +87,7 @@ export function LeaveTypeTiles(props: LeaveTypeTilesProps) {
         <RequiredMark />
       </span>
       <div className="grid grid-cols-4 gap-3 max-phone:grid-cols-2">
-        {LEAVE_TYPE_KEYS.map((type) => (
+        {types.map((type) => (
           <TypeTile key={type} type={type} {...props} />
         ))}
       </div>

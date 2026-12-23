@@ -4,6 +4,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ENVIRONMENT, type Environment } from '../config/environment.js';
 import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { DemoPolicy } from '../demo/demo-policy.js';
 import { digestOf, newOpaqueToken } from './token-hash.js';
 
 const MILLISECONDS_PER_HOUR = 60 * 60 * 1000;
@@ -42,6 +43,7 @@ export class RefreshTokenService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(ENVIRONMENT) private readonly environment: Environment,
+    private readonly demo: DemoPolicy,
   ) {}
 
   private lifetimeHours(persistent: boolean): number {
@@ -74,6 +76,7 @@ export class RefreshTokenService {
     });
     if (!stored || stored.revokedAt || stored.expiresAt <= new Date())
       throw new ApiException('SESSION_EXPIRED');
+    if (this.demo.isLeftOver(stored.userAgent)) throw new ApiException('SESSION_EXPIRED');
     const claimed = await this.prisma.refreshToken.updateMany({
       where: { id: stored.id, usedAt: null },
       data: { usedAt: new Date() },
@@ -121,11 +124,14 @@ export class RefreshTokenService {
     action: string,
     actorId?: string,
   ): Promise<void> {
+    const ended = { where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } };
+    // Visitors of the demo can read its activity log: one visitor's coming and going is not for the others.
+    if (await this.demo.isDemoCompany(companyId)) {
+      await this.prisma.refreshToken.updateMany(ended);
+      return;
+    }
     await this.prisma.$transaction([
-      this.prisma.refreshToken.updateMany({
-        where: { familyId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      }),
+      this.prisma.refreshToken.updateMany(ended),
       this.prisma.auditLog.create({
         data: { companyId, actorId, action, entityType: 'session', entityId: familyId },
       }),

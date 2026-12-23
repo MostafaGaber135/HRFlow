@@ -1,7 +1,8 @@
-// /login: "Welcome back" card with the sign-in form. The design's quick demo row is left out on purpose.
+// /login: "Welcome back" card with the sign-in form, and on the public demo its one-click sign-in.
 // A ?redirect= path (checked by safeRedirectPath) is honoured after sign-in.
 import { useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { DemoSignIn } from '@/features/demo/components/demo-sign-in';
 import { AuthLayout } from '../components/auth-layout';
 import { AuthTabs } from '../components/auth-tabs';
 import { SignInForm } from '../components/sign-in-form';
@@ -33,6 +34,7 @@ export function SignInPage({ redirect }: { redirect?: string }) {
     <AuthLayout title={t('welcomeBack')} subtitle={t('signInSubtitle')} hasRequired>
       <AuthTabs active="sign-in" />
       <SignInForm state={state} />
+      <DemoSignIn />
     </AuthLayout>
   );
 }

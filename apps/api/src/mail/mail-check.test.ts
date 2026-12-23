@@ -34,6 +34,7 @@ function checkWith(redis: typeof answering, overrides: Partial<Environment> = {}
     MAIL_MODE: 'mailpit',
     MAILPIT_SMTP_URL: `smtp://127.0.0.1:${String(port)}`,
     JOBS_ENABLED: true,
+    DEMO_MODE: false,
     ...overrides,
   } as Environment;
   return new MailCheck(environment, redis, new MailTransport(environment));

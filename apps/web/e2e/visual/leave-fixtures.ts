@@ -19,7 +19,7 @@ import {
   HOLIDAYS,
   LEAVE_REQUESTS,
   USED_LEAVE_DAYS,
-} from '../../../api/prisma/seed/sample-data';
+} from '../../../api/src/demo/data/sample-data';
 import { sampleEmployeeId } from './employee-fixtures';
 import { sampleBalances } from './leave-balance-fixtures';
 

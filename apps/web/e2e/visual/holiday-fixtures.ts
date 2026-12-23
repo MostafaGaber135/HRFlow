@@ -9,7 +9,7 @@ import {
   type LeaveBalanceReportRow,
   type MyLeaveBalances,
 } from '@hrflow/shared';
-import { EMPLOYEES, USED_LEAVE_DAYS } from '../../../api/prisma/seed/sample-data';
+import { EMPLOYEES, USED_LEAVE_DAYS } from '../../../api/src/demo/data/sample-data';
 import { SAMPLE_FORM_OPTIONS, departmentId, sampleEmployeeId } from './employee-fixtures';
 import { sampleBalances } from './leave-balance-fixtures';
 

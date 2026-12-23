@@ -3,7 +3,8 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { AttachmentStorage } from '../src/leave/attachment-storage.js';
-import { findDemoCompany, refreshDemo } from './seed/refresh-steps.js';
+import { findDemoCompany } from '../src/demo/data/demo-company.js';
+import { refreshDemo } from '../src/demo/data/refresh-steps.js';
 import { readSeedEnvironment, TRANSACTION_TIMEOUT_MILLISECONDS } from './seed/seed-environment.js';
 
 async function main(): Promise<void> {

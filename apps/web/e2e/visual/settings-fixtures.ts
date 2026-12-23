@@ -3,7 +3,7 @@
 import { DEFAULT_LEAVE_POLICY, LEGAL_BASELINE, type CompanySettings } from '@hrflow/shared';
 import type { Page } from '@playwright/test';
 import { PNG } from 'pngjs';
-import { COMPANY } from '../../../api/prisma/seed/sample-data';
+import { COMPANY } from '../../../api/src/demo/data/sample-data';
 
 export const SAMPLE_SETTINGS: CompanySettings = {
   workplace: {

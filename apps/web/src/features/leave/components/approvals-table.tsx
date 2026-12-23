@@ -16,6 +16,7 @@ import {
   TableWrap,
   TABLE_EDGE_INSET,
 } from '@/components/ui/table';
+import { useIsDemo } from '@/features/demo/use-is-demo';
 import { formatDateRange } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
 import { useApproverName } from '../hooks/use-approver';
@@ -38,6 +39,7 @@ const LOADING_BARS = [
 
 function TableHeader() {
   const { t } = useTranslation('leave');
+  const isDemo = useIsDemo();
   return (
     <thead>
       <TableRow>
@@ -46,7 +48,7 @@ function TableHeader() {
         <TableHead>{t('columnDays')}</TableHead>
         <TableHead>{t('columnImpact')}</TableHead>
         <TableHead>{t('columnReason')}</TableHead>
-        <TableHead>{t('columnComment')}</TableHead>
+        {isDemo ? null : <TableHead>{t('columnComment')}</TableHead>}
         <TableHead>{t('columnAction')}</TableHead>
       </TableRow>
     </thead>
@@ -129,6 +131,7 @@ function ApprovalRow({ request, lastActed }: { request: PendingRequest; lastActe
   const { t } = useTranslation(['attendance', 'leave']);
   const { locale } = useLocale();
   const decision = useDecision(request, lastActed);
+  const isDemo = useIsDemo();
   return (
     <TableRow>
       <TableCell card="title">
@@ -145,7 +148,7 @@ function ApprovalRow({ request, lastActed }: { request: PendingRequest; lastActe
         <ImpactCell impact={request.balanceImpact} />
       </TableCell>
       <ReasonCell request={request} />
-      <CommentCell decision={decision} />
+      {isDemo ? null : <CommentCell decision={decision} />}
       <TableCell card="wide">
         <div className="flex items-center gap-2">
           <DecisionButtons decision={decision} size="sm" />
@@ -158,6 +161,7 @@ function ApprovalRow({ request, lastActed }: { request: PendingRequest; lastActe
 export function ApprovalsTable({ requests }: { requests?: readonly PendingRequest[] }) {
   const [lastActedId, setLastActedId] = useState<string>();
   const lastActed = { id: lastActedId, set: setLastActedId };
+  const loadingBars = useIsDemo() ? LOADING_BARS.slice(0, -1) : LOADING_BARS;
   return (
     <TableWrap
       aria-busy={requests ? undefined : true}
@@ -171,7 +175,7 @@ export function ApprovalsTable({ requests }: { requests?: readonly PendingReques
                 <ApprovalRow key={request.id} request={request} lastActed={lastActed} />
               ))
             : Array.from({ length: LOADING_ROWS }, (_, index) => (
-                <TableSkeletonRow key={index} columns={LOADING_BARS} />
+                <TableSkeletonRow key={index} columns={loadingBars} />
               ))}
         </tbody>
       </ResponsiveTable>

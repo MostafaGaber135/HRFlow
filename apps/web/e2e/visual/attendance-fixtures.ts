@@ -21,7 +21,7 @@ import {
   type TeamAttendance,
   type TodayAttendance,
 } from '@hrflow/shared';
-import { generateHistory } from '../../../api/prisma/seed/attendance-history';
+import { generateHistory } from '../../../api/src/demo/data/attendance-history';
 import {
   AHMED_CALENDAR_OVERRIDES,
   COMPANY,
@@ -30,7 +30,7 @@ import {
   HOLIDAYS,
   LEAVE_REQUESTS,
   USED_LEAVE_DAYS,
-} from '../../../api/prisma/seed/sample-data';
+} from '../../../api/src/demo/data/sample-data';
 import { departmentId, sampleEmployeeId } from './employee-fixtures';
 import { sampleBalances } from './leave-balance-fixtures';
 import { sampleRequestId } from './leave-fixtures';

@@ -21,7 +21,7 @@ import {
   type SampleEmployee,
   type SampleRequest,
 } from './sample-data.js';
-import type { Prisma } from '../../src/generated/prisma/client.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { asDate, type IdMap, type Transaction } from './seed-steps.js';
 import { shiftDate } from './shift-samples.js';
 

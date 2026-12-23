@@ -17,6 +17,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { notify } from '@/components/ui/toast';
 import { SERVER_ERROR_TYPE, fieldMessage } from '@/features/auth/field-message';
+import { useIsDemo } from '@/features/demo/use-is-demo';
 import { errorKey, type ErrorCopyKey } from '@/lib/known-error';
 import { useErrorText } from '@/lib/use-error-text';
 import { useSaveLeave, type SavedLeave } from '../api/leave-api';
@@ -84,10 +85,12 @@ function draftValues(draft: LeaveRequestDetail | undefined): LeaveRequestInput {
 }
 
 function useLeaveFields(draft: LeaveRequestDetail | undefined) {
-  const { t } = useTranslation('leave');
+  const { t } = useTranslation(['leave', 'demo']);
+  // The public demo has no reason field: strangers would read each other's words. The server writes its own.
+  const fixedReason = useIsDemo() ? { reason: t('demo:request') } : {};
   const form = useForm({
     resolver: zodResolver(leaveRequestInputSchema),
-    defaultValues: draftValues(draft),
+    defaultValues: { ...draftValues(draft), ...fixedReason },
   });
   const [type, from, to] = useWatch({ control: form.control, name: ['type', 'from', 'to'] });
   const { errors } = form.formState;

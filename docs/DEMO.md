@@ -1,0 +1,61 @@
+# The public demo
+
+With `DEMO_MODE=true` anybody can open the sample company, Nile Tech Solutions, with one click on the sign-in page: as
+the owner, a manager or an employee. It is **off by default**. Off, `POST /api/demo/sign-in` answers 404 and the web app
+shows no trace of it.
+
+## Turning it on
+
+Give the demo a server and a **database of its own**, never one with real companies. Then, in its environment:
+
+| Setting        | Value for the demo                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `DEMO_MODE`    | `true`                                                                                        |
+| `JOBS_ENABLED` | `true` on one server: it prepares the data and runs the hourly reset                          |
+| `MAIL_MODE`    | As in any production server (`smtp`). Nothing is ever sent to the demo accounts, in any mode. |
+
+An empty database is enough: when the server starts it creates the company, its 13 accounts and their data. Their
+password is random and nobody knows it. Do not run `db:seed` there.
+
+The sign-up page keeps working on a demo server, and a company created there is an ordinary one: it is not reset, and
+its people get their codes by e-mail.
+
+## What a visitor can do
+
+Reading and exporting work as for anybody with that role. **Every change is refused by the server** (403
+`DEMO_READ_ONLY`), also on routes added later, unless the route is marked `@AllowedInDemo()`:
+
+- Check in and check out. The office restriction is off for this company only, and a visitor's position is neither
+  asked for nor stored.
+- Send a leave request, with a type and dates; withdrawing it is refused like any other change. The server writes the reason itself ("Demo request"),
+  and refuses files and drafts. Types that need a document are not offered.
+- Approve or reject. A comment is dropped; a rejection gets the server's fixed text.
+
+There is a limit of 30 one-click sign-ins per address in 15 minutes. "Employee" opens an account that has not checked in
+today while there is one, so each visitor can try it.
+
+## Strangers share the accounts
+
+- Nothing about a visitor is kept: no IP address, browser name, known device or sign-in entry in the activity log.
+- The device list shows only the visitor's own session, without details. Exit ends that session and no other.
+- Password sign-in, password reset, invites and "This wasn't me" do not work for these accounts, and they get no e-mail.
+- Until the next reset visitors do see each other's check-ins, requests and decisions. That is why no free text is taken.
+- Limits counted per account, such as exports and leave requests per hour, are shared by everybody using that account.
+
+## The hourly reset
+
+Once an hour, and when the server starts, the demo company's data is put back and moved so that it ends today. It is one
+transaction under a lock: visitors see the old data or the new, never a mix. Every statement names the demo company or
+its accounts; `apps/api/test/demo.integration.test.ts` compares every other company before and after.
+
+Visitors stay signed in through a reset. A request somebody was looking at may be gone afterwards.
+
+## Language
+
+Names are stored in both languages. Sample reasons and comments are answered in the language on the visitor's screen
+(`Accept-Language`). Language and theme are kept on the visitor's device, not in the shared account.
+
+## Turning it off
+
+Set `DEMO_MODE=false` and restart. Open demo sessions end on their next request. The company and its accounts stay in the
+database, and nobody can sign in to accounts the demo created, because nobody has their password.

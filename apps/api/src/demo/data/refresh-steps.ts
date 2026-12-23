@@ -9,22 +9,15 @@ import {
   type WorkCalendar,
 } from '@hrflow/shared';
 import { createAttendance } from './attendance-step.js';
+import type { DemoCompany } from './demo-company.js';
 import { createNotifications } from './notification-step.js';
-import {
-  EMAIL_DOMAIN,
-  ATTENDANCE_HISTORY_DAYS,
-  EMPLOYEES,
-  HOLIDAYS,
-  LEAVE_REQUESTS,
-  NOTIFICATIONS,
-} from './sample-data.js';
+import { ATTENDANCE_HISTORY_DAYS, HOLIDAYS, LEAVE_REQUESTS, NOTIFICATIONS } from './sample-data.js';
 import {
   addedAt,
   asDate,
   chargedToAnnual,
   createLeaveRequests,
   type ContentLanguage,
-  type IdMap,
   type SaveFile,
   type Transaction,
 } from './seed-steps.js';
@@ -35,11 +28,6 @@ const ORIGINAL_CALENDAR: WorkCalendar = {
   workingWeekdays: DEFAULT_WORKING_WEEKDAYS,
   holidays: HOLIDAYS.map((holiday) => holiday.date),
 };
-
-export interface DemoCompany {
-  companyId: string;
-  userIds: IdMap;
-}
 
 export interface RefreshOptions {
   now: Date;
@@ -52,25 +40,6 @@ export interface RefreshResult {
   requests: number;
   /** Files of the requests that were replaced; the caller deletes them once the transaction is saved. */
   replacedFiles: string[];
-}
-
-export async function findDemoCompany(tx: Transaction): Promise<DemoCompany | undefined> {
-  const users = await tx.user.findMany({
-    where: { email: { in: EMPLOYEES.map((person) => `${person.emailLocalPart}@${EMAIL_DOMAIN}`) } },
-    select: { id: true, email: true, companyId: true },
-  });
-  const [first] = users;
-  if (!first || users.length < EMPLOYEES.length) return undefined;
-  const idByEmail = new Map(users.map((user) => [user.email, user.id]));
-  return {
-    companyId: first.companyId,
-    userIds: new Map(
-      EMPLOYEES.map((person) => [
-        person.key,
-        idByEmail.get(`${person.emailLocalPart}@${EMAIL_DOMAIN}`) ?? '',
-      ]),
-    ),
-  };
 }
 
 async function removeDailyData(tx: Transaction, { companyId, userIds }: DemoCompany) {

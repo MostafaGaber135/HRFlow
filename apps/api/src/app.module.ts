@@ -5,6 +5,8 @@ import { AccountsModule } from './accounts/accounts.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ConfigModule } from './config/config.module.js';
+import { DemoAccessModule } from './demo/demo-access.module.js';
+import { DemoModule } from './demo/demo.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
@@ -27,6 +29,7 @@ import { TenancyModule } from './tenancy/tenancy.module.js';
     DatabaseModule,
     TenancyModule,
     SecurityModule,
+    DemoModule,
     AuthModule,
     AccountsModule,
     RolesModule,
@@ -39,6 +42,7 @@ import { TenancyModule } from './tenancy/tenancy.module.js';
     ProfileModule,
     CompaniesModule,
     AuditModule,
+    DemoAccessModule,
     JobsModule,
   ],
   controllers: [HealthController],

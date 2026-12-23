@@ -1,18 +1,15 @@
-// Guards the removal of the quick demo sign-in row: no source file that ends up in the bundle may bring it back,
-// with sample addresses, a flag to switch it on, or its strings.
+// The public demo signs in with one click, and the server alone knows the account (docs/DEMO.md): no sample address,
+// password or build flag may end up in the bundle. That the route answers 404 when the demo is off is tested in the API.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { EMPLOYEES } from '../../../../api/src/demo/data/sample-data';
 import { describe, expect, it } from 'vitest';
 
 const SOURCE = join(import.meta.dirname, '..', '..');
 const FORBIDDEN = [
-  'VITE_DEMO_SIGN_IN',
-  'DemoSignIn',
-  'quickDemo',
-  'demo-sign-in',
-  'ahmed.mohamed@',
-  'sara.ali@',
-  'hoda.fathy@',
+  'VITE_DEMO',
+  'SEED_DEFAULT_PASSWORD',
+  ...EMPLOYEES.map((person) => `${person.emailLocalPart}@`),
 ];
 
 function sourceFiles(folder: string): string[] {
@@ -23,8 +20,8 @@ function sourceFiles(folder: string): string[] {
   });
 }
 
-describe('the login pages have no demo shortcuts', () => {
-  it('no bundled source mentions the demo row, its flag or the sample addresses', () => {
+describe('the web app knows no demo account', () => {
+  it('no bundled source holds a sample address, a password or a flag', () => {
     const found = sourceFiles(SOURCE).flatMap((path) => {
       const text = readFileSync(path, 'utf8');
       return FORBIDDEN.filter((word) => text.includes(word)).map((word) => `${path}: ${word}`);
