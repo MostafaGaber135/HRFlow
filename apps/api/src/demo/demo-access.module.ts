@@ -1,0 +1,15 @@
+// The way into the public demo and its hourly reset. Both do nothing while DEMO_MODE is off.
+import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module.js';
+import { LeaveModule } from '../leave/leave.module.js';
+import { DemoController } from './demo.controller.js';
+import { DemoResetService } from './demo-reset.service.js';
+import { DemoSignInService } from './demo-sign-in.service.js';
+
+@Module({
+  imports: [AuthModule, LeaveModule],
+  controllers: [DemoController],
+  providers: [DemoSignInService, DemoResetService],
+  exports: [DemoResetService],
+})
+export class DemoAccessModule {}

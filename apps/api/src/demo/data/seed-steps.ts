@@ -1,4 +1,4 @@
-// One function per table group; prisma/seed.ts runs them in order inside a transaction.
+// One function per table group; demo-company.ts and prisma/seed.ts run them in order inside a transaction.
 // Each step returns the id maps the next steps need (department code -> id, employee key -> id ...).
 import {
   DEFAULT_LEAVE_POLICY,
@@ -16,14 +16,13 @@ import {
   createDefaultLeaveTypes,
   createSystemRoles,
   defaultLeaveSettings,
-} from '../../src/companies/company-provisioning.js';
-import type { Prisma } from '../../src/generated/prisma/client.js';
+} from '../../companies/company-provisioning.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { SAMPLE_FILE_MIME_TYPE, sampleMedicalReport } from './sample-file.js';
 import {
   COMPANY,
   DEFAULT_USED_LEAVE_DAYS,
   DEMO_YEAR,
-  EMAIL_DOMAIN,
   EMPLOYEES,
   HOLIDAYS,
   NEXT_REQUEST_NUMBER,
@@ -121,6 +120,8 @@ export const addedAt = (year: number, index: number) =>
 
 interface UserReferences {
   companyId: string;
+  /** The part after the @ of everybody's address. */
+  domain: string;
   passwordHash: string;
   departmentIds: IdMap;
   roleIds: IdMap;
@@ -132,7 +133,7 @@ export async function createUsers(tx: Transaction, references: UserReferences): 
     const user = await tx.user.create({
       data: {
         companyId: references.companyId,
-        email: `${employee.emailLocalPart}@${EMAIL_DOMAIN}`,
+        email: `${employee.emailLocalPart}@${references.domain}`,
         passwordHash: references.passwordHash,
         nameAr: employee.name.ar,
         nameEn: employee.name.en,

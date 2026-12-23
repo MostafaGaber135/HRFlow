@@ -4,6 +4,7 @@ import { Injectable, type CanActivate, type ExecutionContext } from '@nestjs/com
 import { Reflector } from '@nestjs/core';
 import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { DemoPolicy } from '../demo/demo-policy.js';
 import { currentRequestContext } from '../tenancy/request-context.js';
 import { AccessTokenService, type AccessClaims } from './access-token.service.js';
 import type { AuthenticatedRequest } from './authenticated-user.js';
@@ -28,6 +29,7 @@ export class AccessTokenGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly tokens: AccessTokenService,
     private readonly prisma: PrismaService,
+    private readonly demo: DemoPolicy,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -62,7 +64,11 @@ export class AccessTokenGuard implements CanActivate {
     const requestContext = currentRequestContext();
     if (!requestContext)
       throw new Error('Request context is missing: RequestContextMiddleware must run first');
-    Object.assign(requestContext, { userId: user.id, companyId: user.companyId });
+    Object.assign(requestContext, {
+      userId: user.id,
+      companyId: user.companyId,
+      demo: await this.demo.isDemoCompany(user.companyId),
+    });
     return true;
   }
 
@@ -70,8 +76,8 @@ export class AccessTokenGuard implements CanActivate {
   private async isLive(sessionId: string, userId: string): Promise<boolean> {
     const live = await this.prisma.refreshToken.findFirst({
       where: { familyId: sessionId, userId, revokedAt: null },
-      select: { id: true },
+      select: { userAgent: true },
     });
-    return live !== null;
+    return live !== null && !this.demo.isLeftOver(live.userAgent);
   }
 }

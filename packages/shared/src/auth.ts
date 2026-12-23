@@ -74,6 +74,8 @@ export const sessionUserSchema = z.object({
   company: z.object({ id: z.uuid(), name: bilingualSchema }),
   /** The saved language; null until one is known. */
   locale: localeSchema.nullable(),
+  /** A visitor of the public demo: the account is shared, and almost nothing can be changed (docs/DEMO.md). */
+  demo: z.literal(true).optional(),
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
@@ -84,6 +86,14 @@ export const sessionSchema = z.object({
   user: sessionUserSchema,
 });
 export type Session = z.infer<typeof sessionSchema>;
+
+/** The public demo's one-click sign-in: whose view of the sample company to open. */
+export const DEMO_ROLES = ['owner', 'manager', 'employee'] as const;
+export const demoSignInSchema = z.object({ role: z.enum(DEMO_ROLES) });
+export type DemoSignInInput = z.infer<typeof demoSignInSchema>;
+export type DemoRole = DemoSignInInput['role'];
+export const demoStatusSchema = z.object({ enabled: z.boolean() });
+export type DemoStatus = z.infer<typeof demoStatusSchema>;
 
 /** A right password for an address that was never confirmed starts the code step instead of a session. */
 export const signInResultSchema = z.union([

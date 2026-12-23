@@ -12,6 +12,7 @@ import { LinkButton } from '@/components/ui/link-button';
 import { Popover } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
+import { useIsDemo } from '@/features/demo/use-is-demo';
 import { cn } from '@/lib/cn';
 import { useErrorText } from '@/lib/use-error-text';
 import {
@@ -126,12 +127,15 @@ function PanelHeader({ count }: { count: number }) {
   const { t } = useTranslation(['notifications', 'common']);
   const markAll = useMarkAllRead();
   const clear = useClearWithUndo();
+  // Shared accounts: one visitor would clear what the next one came to see.
+  const isDemo = useIsDemo();
+  const nothingToDo = count === 0 || isDemo;
   return (
     <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
       <b>{t('common:notifications')}</b>
       <div className="flex items-center gap-1">
         <LinkButton
-          disabled={count === 0}
+          disabled={nothingToDo}
           onClick={() => {
             markAll.mutate(undefined);
           }}
@@ -141,7 +145,7 @@ function PanelHeader({ count }: { count: number }) {
         <span aria-hidden="true" className="text-ink-muted">
           ·
         </span>
-        <LinkButton disabled={count === 0} onClick={clear}>
+        <LinkButton disabled={nothingToDo} onClick={clear}>
           {t('clear')}
         </LinkButton>
       </div>
@@ -189,6 +193,7 @@ function PanelBody({ onOpen }: { onOpen: (item: NotificationItem) => void }) {
 
 function Panel({ onClose }: { onClose: () => void }) {
   const markRead = useMarkRead();
+  const isDemo = useIsDemo();
   const openTarget = useOpenTarget();
   const count = useNotifications().data?.items.length ?? 0;
   return (
@@ -197,7 +202,7 @@ function Panel({ onClose }: { onClose: () => void }) {
       <div className="overflow-auto rounded-b-xl">
         <PanelBody
           onOpen={(item) => {
-            if (!item.read) markRead.mutate(item.id);
+            if (!item.read && !isDemo) markRead.mutate(item.id);
             onClose();
             openTarget(item);
           }}

@@ -5,6 +5,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 export interface RequestContext {
   userId?: string;
   companyId?: string;
+  /** The caller is a visitor of the public demo (docs/DEMO.md). */
+  demo?: boolean;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
@@ -15,6 +17,11 @@ export function runWithRequestContext<Result>(context: RequestContext, work: () 
 
 export function currentRequestContext(): RequestContext | undefined {
   return storage.getStore();
+}
+
+/** Always false while DEMO_MODE is off, and on public routes, which know no caller. */
+export function isDemoRequest(): boolean {
+  return storage.getStore()?.demo === true;
 }
 
 /** Fails closed: tenant-scoped queries outside an authenticated request are a bug, not an empty result. */

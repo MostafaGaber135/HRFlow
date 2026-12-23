@@ -25,8 +25,11 @@ import { asDbDate, dayOffOn } from './day-status.js';
 
 /** Where a check-in came from, kept in the audit log next to the location result. */
 export interface RequestOrigin {
-  ip: string;
+  /** null for a visitor of the public demo. */
+  ip: string | null;
 }
+
+const ipOf = ({ ip }: RequestOrigin) => (ip === null ? {} : { ip });
 
 @Injectable()
 export class AttendanceService {
@@ -83,7 +86,7 @@ export class AttendanceService {
           checkInAt: now.toISOString(),
           distanceMeters: location.distanceMeters,
           accuracyMeters: location.fix?.accuracyMeters ?? null,
-          ip: origin.ip,
+          ...ipOf(origin),
         };
         await this.audit(tx, actor, 'attendance.checked_in', date, after);
         await this.notifyManager(tx, actor, now, policy, arrival.status === 'late');
@@ -118,7 +121,7 @@ export class AttendanceService {
       await this.audit(tx, actor, 'attendance.checked_out', date, {
         checkOutAt: now.toISOString(),
         leftEarly,
-        ip: origin.ip,
+        ...ipOf(origin),
       });
     });
     return this.today(actor);

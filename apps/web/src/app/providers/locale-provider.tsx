@@ -50,6 +50,8 @@ export function LocaleProvider({ children, initialLocale }: LocaleProviderProps)
       // Only a choice is stored: a guessed language keeps following the browser.
       setLocale: (next: AppLocale) => {
         window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+        // At once, not after the render: requests sent because of the change carry the new language.
+        applyLocaleToDocument(next);
         setLocaleState(next);
       },
     }),

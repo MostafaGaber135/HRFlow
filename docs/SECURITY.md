@@ -54,6 +54,12 @@ address was refused. Hiding this too would need a made-up employee in the list, 
 approvals and headcounts. We accept it: the limits make testing many addresses slow, every attempt is recorded, and the
 person concerned is told. An honest admin who does not see the new person should ask them for another address.
 
+## The public demo
+
+`DEMO_MODE=true` lets anybody into the sample company, so every change is refused by default and nothing about a visitor
+is kept or shown to the next one. It is off unless set, and belongs on a server with its own database. Rules, limits and
+the hourly reset: [DEMO.md](DEMO.md). Tests: `apps/api/test/demo.integration.test.ts`.
+
 ## Accepted risks
 
 - **A phone can lie about its location.** A browser cannot prove where it is. The server refuses imprecise or distant

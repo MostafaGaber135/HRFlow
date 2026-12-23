@@ -5,6 +5,7 @@ import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { MailQueue } from '../mail/mail.queue.js';
 import { OtpService } from '../otp/otp.service.js';
+import { DemoPolicy } from '../demo/demo-policy.js';
 import type { SessionOwner } from './refresh-token.service.js';
 import { digestOf, newOpaqueToken } from './token-hash.js';
 
@@ -33,6 +34,7 @@ export class KnownDevicesService {
     private readonly prisma: PrismaService,
     private readonly mails: MailQueue,
     private readonly otp: OtpService,
+    private readonly demo: DemoPolicy,
   ) {}
 
   /** Remembers this browser for the person and tells them about the new session. */
@@ -78,9 +80,13 @@ export class KnownDevicesService {
         expiresAt: { gt: now },
         user: { status: 'active' },
       },
-      select: { id: true, userId: true, companyId: true, deviceId: true },
+      select: {
+        ...{ id: true, userId: true, companyId: true, deviceId: true },
+        user: { select: { email: true } },
+      },
     });
-    if (!alert) throw new ApiException('LINK_INVALID');
+    // It would sign every visitor of a demo account out.
+    if (!alert || this.demo.isDemoAccount(alert.user.email)) throw new ApiException('LINK_INVALID');
     await this.lockOut(alert, now);
     await this.otp.cancelOpen(alert.userId, now);
   }

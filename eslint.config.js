@@ -73,7 +73,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.test.{ts,tsx}', '**/prisma/seed/**/*.ts', '**/prisma/seed.ts'],
+    files: [
+      '**/*.test.{ts,tsx}',
+      '**/prisma/seed/**/*.ts',
+      '**/src/demo/data/**/*.ts',
+      '**/prisma/seed.ts',
+    ],
     rules: { 'max-lines-per-function': 'off' },
   },
   {

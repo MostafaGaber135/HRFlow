@@ -3,6 +3,7 @@
 import {
   DEFAULT_ROLE_NAMES,
   DEFAULT_ROLE_PERMISSIONS,
+  type DemoSignInInput,
   type RoleKey,
   type Session,
 } from '@hrflow/shared';
@@ -103,12 +104,19 @@ export function sessionFor(role: RoleKey): Session {
   };
 }
 
+/** A visitor of the public demo, or the same person as usual. */
+function asVisitor(session: Session, demo: boolean): Session {
+  return demo ? { ...session, user: { ...session.user, demo: true } } : session;
+}
+
 function json(route: Route, status: number, body: unknown) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
 /** Variations of the demo morning: Ahmed already checked in (screen 04), and the team table's states. */
 export interface MockScenario {
+  /** The server is the public demo, and whoever is signed in is a visitor. */
+  demo?: boolean;
   checkedIn?: boolean;
   dayOff?: 'weekend';
   team?: 'data' | 'loading' | 'empty' | 'error';
@@ -220,27 +228,42 @@ export async function mockApi(
   scenario: MockScenario = {},
 ): Promise<void> {
   await mockMapTiles(page);
+  const demo = scenario.demo ?? false;
+  // The demo's one-click sign-in and its exit change who is signed in while the page is open.
+  let current = role;
+  const session = (person: RoleKey) => asVisitor(sessionFor(person), demo);
   // Match the path prefix, not a glob: Vite serves source modules such as src/features/auth/api/*.ts.
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/api/auth/refresh') {
-        return role
-          ? json(route, 200, sessionFor(role))
+        return current
+          ? json(route, 200, session(current))
           : json(route, 401, { error: 'Sign in to continue.', code: 'UNAUTHENTICATED' });
       }
-      const codeFlow = codeFlowResponse(route, path, sessionFor(role ?? 'admin'));
+      if (path === '/api/demo') return json(route, 200, { enabled: demo });
+      if (demo && path === '/api/demo/sign-in') {
+        const asked = (route.request().postDataJSON() as DemoSignInInput).role;
+        current = asked === 'owner' ? 'admin' : asked;
+        return json(route, 200, session(current));
+      }
+      if (demo && path === '/api/auth/sign-out') {
+        current = undefined;
+        return route.fulfill({ status: 204 });
+      }
+      const codeFlow = codeFlowResponse(route, path, session(current ?? 'admin'));
       if (codeFlow) return codeFlow;
       if (path === '/api/me/preferences') return route.fulfill({ status: 204 });
-      if (!role) return json(route, 404, { error: 'Not found.', code: 'NOT_FOUND' });
+      const person = current;
+      if (!person) return json(route, 404, { error: 'Not found.', code: 'NOT_FOUND' });
       const reply =
-        profileResponse(route, path, sessionFor(role), scenario.picture ?? false) ??
-        notificationResponse(route, path, role, scenario) ??
-        holidayResponse(route, path, role) ??
-        attendanceResponse(route, path, role, scenario) ??
-        leaveResponse(route, path, role, scenario.locale ?? 'en') ??
-        administrationResponse(route, path, role);
+        profileResponse(route, path, session(person), scenario.picture ?? false) ??
+        notificationResponse(route, path, person, scenario) ??
+        holidayResponse(route, path, person) ??
+        attendanceResponse(route, path, person, scenario) ??
+        leaveResponse(route, path, person, scenario.locale ?? 'en') ??
+        administrationResponse(route, path, person);
       if (reply) return reply;
       return json(route, 404, { error: 'Not found.', code: 'NOT_FOUND' });
     },

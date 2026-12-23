@@ -34,6 +34,9 @@ import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.
 import { AnyAuthenticated, RequirePermissions } from '../authorization/authorization-policy.js';
 import { ApiException } from '../common/api-exception.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { DEMO_TEXT } from '../demo/demo-text.js';
+import { AllowedInDemo } from '../demo/demo-write.guard.js';
+import { isDemoRequest } from '../tenancy/request-context.js';
 import { RateLimiter } from '../security/rate-limiter.js';
 import type { UploadedAttachment } from './attachment-file.js';
 import { LeaveAttachmentInterceptor } from './attachment-upload.js';
@@ -55,6 +58,12 @@ function contentDisposition(name: string): string {
     (character) => `%${character.charCodeAt(0).toString(HEXADECIMAL).toUpperCase()}`,
   );
   return `attachment; filename="attachment"; filename*=UTF-8''${encoded}`;
+}
+
+/** A demo visitor's request: no draft and no file, and the visitor's words are replaced (strangers would read them). */
+function inDemo(input: LeaveRequestInput, file: UploadedAttachment | undefined): LeaveRequestInput {
+  if (file || input.intent === 'draft') throw new ApiException('DEMO_READ_ONLY');
+  return { ...input, reason: DEMO_TEXT.ar };
 }
 
 @Controller('leave/requests')
@@ -81,6 +90,7 @@ export class LeaveRequestsController {
     return this.requests.formOptions(actor);
   }
 
+  @AllowedInDemo()
   @Post()
   @RequirePermissions('lv.req')
   @UseInterceptors(LeaveAttachmentInterceptor)
@@ -90,7 +100,9 @@ export class LeaveRequestsController {
     @UploadedFile() file: UploadedAttachment | undefined,
   ): Promise<LeaveRequestDetail> {
     await this.limitUploads(actor);
-    const id = await this.submissions.create(actor, input, file);
+    const id = isDemoRequest()
+      ? await this.submissions.create(actor, inDemo(input, file), undefined)
+      : await this.submissions.create(actor, input, file);
     return this.requests.detail(actor, id);
   }
 
@@ -139,6 +151,7 @@ export class LeaveRequestsController {
     return this.requests.detail(actor, id);
   }
 
+  @AllowedInDemo()
   @Post(':id/submit')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('lv.req')

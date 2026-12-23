@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { Textarea } from '@/components/ui/input';
 import { notify } from '@/components/ui/toast';
+import { useIsDemo } from '@/features/demo/use-is-demo';
 import { useSignedInUser } from '@/features/shell/hooks/use-signed-in-user';
 import { formatShortDateTime } from '@/lib/format';
 import { useErrorText } from '@/lib/use-error-text';
@@ -60,6 +61,7 @@ function DeleteComment({ requestId, comment }: { requestId: string; comment: Com
 function CommentItem({ requestId, comment }: { requestId: string; comment: Comment }) {
   const { locale } = useLocale();
   const name = comment.author.name[locale];
+  const isDemo = useIsDemo();
   return (
     <li className="flex gap-3">
       <Avatar name={name} seed={comment.author.id} />
@@ -69,7 +71,7 @@ function CommentItem({ requestId, comment }: { requestId: string; comment: Comme
           <span className="text-caption font-normal text-ink-muted">
             {formatShortDateTime(new Date(comment.at), locale)}
           </span>
-          {comment.canDelete ? (
+          {comment.canDelete && !isDemo ? (
             <span className="ms-auto">
               <DeleteComment requestId={requestId} comment={comment} />
             </span>
@@ -132,6 +134,7 @@ function NewComment({ requestId }: { requestId: string }) {
 export function RequestComments({ request }: { request: LeaveRequestDetail }) {
   const { t } = useTranslation('leave');
   const { comments } = request;
+  const isDemo = useIsDemo();
   return (
     <Card>
       <CardHeader>
@@ -148,7 +151,7 @@ export function RequestComments({ request }: { request: LeaveRequestDetail }) {
             ))}
           </ul>
         )}
-        <NewComment requestId={request.id} />
+        {isDemo ? null : <NewComment requestId={request.id} />}
       </CardBody>
     </Card>
   );

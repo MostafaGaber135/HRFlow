@@ -5,6 +5,7 @@ import { Outlet, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AvatarPictures } from '@/components/ui/avatar-pictures';
+import { DemoBanner } from '@/features/demo/components/demo-banner';
 import { loadPicture, usePictureVersions } from '@/features/profile/api/profile-api';
 import { UnsavedChangesGuard } from '@/features/unsaved-changes/unsaved-changes-guard';
 import { useSidebarCollapsed } from '../hooks/use-sidebar-collapsed';
@@ -61,6 +62,7 @@ export function AppShell() {
         <AppSidebar collapsed={collapsed} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar title={title} onToggleSidebar={toggleCollapsed} />
+          <DemoBanner />
           <main
             id="main"
             tabIndex={-1}

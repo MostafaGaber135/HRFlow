@@ -59,6 +59,7 @@ services:
       MAIL_SUPPORT_ADDRESS: ${MAIL_SUPPORT_ADDRESS:-}
       MAIL_LOGO_URL: ${MAIL_LOGO_URL:-}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
+      DEMO_MODE: ${DEMO_MODE:-false}
     volumes: ['uploads:/data']
     depends_on:
       migrate: { condition: service_completed_successfully }

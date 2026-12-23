@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import type { Locale, OtpChallenge, SignInInput } from '@hrflow/shared';
 import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { DemoPolicy } from '../demo/demo-policy.js';
 import type { User } from '../generated/prisma/client.js';
 import { MailQueue } from '../mail/mail.queue.js';
 import { OtpService } from '../otp/otp.service.js';
@@ -30,6 +31,7 @@ export class SignInService {
     private readonly registrations: RegistrationService,
     private readonly otp: OtpService,
     private readonly mails: MailQueue,
+    private readonly demo: DemoPolicy,
   ) {}
 
   /** A session, or a challenge when the password is right but the address was never confirmed. */
@@ -39,7 +41,10 @@ export class SignInService {
   ): Promise<StartedSession | OtpChallenge> {
     const { email, password, remember } = input;
     await this.guardAgainstFlooding(email, clientIp);
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    // No password opens a shared demo account; the answer is the one for an unknown address.
+    const user = this.demo.isDemoAccount(email)
+      ? null
+      : await this.prisma.user.findUnique({ where: { email } });
     const registration = await this.prisma.pendingRegistration.findFirst({
       where: { email, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },

@@ -8,6 +8,7 @@ import {
   type OfficeZone,
   type WorkCalendar,
 } from '@hrflow/shared';
+import { isDemoRequest } from '../tenancy/request-context.js';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 
 export interface AttendancePolicy {
@@ -16,7 +17,7 @@ export interface AttendancePolicy {
   workEnd: string;
   gracePeriodMinutes: number;
   calendar: WorkCalendar;
-  /** null when the office is not placed or its restriction is off: people check in from anywhere. */
+  /** null when the office is not placed or its restriction is off, and in the public demo: people check in from anywhere. */
   office: OfficeZone | null;
   /** The day the company joined HRFlow, in its time zone. */
   companyCreatedOn: IsoDate;
@@ -24,8 +25,12 @@ export interface AttendancePolicy {
 
 export async function loadAttendancePolicy(db: TenantTransaction): Promise<AttendancePolicy> {
   const company = await loadCompany(db);
+  // Demo visitors check in from anywhere, so the page never asks for their location and none is stored.
   const office =
-    company.officeRestricted && company.officeLatitude && company.officeLongitude
+    !isDemoRequest() &&
+    company.officeRestricted &&
+    company.officeLatitude &&
+    company.officeLongitude
       ? {
           latitude: company.officeLatitude.toNumber(),
           longitude: company.officeLongitude.toNumber(),

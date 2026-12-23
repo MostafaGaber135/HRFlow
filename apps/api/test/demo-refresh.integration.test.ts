@@ -2,8 +2,9 @@
 // same result, settings and people added by hand stay, and the sample files really download.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AttachmentStorage } from '../src/leave/attachment-storage.js';
-import { refreshDemo, type DemoCompany } from '../prisma/seed/refresh-steps.js';
-import { EMPLOYEES, LEAVE_REQUESTS } from '../prisma/seed/sample-data.js';
+import type { DemoCompany } from '../src/demo/data/demo-company.js';
+import { refreshDemo } from '../src/demo/data/refresh-steps.js';
+import { EMPLOYEES, LEAVE_REQUESTS } from '../src/demo/data/sample-data.js';
 import {
   addPerson,
   adminOf,

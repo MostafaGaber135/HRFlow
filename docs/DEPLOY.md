@@ -14,7 +14,8 @@ Tunnel) stands in front of it.
 3. Point the TLS proxy at `127.0.0.1:8080`. It must pass on `Host` and add `X-Forwarded-For`.
 4. Check `https://your-address/api/health`, then create the company on the sign-up page.
 
-Do not run `db:seed` there: it creates sample accounts that share one password.
+Do not run `db:seed` there: it creates sample accounts that share one password. To let visitors try the product, set up a
+separate server as in [DEMO.md](DEMO.md).
 
 ## Settings that are easy to get wrong
 

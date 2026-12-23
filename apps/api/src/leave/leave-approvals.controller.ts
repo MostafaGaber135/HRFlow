@@ -13,6 +13,9 @@ import {
 import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.js';
 import { RequireAnyPermission } from '../authorization/authorization-policy.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { DEMO_TEXT } from '../demo/demo-text.js';
+import { AllowedInDemo } from '../demo/demo-write.guard.js';
+import { isDemoRequest } from '../tenancy/request-context.js';
 import { LeaveApprovalsService } from './leave-approvals.service.js';
 import { LeaveRequestsService } from './leave-requests.service.js';
 
@@ -36,6 +39,7 @@ export class LeaveApprovalsController {
     return this.approvals.pendingCount(actor);
   }
 
+  @AllowedInDemo()
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
   async approve(
@@ -43,10 +47,14 @@ export class LeaveApprovalsController {
     @Param('id', idPipe) id: string,
     @Body(new ZodValidationPipe(approveLeaveSchema)) { comment }: LeaveDecisionInput,
   ): Promise<LeaveRequestDetail> {
-    await this.approvals.decide(actor, id, { outcome: 'approved', comment });
+    await this.approvals.decide(actor, id, {
+      outcome: 'approved',
+      comment: isDemoRequest() ? '' : comment,
+    });
     return this.requests.detail(actor, id);
   }
 
+  @AllowedInDemo()
   @Post(':id/reject')
   @HttpCode(HttpStatus.OK)
   async reject(
@@ -54,7 +62,11 @@ export class LeaveApprovalsController {
     @Param('id', idPipe) id: string,
     @Body(new ZodValidationPipe(rejectLeaveSchema)) { comment }: LeaveDecisionInput,
   ): Promise<LeaveRequestDetail> {
-    await this.approvals.decide(actor, id, { outcome: 'rejected', comment });
+    await this.approvals.decide(actor, id, {
+      outcome: 'rejected',
+      // A rejection needs a reason; in the demo it is the server's, never a visitor's words.
+      comment: isDemoRequest() ? DEMO_TEXT.ar : comment,
+    });
     return this.requests.detail(actor, id);
   }
 }

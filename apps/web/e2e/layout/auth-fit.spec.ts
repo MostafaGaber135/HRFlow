@@ -16,7 +16,7 @@ const VIEWPORTS = [
 ] as const;
 const LOCALES = ['ar', 'en'] as const;
 const THEMES = ['light', 'dark'] as const;
-const TABS = ['/login', '/signup'] as const;
+const TABS = ['/login', '/signup', '/login demo'] as const;
 /** Layout rounding: a box may end a fraction of a pixel past its panel. */
 const SUBPIXEL_TOLERANCE = 0.5;
 
@@ -141,6 +141,7 @@ for (const viewport of VIEWPORTS) {
   for (const locale of LOCALES) {
     for (const theme of THEMES) {
       for (const path of TABS) {
+        const [url, demo] = path.split(' ');
         const name = `${path} fits ${String(viewport.width)}x${String(viewport.height)} ${locale}-${theme}`;
         test(name, async ({ page }) => {
           await page.setViewportSize(viewport);
@@ -151,9 +152,10 @@ for (const viewport of VIEWPORTS) {
             },
             { locale, theme },
           );
-          await mockApi(page);
-          await page.goto(path, { waitUntil: 'networkidle' });
+          await mockApi(page, undefined, { demo: Boolean(demo) });
+          await page.goto(String(url), { waitUntil: 'networkidle' });
           await page.evaluate(() => document.fonts.ready);
+          await expect(page.locator('[data-demo-row]')).toHaveCount(demo ? 1 : 0);
           expectFits(await measureFit(page), `${name} (clean)`);
           await showAllErrors(page);
           expectFits(await measureFit(page), `${name} (with errors)`);

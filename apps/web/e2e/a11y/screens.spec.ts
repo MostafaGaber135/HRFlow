@@ -56,6 +56,24 @@ for (const entry of [...SCREENS, ...PASSWORD_PAGES, ...LATER_PAGES])
       expect(await findings(page)).toEqual([]);
     });
 
+/** The public demo: its sign-in row, its banner and the form without a reason. */
+const DEMO_PAGES = [
+  { path: '/login', role: undefined, ready: '[data-demo-row]' },
+  { path: '/leave/new', role: 'employee', ready: 'aside + main' },
+  { path: '/approvals', role: 'manager', ready: 'main tbody a' },
+] as const;
+
+for (const { path, role, ready } of DEMO_PAGES)
+  for (const mode of MODES)
+    test(`Demo ${path} (${mode.locale}-${mode.theme})`, async ({ page }) => {
+      await prepareApp(page, mode);
+      await mockApi(page, role, { demo: true });
+      await page.goto(path);
+      await page.locator(ready).first().waitFor();
+      await settle(page);
+      expect(await findings(page)).toEqual([]);
+    });
+
 for (const step of PROFILE_STEPS)
   for (const mode of MODES)
     test(`Profile ${step} (${mode.locale}-${mode.theme})`, async ({ page }) => {

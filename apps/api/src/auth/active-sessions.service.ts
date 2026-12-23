@@ -5,6 +5,7 @@ import { describeDevice, type ActiveSessionList } from '@hrflow/shared';
 import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { MailQueue } from '../mail/mail.queue.js';
+import { isDemoRequest } from '../tenancy/request-context.js';
 import type { SessionOwner } from './refresh-token.service.js';
 import { SessionService, type StartedSession } from './session.service.js';
 import { digestOf } from './token-hash.js';
@@ -21,7 +22,11 @@ export class ActiveSessionsService {
     const current = await this.own(owner, token);
     // The newest unused token of each family; the others of it are already spent.
     const live = await this.prisma.refreshToken.findMany({
-      where: { ...owner, revokedAt: null, usedAt: null, expiresAt: { gt: new Date() } },
+      where: {
+        ...{ ...owner, revokedAt: null, usedAt: null, expiresAt: { gt: new Date() } },
+        // Demo accounts are shared by strangers: each sees only their own visit.
+        ...(isDemoRequest() ? { familyId: current.familyId } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       distinct: ['familyId'],
     });
@@ -33,7 +38,7 @@ export class ActiveSessionsService {
     const startOf = new Map(starts.map((row) => [row.familyId, row._min.createdAt]));
     const items = live.map((row) => ({
       id: row.familyId,
-      device: describeDevice(row.userAgent),
+      device: describeDevice(isDemoRequest() ? null : row.userAgent),
       current: row.familyId === current.familyId,
       startedAt: (startOf.get(row.familyId) ?? row.createdAt).toISOString(),
       lastUsedAt: row.createdAt.toISOString(),

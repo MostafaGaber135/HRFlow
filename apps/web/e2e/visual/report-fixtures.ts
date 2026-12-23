@@ -5,7 +5,7 @@ import {
   listDatesInRange,
   type AttendanceReport,
 } from '@hrflow/shared';
-import { DEMO_TODAY } from '../../../api/prisma/seed/sample-data';
+import { DEMO_TODAY } from '../../../api/src/demo/data/sample-data';
 import { departmentId, prototypeHash } from './employee-fixtures';
 import { LEAVE_CALENDAR } from './leave-fixtures';
 

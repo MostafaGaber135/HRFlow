@@ -18,11 +18,14 @@ import type { z } from 'zod';
 import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.js';
 import { RequirePermissions } from '../authorization/authorization-policy.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { AllowedInDemo } from '../demo/demo-write.guard.js';
+import { isDemoRequest } from '../tenancy/request-context.js';
 import { AttendanceHistoryService } from './attendance-history.service.js';
 import { AttendanceService, type RequestOrigin } from './attendance.service.js';
 
 function originOf(request: Request): RequestOrigin {
-  return { ip: request.ip ?? 'unknown' };
+  // A demo visitor's address is never written down: other visitors can read the activity log.
+  return { ip: isDemoRequest() ? null : (request.ip ?? 'unknown') };
 }
 
 @Controller('attendance')
@@ -38,6 +41,7 @@ export class AttendanceController {
     return this.attendance.today(actor);
   }
 
+  @AllowedInDemo()
   @Post('check-in')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('att.self')
@@ -49,6 +53,7 @@ export class AttendanceController {
     return this.attendance.checkIn(actor, input, originOf(request));
   }
 
+  @AllowedInDemo()
   @Post('check-out')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('att.self')

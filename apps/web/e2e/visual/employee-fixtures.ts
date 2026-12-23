@@ -10,7 +10,7 @@ import {
   type EmployeeSensitive,
   type LeaveAccountView,
 } from '@hrflow/shared';
-import { EMAIL_DOMAIN, EMPLOYEES } from '../../../api/prisma/seed/sample-data';
+import { EMAIL_DOMAIN, EMPLOYEES } from '../../../api/src/demo/data/sample-data';
 import { toneFromSeed } from '../../src/components/ui/avatar';
 import { SAMPLE_ROLES } from './sample-roles';
 

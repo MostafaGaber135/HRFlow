@@ -31,5 +31,6 @@ import { LeaveController } from './leave.controller.js';
     LeaveSubmissionService,
     LeaveWithdrawalService,
   ],
+  exports: [AttachmentStorage],
 })
 export class LeaveModule {}
