@@ -21,7 +21,7 @@ async function openAndCheck(page: Page, requestId: string): Promise<void> {
   const dialog = page.getByRole('dialog', { name: FILE });
   await expect(dialog).toBeVisible();
   expect((await fetched).headers().authorization).toMatch(/^Bearer /);
-  await expect(dialog.locator('iframe')).toHaveAttribute('src', /^blob:/);
+  await expect(dialog.getByRole('img', { name: 'Page 1 of 1' })).toBeVisible();
   expect(page.url()).toBe(before);
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Download' }).click();

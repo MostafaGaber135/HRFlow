@@ -1,6 +1,7 @@
-// Screen 14, Reports (rp.view), of the company or of the viewer's direct reports: four headline figures, the daily attendance trend and late arrivals by department,
-// as charts or tables, for the chosen period and department; then the department summary, leave balances and the upcoming holidays.
-// A section shows only to those the API serves it to (REPORT_ACCESS in packages/shared).
+// Screen 14, Reports (rp.view), of the company or of the viewer's direct reports, in tabs. Attendance: four headline
+// figures, the daily trend and late arrivals by department (as charts or tables, one per row) for the chosen period and
+// department, and the department summary. Then leave balances and the upcoming holidays.
+// A tab shows only to those the API serves it to (REPORT_ACCESS in packages/shared).
 import { DEFAULT_REPORT_RANGE, type AttendanceReport } from '@hrflow/shared';
 import { ChartNoAxesColumn, Check, Clock, Users, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -11,17 +12,22 @@ import { LoadError } from '@/components/hr/load-error';
 import { PageHeader } from '@/components/hr/page-header';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { useCanOpenReport } from '@/features/authorization/can';
 import { ALL_DEPARTMENTS, useAttendanceReport, type ReportFilters } from '../api/reports-api';
 import { DepartmentSummaryCard } from '../components/department-summary-card';
 import { ExportButtons } from '../components/export-buttons';
-import { LeaveBalancesCard } from '../components/leave-balances-card';
+import { ALL_BALANCES, LeaveBalancesCard } from '../components/leave-balances-card';
 import { LateBars } from '../components/late-bars';
 import { ReportFiltersCard, type ReportView } from '../components/report-filters';
 import { LateTable, TrendTable } from '../components/report-tables';
 import { TrendChart } from '../components/trend-chart';
 import { UpcomingHolidaysCard } from '@/features/holidays/components/upcoming-holidays-card';
 
+const LAST_MONTH: ReportFilters = {
+  range: DEFAULT_REPORT_RANGE,
+  departmentId: ALL_DEPARTMENTS,
+};
 const NO_VALUE = '—';
 const percent = (rate: number | null) => (rate === null ? NO_VALUE : `${String(rate)}%`);
 
@@ -31,18 +37,13 @@ function Headlines({ report }: { report: AttendanceReport }) {
   return (
     <KpiGrid>
       <KpiCard
-        tone="success"
+        tone="info"
         icon={Check}
         label={t('averageRate')}
         value={percent(report.attendanceRate)}
       />
-      <KpiCard tone="warning" icon={Clock} label={t('lateArrivals')} value={report.lateArrivals} />
-      <KpiCard
-        tone="danger"
-        icon={X}
-        label={t('absenceRate')}
-        value={percent(report.absenceRate)}
-      />
+      <KpiCard tone="info" icon={Clock} label={t('lateArrivals')} value={report.lateArrivals} />
+      <KpiCard tone="info" icon={X} label={t('absenceRate')} value={percent(report.absenceRate)} />
       <KpiCard tone="info" icon={Clock} label={t('averageHours')} value={hours} />
     </KpiGrid>
   );
@@ -51,13 +52,12 @@ function Headlines({ report }: { report: AttendanceReport }) {
 interface ReportCardProps {
   title: string;
   note?: string;
-  className: string;
   children: ReactNode;
 }
 
-function ReportCard({ title, note, className, children }: ReportCardProps) {
+function ReportCard({ title, note, children }: ReportCardProps) {
   return (
-    <Card className={className}>
+    <Card>
       <CardHeader>
         <CardTitle className="text-card-title">{title}</CardTitle>
         {note ? <span className="text-caption font-normal text-ink-muted">{note}</span> : null}
@@ -87,18 +87,14 @@ function ReportDetails({ report, view }: { report: AttendanceReport; view: Repor
       </Card>
     );
   return (
-    <div className="grid grid-cols-12 items-start gap-5 max-phone:gap-3.5">
-      <ReportCard
-        title={t('trendTitle')}
-        note={t('workingDaysOnly')}
-        className="col-span-8 max-wide:col-span-12"
-      >
+    <>
+      <ReportCard title={t('trendTitle')} note={t('workingDaysOnly')}>
         {view === 'chart' ? <TrendChart trend={trend} /> : <TrendTable trend={trend} />}
       </ReportCard>
-      <ReportCard title={t('lateTitle')} className="col-span-4 max-wide:col-span-12">
+      <ReportCard title={t('lateTitle')}>
         {view === 'chart' ? <LateBars rows={late} /> : <LateTable rows={late} />}
       </ReportCard>
-    </div>
+    </>
   );
 }
 
@@ -150,37 +146,71 @@ function ReportBody({
   return <ReportSections report={query.data} view={view} />;
 }
 
+interface AttendanceTabProps {
+  report: ReturnType<typeof useAttendanceReport>;
+  filters: ReportFilters;
+  onChange: (filters: ReportFilters) => void;
+}
+
+function AttendanceTab({ report, filters, onChange }: AttendanceTabProps) {
+  const [view, setView] = useState<ReportView>('chart');
+  return (
+    <>
+      <ReportFiltersCard
+        filters={filters}
+        departments={report.data?.departments ?? []}
+        view={view}
+        onChange={(change) => {
+          onChange({ ...filters, ...change });
+        }}
+        onViewChange={setView}
+      />
+      <ReportBody query={report} view={view} />
+    </>
+  );
+}
+
+const TABS = ['attendance', 'balances', 'holidays'] as const;
+type ReportTab = (typeof TABS)[number];
+
 export function ReportsPage() {
   const { t } = useTranslation('reports');
-  const [view, setView] = useState<ReportView>('chart');
-  const [filters, setFilters] = useState<ReportFilters>({
-    range: DEFAULT_REPORT_RANGE,
-    departmentId: ALL_DEPARTMENTS,
-  });
+  const [tab, setTab] = useState<ReportTab>('attendance');
+  const [filters, setFilters] = useState(LAST_MONTH);
+  const [balances, setBalances] = useState(ALL_BALANCES);
   const report = useAttendanceReport(filters);
   const showsBalances = useCanOpenReport('leaveBalances');
   const canExport = useCanOpenReport('attendanceExport') && report.data?.people !== 0;
+  const exports =
+    canExport && tab === 'attendance' ? (
+      <ExportButtons filters={filters} period={report.data} />
+    ) : undefined;
   return (
     <>
       <PageHeader
         title={t('title')}
         subtitle={t(report.data?.scope === 'team' ? 'teamSubtitle' : 'subtitle')}
-        action={canExport ? <ExportButtons filters={filters} period={report.data} /> : undefined}
+        action={exports}
       />
-      <div className="grid content-start gap-5 max-phone:gap-3.5 [&>*]:min-w-0">
-        <ReportFiltersCard
-          filters={filters}
-          departments={report.data?.departments ?? []}
-          view={view}
-          onChange={(change) => {
-            setFilters((current) => ({ ...current, ...change }));
-          }}
-          onViewChange={setView}
-        />
-        <ReportBody query={report} view={view} />
-        {showsBalances ? <LeaveBalancesCard /> : null}
-        <UpcomingHolidaysCard />
-      </div>
+      <Tabs
+        label={t('title')}
+        value={tab}
+        onValueChange={setTab}
+        tabs={TABS.filter((name) => name !== 'balances' || showsBalances).map((name) => ({
+          value: name,
+          label: t(`tabs.${name}`),
+        }))}
+      >
+        <TabPanel value="attendance">
+          <AttendanceTab report={report} filters={filters} onChange={setFilters} />
+        </TabPanel>
+        <TabPanel value="balances">
+          <LeaveBalancesCard filters={balances} onChange={setBalances} />
+        </TabPanel>
+        <TabPanel value="holidays">
+          <UpcomingHolidaysCard />
+        </TabPanel>
+      </Tabs>
     </>
   );
 }

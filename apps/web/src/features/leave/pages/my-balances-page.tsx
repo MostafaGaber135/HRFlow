@@ -48,13 +48,22 @@ function Figure({ label, value, caption, article }: FigureProps) {
   );
 }
 
-function useService(months: number): string {
+/** "5y 3m" on the card, and the whole words for screen readers. */
+function useService(months: number) {
   const { t } = useTranslation('leave');
   const years = Math.floor(months / MONTHS_PER_YEAR);
   const rest = months % MONTHS_PER_YEAR;
-  if (years === 0) return t('serviceMonths', { count: rest });
-  if (rest === 0) return t('serviceYears', { count: years });
-  return `${t('serviceYears', { count: years })} ${t('serviceMonths', { count: rest })}`;
+  const text = (
+    yearsKey: 'serviceYears' | 'yearsShort',
+    monthsKey: 'serviceMonths' | 'monthsShort',
+  ) =>
+    [
+      years > 0 ? t(yearsKey, { count: years }) : '',
+      rest > 0 || years === 0 ? t(monthsKey, { count: rest }) : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  return { short: text('yearsShort', 'monthsShort'), full: text('serviceYears', 'serviceMonths') };
 }
 
 function Figures({ data }: { data: MyLeaveBalances }) {
@@ -84,7 +93,12 @@ function Figures({ data }: { data: MyLeaveBalances }) {
       />
       <Figure
         label={t('myBalances.service')}
-        value={service}
+        value={
+          <span className="whitespace-nowrap">
+            <span aria-hidden="true">{service.short}</span>
+            <span className="sr-only">{service.full}</span>
+          </span>
+        }
         caption={t('myBalances.serviceHelp', {
           date: formatIsoDate(data.joinedOn, locale),
           tier: t(`myBalances.tiers.${data.tier}`),
@@ -139,7 +153,7 @@ function YearsTable({ data }: { data: MyLeaveBalances }) {
   const { t } = useTranslation('leave');
   const columns = ['year', 'entitlement', 'carried', 'adjusted', 'used', 'left'] as const;
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader>
         <CardTitle className="text-card-title">{t('myBalances.yearsTitle')}</CardTitle>
       </CardHeader>
@@ -184,7 +198,7 @@ function OtherTypes({ data }: { data: MyLeaveBalances }) {
     (balance) => balance.type !== 'annual' && balance.type !== 'casual',
   );
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader>
         <CardTitle className="text-card-title">{t('myBalances.otherTypes')}</CardTitle>
       </CardHeader>

@@ -167,6 +167,7 @@ test('the leave balances report filters to the balances to settle and exports th
   page,
 }) => {
   await openReports(page, 'admin');
+  await page.getByRole('tab', { name: 'Leave balances' }).click();
   const card = page.locator('section').filter({ hasText: 'Leave balances 2026' });
   await expect(card.getByRole('row')).toHaveCount(13);
   const filtered = page.waitForRequest((request) => request.url().includes('toSettleOnly=true'));
@@ -190,10 +191,12 @@ test('the leave balances report filters to the balances to settle and exports th
 
 test('a manager sees only their team and the upcoming holidays, in Arabic', async ({ page }) => {
   await openReports(page, 'manager', AR_LIGHT);
+  await page.getByRole('tab', { name: 'أرصدة الإجازات' }).click();
   const card = page.locator('section').filter({ hasText: 'أرصدة الإجازات 2026' });
   await expect(card.getByRole('row').nth(1)).toBeVisible();
   await expect(card).toContainText('بانتظار المراجعة القانونية');
   await expect(card).not.toContainText('متوافق');
+  await page.getByRole('tab', { name: 'العطلات' }).click();
   const holidays = page.locator('section').filter({ hasText: 'العطلات القادمة' });
   await expect(holidays.getByRole('listitem')).toHaveCount(3);
 });

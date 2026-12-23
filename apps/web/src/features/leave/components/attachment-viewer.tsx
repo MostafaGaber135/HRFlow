@@ -1,8 +1,8 @@
-// Shows a leave request's file in a large dialog: a PDF in the browser's own viewer, a picture as itself, with
+// Shows a leave request's file in a large dialog: a PDF page by page (its viewer loads only then), a picture as itself, with
 // "Open in a new tab" and "Download". Files are fetched with the session; nothing is reachable by a public link.
 import { Download, ExternalLink, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import type { SyntheticEvent } from 'react';
+import { lazy, Suspense, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -11,6 +11,8 @@ import { useReturnFocus } from '@/components/ui/return-focus';
 import { Skeleton } from '@/components/ui/skeleton';
 import { saveAttachment, useAttachmentFile } from '../api/attachment-file';
 
+const PdfPages = lazy(() => import('./pdf-pages'));
+
 interface AttachmentViewerProps {
   requestId: string;
   name: string;
@@ -18,10 +20,24 @@ interface AttachmentViewerProps {
   onOpenChange: (open: boolean) => void;
 }
 
+function FileLoading() {
+  const { t } = useTranslation('leave');
+  return (
+    <div role="status" className="size-full">
+      <span className="sr-only">{t('attachmentLoading')}</span>
+      <Skeleton className="size-full" />
+    </div>
+  );
+}
+
 function Preview({ url, blob, name }: { url: string; blob: Blob; name: string }) {
   if (blob.type.startsWith('image/'))
     return <img src={url} alt={name} className="mx-auto max-h-full max-w-full object-contain" />;
-  return <iframe src={url} title={name} className="size-full rounded-md border-0 bg-surface" />;
+  return (
+    <Suspense fallback={<FileLoading />}>
+      <PdfPages blob={blob} name={name} />
+    </Suspense>
+  );
 }
 
 type File = ReturnType<typeof useAttachmentFile>;
@@ -40,13 +56,7 @@ function ViewerBody({ file, name }: { file: File; name: string }) {
         </Button>
       </div>
     );
-  if (!file.blob || !file.url)
-    return (
-      <div role="status" className="size-full">
-        <span className="sr-only">{t('attachmentLoading')}</span>
-        <Skeleton className="size-full" />
-      </div>
-    );
+  if (!file.blob || !file.url) return <FileLoading />;
   return <Preview url={file.url} blob={file.blob} name={name} />;
 }
 

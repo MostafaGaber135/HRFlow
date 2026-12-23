@@ -113,7 +113,6 @@ async function openAsEmployeeWith(page: Page, extra: PermissionKey[]): Promise<s
   await prepareApp(page, EN_LIGHT);
   await page.goto('/reports');
   await page.getByRole('group', { name: 'Attendance rate trend' }).waitFor();
-  await expect(page.getByRole('heading', { name: 'Upcoming holidays' })).toBeVisible();
   return asked;
 }
 
@@ -129,7 +128,8 @@ test('BUG-F4 an employee with "View reports" sees only what the API serves, and 
 
 test('BUG-F4 the leave balances appear with a leave permission', async ({ page }) => {
   const asked = await openAsEmployeeWith(page, ['rp.view', 'lv.team']);
-  await expect(page.getByText(/Leave balances/).first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Leave balances' }).click();
+  await expect(page.getByRole('heading', { name: /Leave balances/ })).toBeVisible();
   expect(asked).toContain('/api/reports/leave-balances');
 });
 

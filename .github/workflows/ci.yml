@@ -80,7 +80,7 @@ jobs:
       - name: Build
         run: pnpm build
       - name: Install Chromium for visual regression
-        run: pnpm --filter @hrflow/web exec playwright install --with-deps chromium
+        run: pnpm --filter @hrflow/web exec playwright install --with-deps chromium webkit
       - name: Visual regression (components, elements and screens vs the design)
         run: pnpm --filter @hrflow/web test:visual
       - name: Auth pages fit every supported viewport with no scrolling

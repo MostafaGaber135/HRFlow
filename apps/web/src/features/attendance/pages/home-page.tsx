@@ -1,6 +1,6 @@
 // Screen 03, Home (att.self): greeting and date, the check-in and "Today" cards, leave balances, the monthly
 // attendance calendar and recent requests. Every time shown comes from the server clock in the company zone.
-import type { TodayAttendance } from '@hrflow/shared';
+import type { LeaveOverview, TodayAttendance } from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
 import { Plus, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { AttendanceCalendar } from '@/components/hr/attendance-calendar';
 import { EmptyState } from '@/components/hr/empty-state';
 import { LeaveBalanceCards } from '@/components/hr/leave-balance-cards';
+import { useDismissedReminder } from '@/components/hr/dismissed-reminder';
 import { LeaveReminders } from '@/components/hr/leave-reminders';
 import { RecentRequests } from '@/components/hr/recent-requests';
 import { Button } from '@/components/ui/button';
@@ -54,6 +55,13 @@ function HomeHeader({ today, now }: { today: TodayAttendance; now: Date | undefi
   );
 }
 
+function HomeReminder({ overview }: { overview: LeaveOverview }) {
+  const { year, warnings, toSettle } = overview;
+  const [closed, close] = useDismissedReminder([year, ...warnings, toSettle].join(' '));
+  if (closed) return null;
+  return <LeaveReminders warnings={warnings} toSettle={toSettle} onDismiss={close} />;
+}
+
 function LeaveSection() {
   const { t } = useTranslation('attendance');
   const overview = useLeaveOverview();
@@ -62,7 +70,7 @@ function LeaveSection() {
   if (overview.isError) return null;
   return (
     <div className="grid gap-3">
-      <LeaveReminders warnings={overview.data.warnings} toSettle={overview.data.toSettle} />
+      <HomeReminder overview={overview.data} />
       <LeaveBalanceCards
         balances={overview.data.balances}
         annualStartsOn={overview.data.annualStartsOn}
@@ -128,7 +136,7 @@ export function HomePage() {
   return (
     <>
       <HomeHeader today={today.data} now={now} />
-      <div className="grid grid-cols-12 items-start gap-5 max-phone:gap-3.5">
+      <div className="grid grid-cols-12 gap-5 max-phone:gap-3.5">
         <AttendanceCards today={today.data} now={now} />
         <div className="col-span-12">
           <LeaveSection />

@@ -137,7 +137,11 @@ function CalendarButton({ props, state }: { props: DateInputProps; state: DateSt
             event.preventDefault();
             focusChosenDay(event.currentTarget);
           }}
-          className={listPanelClassName}
+          className={cn(
+            listPanelClassName,
+            // A short window scrolls the calendar instead of cutting off "Today".
+            'max-h-(--radix-popover-content-available-height) overflow-y-auto',
+          )}
         >
           <DateCalendar
             value={state.date}

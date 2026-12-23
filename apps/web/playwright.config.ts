@@ -53,6 +53,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
+      // The engine of iPhone's Safari with an iPhone's screen, for what Safari does differently.
+      name: 'iphone',
+      testMatch: 'flows/pdf-viewer.spec.ts',
+      use: { ...devices['iPhone 15'] },
+    },
+    {
       name: 'layout',
       testMatch: 'layout/*.spec.ts',
       use: { ...devices['Desktop Chrome'] },
