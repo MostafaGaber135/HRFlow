@@ -2,6 +2,7 @@
 // department. Rates are shares of every scheduled employee-day; what is neither attended nor absent was leave.
 import { z } from 'zod';
 import { bilingualSchema, departmentFilterSchema } from './common-schemas.js';
+import { prorationSchema } from './leave-accounts.js';
 import { isoDateSchema } from './working-days.js';
 
 export const REPORT_RANGE_DAYS = ['7', '30', '90'] as const;
@@ -78,9 +79,13 @@ export const leaveBalanceReportRowSchema = z.object({
   joinedOn: isoDateSchema,
   /** This leave year's annual entitlement. */
   entitlementDays: dayCount,
+  /** How a first year's days were worked out; null when they were not prorated. */
+  proration: prorationSchema.nullable(),
+  /** The first day annual leave can be taken (Art. 124); null once it has come. */
+  annualStartsOn: isoDateSchema.nullable(),
   /** Annual and casual days approved or pending this leave year. */
   usedDays: dayCount,
-  /** What can still be taken, earlier years within the window included. */
+  /** What can still be taken, earlier years within the window included; below zero when more was taken. */
   availableDays: dayCount,
   /** Unused days older than the settlement window, to be settled (Art. 125). */
   toSettleDays: dayCount,

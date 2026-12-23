@@ -52,6 +52,8 @@ const STATUS_BY_CODE: Record<ApiErrorCode, HttpStatus> = {
   MATERNITY_TOO_LONG: HttpStatus.UNPROCESSABLE_ENTITY,
   LEAVE_OVERLAP: HttpStatus.CONFLICT,
   HOLIDAY_EXISTS: HttpStatus.CONFLICT,
+  HOLIDAY_CHANGES_LEAVE: HttpStatus.CONFLICT,
+  ADJUSTMENT_BELOW_ZERO: HttpStatus.UNPROCESSABLE_ENTITY,
   REQUEST_STATE_CHANGED: HttpStatus.CONFLICT,
   ATTACHMENT_INVALID: HttpStatus.UNPROCESSABLE_ENTITY,
   ATTACHMENT_REQUIRED: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -111,6 +113,8 @@ const MESSAGE_BY_CODE: Record<ApiErrorCode, string> = {
   MATERNITY_TOO_LONG: 'This is longer than maternity leave allows.',
   LEAVE_OVERLAP: 'There is already a request on some of these days.',
   HOLIDAY_EXISTS: 'The calendar already has a holiday on this day.',
+  HOLIDAY_CHANGES_LEAVE: 'This change affects approved leave. Confirm it to continue.',
+  ADJUSTMENT_BELOW_ZERO: 'This adjustment would make the available balance negative.',
   REQUEST_STATE_CHANGED: 'The request was already submitted or reviewed.',
   ATTACHMENT_INVALID: 'The attachment must be a PDF, JPG or PNG file.',
   ATTACHMENT_REQUIRED: 'This leave needs an attachment.',
@@ -132,6 +136,8 @@ export class ApiException extends HttpException {
     readonly fields?: Record<string, string>,
     /** Seconds the client should wait (RATE_LIMITED, ACCOUNT_LOCKED); sent in the body and as Retry-After. */
     readonly retryAfterSeconds?: number,
+    /** How many people's approved leave would change (HOLIDAY_CHANGES_LEAVE). */
+    readonly people?: number,
   ) {
     super(messageOf(code), statusOf(code));
   }

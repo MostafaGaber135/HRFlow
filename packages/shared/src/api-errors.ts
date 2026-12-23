@@ -58,6 +58,8 @@ export const API_ERROR_CODES = [
   'MATERNITY_TOO_LONG',
   'LEAVE_OVERLAP',
   'HOLIDAY_EXISTS',
+  'HOLIDAY_CHANGES_LEAVE',
+  'ADJUSTMENT_BELOW_ZERO',
   'REQUEST_STATE_CHANGED',
   'ATTACHMENT_INVALID',
   'ATTACHMENT_REQUIRED',
@@ -75,5 +77,7 @@ export const apiErrorSchema = z.object({
   fields: z.record(z.string(), z.string()).optional(),
   /** On every 429 (RATE_LIMITED, ACCOUNT_LOCKED): the real wait, the same number as the Retry-After header. */
   retryAfterSeconds: z.number().int().positive().optional(),
+  /** Only for HOLIDAY_CHANGES_LEAVE: how many people's approved leave would change. */
+  people: z.number().int().positive().optional(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;

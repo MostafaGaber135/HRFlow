@@ -53,7 +53,8 @@ export function leaveAccount(
   let overdrawn = 0;
   for (const state of states) {
     const oldestUsable = state.year - settleWithinYears + 1;
-    let due = state.used;
+    // More removed than the year had (a correction): owed like days taken, never dropped.
+    let due = state.used + Math.max(0, -state.credit);
     for (const source of states) {
       if (source.year > state.year || due === 0) break;
       if (source.year < oldestUsable) continue;

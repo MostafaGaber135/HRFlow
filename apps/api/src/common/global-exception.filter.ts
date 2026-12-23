@@ -51,6 +51,7 @@ export function toApiError(exception: unknown): ApiFailure {
   if (exception instanceof ApiException) {
     const body: ApiError = { error: messageOf(exception.code), code: exception.code };
     if (exception.fields) body.fields = exception.fields;
+    if (exception.people !== undefined) body.people = exception.people;
     return withWait(statusOf(exception.code), body, exception.retryAfterSeconds);
   }
   const status =

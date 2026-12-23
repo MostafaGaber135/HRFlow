@@ -19,6 +19,7 @@ import {
   loadYearPicture,
   type LeaveSetup,
 } from '../leave/leave-account.js';
+import { annualStartsOn, prorationOf } from '../leave/leave-balances.js';
 
 const PERSON_SELECT = {
   id: true,
@@ -38,6 +39,7 @@ async function rowOf(
   setup: LeaveSetup,
   year: number,
   person: ReportPerson,
+  now: Date,
 ): Promise<LeaveBalanceReportRow> {
   const facts = await loadLeavePerson(db, person.id);
   const picture = await loadYearPicture(db, person.id, setup, facts, year);
@@ -47,6 +49,8 @@ async function rowOf(
     department: person.department ? named(person.department) : null,
     joinedOn: facts.joinedOn,
     entitlementDays: current ? Math.max(current.entitlement.days, current.floorDays) : 0,
+    proration: current ? prorationOf(current) : null,
+    annualStartsOn: annualStartsOn(facts.joinedOn, setup, now),
     usedDays: current?.usedDays ?? 0,
     availableDays: picture.account.account.available,
     toSettleDays: picture.account.account.toSettle,
@@ -87,7 +91,7 @@ export async function loadLeaveBalanceReport(
   ]);
   // One person at a time: each reads a few small queries, and a company's head count is modest.
   const rows: LeaveBalanceReportRow[] = [];
-  for (const person of people) rows.push(await rowOf(db, setup, year, person));
+  for (const person of people) rows.push(await rowOf(db, setup, year, person, now));
   const shown = query.toSettleOnly ? rows.filter((row) => row.toSettleDays > 0) : rows;
   return {
     scope: scopeOf(actor, 'leaveBalances'),

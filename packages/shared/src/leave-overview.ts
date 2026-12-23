@@ -11,7 +11,8 @@ export const RECENT_REQUESTS_LIMIT = 4;
 /**
  * One type in one leave year. Annual: `remainingDays` is what can still be taken (older years within the settlement
  * window included). Casual: the yearly cap, also limited by the annual balance it is taken from. A type without a
- * limit (sick, unpaid) has null total and remaining days.
+ * limit (sick, unpaid) has null total and remaining days. Remaining days go below zero when more was taken than
+ * there is, and are shown that way.
  */
 export const leaveBalanceSchema = z.object({
   type: leaveTypeKeySchema,
@@ -38,6 +39,8 @@ export const leaveOverviewSchema = z.object({
   /** The leave year (named after the calendar year it starts in). */
   year: z.number().int(),
   balances: z.array(leaveBalanceSchema),
+  /** The first day annual and casual leave can be taken (Art. 124); null once it has come. */
+  annualStartsOn: isoDateSchema.nullable(),
   /** Art. 125 reminders; they never block anything. */
   warnings: z.array(leaveWarningSchema),
   /** Unused annual days older than the settlement window. */

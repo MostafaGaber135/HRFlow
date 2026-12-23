@@ -133,6 +133,25 @@ export type LeaveRequestSummary = LeaveRequestList['items'][number];
 
 const leaveEmployeeSchema = leavePersonSchema.extend({ department: bilingualSchema.nullable() });
 
+/**
+ * What deciding a request does to the annual balance it is taken from in one leave year (annual and casual leave,
+ * while it is a draft or pending): `before` leaves its days in this year out, `after` takes them. Casual leave also
+ * shows the yearly cap it uses.
+ */
+export const balanceImpactSchema = z.object({
+  year: z.number().int(),
+  before: z.number().int(),
+  after: z.number().int(),
+  casual: z
+    .object({
+      usedBefore: z.number().int().min(0),
+      usedAfter: z.number().int().min(0),
+      maxDaysPerYear: z.number().int().min(0),
+    })
+    .nullable(),
+});
+export type BalanceImpact = z.infer<typeof balanceImpactSchema>;
+
 export const pendingApprovalsSchema = z.object({
   items: z.array(
     requestSummarySchema.extend({
@@ -141,6 +160,7 @@ export const pendingApprovalsSchema = z.object({
       approver: leaveApproverSchema,
       /** False when it waits for somebody else and the reader may only step in (lv.all). */
       awaitsYou: z.boolean(),
+      balanceImpact: z.array(balanceImpactSchema),
     }),
   ),
   total: z.number().int().min(0),
@@ -160,28 +180,11 @@ export const LEAVE_EVENTS = [
   'commented',
   'edited',
   'withdrawn',
+  // Its days were counted again after the company's calendar changed.
+  'recalculated',
 ] as const;
 export const leaveEventSchema = z.enum(LEAVE_EVENTS);
 export type LeaveEvent = z.infer<typeof leaveEventSchema>;
-
-/**
- * What deciding a request does to the annual balance it is taken from in one leave year (annual and casual leave,
- * while it is a draft or pending): `before` leaves its days in this year out, `after` takes them. Casual leave also
- * shows the yearly cap it uses.
- */
-export const balanceImpactSchema = z.object({
-  year: z.number().int(),
-  before: z.number().int(),
-  after: z.number().int(),
-  casual: z
-    .object({
-      usedBefore: z.number().int().min(0),
-      usedAfter: z.number().int().min(0),
-      maxDaysPerYear: z.number().int().min(0),
-    })
-    .nullable(),
-});
-export type BalanceImpact = z.infer<typeof balanceImpactSchema>;
 
 export const leaveRequestDetailSchema = requestSummarySchema.extend({
   employee: leaveEmployeeSchema,

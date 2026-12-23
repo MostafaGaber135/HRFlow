@@ -280,6 +280,8 @@ export const ar = {
     SERVICE_TOO_SHORT:
       'تبدأ الإجازة السنوية والعارضة بعد الشهور الأولى من الخدمة (قانون العمل 14 لسنة 2025، المادة 124). التاريخ الذي تبدأ فيه موضح في الصفحة.',
     HOLIDAY_EXISTS: 'توجد عطلة بالفعل في أحد هذه الأيام.',
+    HOLIDAY_CHANGES_LEAVE: 'هذا التغيير يمس إجازات معتمدة',
+    ADJUSTMENT_BELOW_ZERO: 'هذا التعديل يجعل الرصيد المتاح بالسالب',
     HAJJ_SERVICE: 'إجازة الحج متاحة بعد خمس سنوات من الخدمة المتصلة.',
     HAJJ_LIMIT: 'إجازة الحج تُمنح مرة واحدة طوال مدة الخدمة.',
     HAJJ_TOO_LONG: 'مدة إجازة الحج أطول من المسموح.',
@@ -296,7 +298,6 @@ export const ar = {
     bottomNavigation: 'التنقل السفلي',
     toggleSidebar: 'طي القائمة',
     language: 'اللغة',
-    alerts: 'الإشعارات',
     more: 'المزيد',
     signOut: 'تسجيل الخروج',
     profile: 'ملفي الشخصي',
@@ -383,6 +384,7 @@ export const ar = {
     daysUnit_other: 'يوم',
     used: 'استخدمت {{used}} من {{total}}',
     takenThisYear: 'أيام مأخوذة هذا العام',
+    leaveStartsOn: 'تبدأ يوم',
     monthlyAttendance: 'سجل الحضور الشهري',
     previousMonth: 'الشهر السابق',
     nextMonth: 'الشهر التالي',
@@ -487,6 +489,8 @@ export const ar = {
       aria: '{{label}}: من {{before}} إلى {{after}}',
       of: 'من {{total}}',
       annual: 'الإجازة السنوية',
+      annualShort: 'السنوية',
+      annualIn: 'السنوية {{year}}',
       casualThisYear: 'الإجازة العارضة هذا العام',
       casualFromAnnual:
         'تُخصم الإجازة العارضة من رصيد إجازتك السنوية (قانون العمل 14 لسنة 2025، المادة 128).',
@@ -549,6 +553,15 @@ export const ar = {
         'الأرقام تتبع سياسة شركتك، وقد تكون أكرم من القانون لكن لا تقل عنه. لا يقدم HRFlow استشارات قانونية.',
       errorTitle: 'تعذر تحميل أرصدتك',
       errorBody: 'حدث خطأ أثناء الاتصال بالخادم.',
+    },
+    startsOn: 'تبدأ {{date}}',
+    startsOnBody: 'يمكن الحصول على الإجازة السنوية والعارضة من هذا اليوم.',
+    balanceNow: 'الرصيد {{days}}',
+    proration: {
+      exact: '{{tierDays}} يومًا في السنة × {{months}} من 12 شهرًا = {{result}}',
+      rounded:
+        '{{tierDays}} يومًا في السنة × {{months}} من 12 شهرًا = {{result}}، تُقرَّب لأعلى إلى {{rounded}}',
+      hardship: '+ للأعمال الشاقة: {{days}}',
     },
     serviceStartTitle_zero: 'تبدأ الإجازة السنوية من أول يوم في الخدمة',
     serviceStartTitle_one: 'تبدأ الإجازة السنوية بعد شهر من الخدمة',
@@ -632,6 +645,7 @@ export const ar = {
     pendingApprovals: 'بانتظار موافقتك',
     columnEmployee: 'الموظف',
     columnRequest: 'الطلب',
+    columnImpact: 'أثره على الرصيد',
     columnReason: 'السبب',
     columnComment: 'التعليق',
     columnAction: 'الإجراء',
@@ -700,6 +714,7 @@ export const ar = {
       commented: 'إضافة تعليق',
       edited: 'تعديل المسودة',
       withdrawn: 'سحب الطلب',
+      recalculated: 'إعادة حساب الأيام بعد تغيير التقويم',
     },
   },
   team: {
@@ -758,6 +773,7 @@ export const ar = {
     noReportsBody:
       'تعرض تقاريرك فقط من يتبعونك مباشرة، وليس هناك أحد حاليًا. يستطيع مدير الشركة تعيينك مديرًا مباشرًا لهم',
     balances: {
+      startsOn: 'تبدأ {{date}}',
       title: 'أرصدة الإجازات {{year}}',
       basis: 'استنادًا إلى القانون 14 لسنة 2025، المادتان 124 و125 · بانتظار المراجعة القانونية',
       toSettleOnly: 'الأقدم من مدة التسوية فقط',
@@ -1077,6 +1093,8 @@ export const ar = {
       deleteBody: 'سيُحسب هذا اليوم يوم عمل مرة أخرى في الإجازات والحضور.',
       deleteAction: 'حذف',
       deleted: 'تم حذف العطلة',
+      affectedTitle: 'تغيير إجازات معتمدة؟',
+      affectedAction: 'متابعة',
       errors: {
         date: 'اختر التاريخ.',
         to: 'يجب أن يكون آخر يوم في أول يوم أو بعده.',
@@ -1097,6 +1115,17 @@ export const ar = {
         too_many_rows: 'يمكن استيراد 100 عطلة على الأكثر في المرة الواحدة',
       },
     },
+    holidayAffected_zero: 'لا يغيّر هذا أي إجازة معتمدة.',
+    holidayAffected_one:
+      'هذا يغيّر إجازة معتمدة لموظف واحد. ستُحسب أيامه ورصيده من جديد، وقد يصبح الرصيد بالسالب.',
+    holidayAffected_two:
+      'هذا يغيّر إجازات معتمدة لموظفَين. ستُحسب أيامهما ورصيداهما من جديد، وقد يصبح الرصيد بالسالب.',
+    holidayAffected_few:
+      'هذا يغيّر إجازات معتمدة لعدد {{count}} موظفين. ستُحسب أيامهم وأرصدتهم من جديد، وقد يصبح الرصيد بالسالب.',
+    holidayAffected_many:
+      'هذا يغيّر إجازات معتمدة لعدد {{count}} موظفًا. ستُحسب أيامهم وأرصدتهم من جديد، وقد يصبح الرصيد بالسالب.',
+    holidayAffected_other:
+      'هذا يغيّر إجازات معتمدة لعدد {{count}} موظف. ستُحسب أيامهم وأرصدتهم من جديد، وقد يصبح الرصيد بالسالب.',
     holidaysAdded_zero: 'لم تُضف أي عطلة ({{skipped}} موجودة بالفعل)',
     holidaysAdded_one: 'أُضيفت عطلة واحدة ({{skipped}} موجودة بالفعل)',
     holidaysAdded_two: 'أُضيفت عطلتان ({{skipped}} موجودة بالفعل)',
@@ -1181,6 +1210,7 @@ export const ar = {
     account: {
       title: 'حساب الإجازة السنوية',
       available: 'الأيام المتاحة الآن: {{days}}',
+      startsOn: 'تبدأ الإجازة السنوية يوم {{date}}',
       toSettleDays: 'أقدم من مدة التسوية: {{days}}',
       toSettle: 'للتسوية',
       year: 'سنة الإجازات',
@@ -1422,6 +1452,7 @@ export const ar = {
       'leave_request.edited': 'تعديل مسودة إجازة',
       'leave_request.discarded': 'حذف مسودة إجازة',
       'leave_request.withdrawn': 'سحب طلب إجازة',
+      'leave_request.recalculated': 'إعادة حساب أيام إجازة',
       'leave.balance_adjusted': 'تصحيح رصيد الإجازات',
       'role.permissions_updated': 'تغيير صلاحيات دور',
       'company.created': 'إنشاء الشركة',

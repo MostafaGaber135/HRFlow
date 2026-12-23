@@ -3,8 +3,17 @@
 // year and must be entered from the announcement. Each holiday is edited in place or deleted; new ones are added
 // below, one day or a few in a row, or imported from a CSV file. Changes are saved at once.
 import { OFFICIAL_HOLIDAYS_BASIS, type Holiday } from '@hrflow/shared';
-import { ChevronLeft, ChevronRight, Flag, Landmark, Pencil, Scale, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import {
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  Flag,
+  Landmark,
+  Pencil,
+  Scale,
+  Trash2,
+} from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +25,7 @@ import { Note } from '@/components/ui/note';
 import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
 import { SettingsCard } from '@/features/settings/components/settings-card';
+import { ApiRequestError } from '@/lib/api-client';
 import { formatIsoDate, weekdayName } from '@/lib/calendar-format';
 import { useErrorText } from '@/lib/use-error-text';
 import {
@@ -83,11 +93,56 @@ function OfficialButton({ year }: { year: number }) {
   );
 }
 
+type RunChange = (confirm: boolean, onError: (error: unknown) => void) => void;
+
+/**
+ * Runs a change the server refuses while it touches approved leave: the refusal says how many people it changes,
+ * the admin is asked, and it is sent again confirmed.
+ */
+function useConfirmedChange(run: RunChange) {
+  const failed = useFailure();
+  const [people, setPeople] = useState<number>();
+  const send = (confirm: boolean) => {
+    run(confirm, (error) => {
+      const affected = error instanceof ApiRequestError ? error.people : undefined;
+      if (affected === undefined) failed(error);
+      else setPeople(affected);
+    });
+  };
+  return { people, setPeople, send };
+}
+
+function AffectedLeaveDialog({ change }: { change: ReturnType<typeof useConfirmedChange> }) {
+  const { t } = useTranslation('settings');
+  const { people, setPeople, send } = change;
+  return (
+    <ConfirmDialog
+      open={people !== undefined}
+      onOpenChange={(open) => {
+        if (!open) setPeople(undefined);
+      }}
+      icon={CalendarClock}
+      title={t('holidays.affectedTitle')}
+      description={t('holidayAffected', { count: people ?? 0 })}
+      cancelLabel={t('holidays.cancel')}
+      confirmLabel={t('holidays.affectedAction')}
+      onConfirm={() => {
+        send(true);
+      }}
+    />
+  );
+}
+
 function DeleteHoliday({ holiday, name }: { holiday: Holiday; name: string }) {
   const { t } = useTranslation('settings');
   const [open, setOpen] = useState(false);
   const remove = useDeleteHoliday();
-  const failed = useFailure();
+  const change = useConfirmedChange((confirm, onError) => {
+    remove.mutate(
+      { id: holiday.id, confirm },
+      { onSuccess: () => notify.success(t('holidays.deleted')), onError },
+    );
+  });
   return (
     <>
       <Button
@@ -111,20 +166,38 @@ function DeleteHoliday({ holiday, name }: { holiday: Holiday; name: string }) {
         confirmLabel={t('holidays.deleteAction')}
         confirmVariant="destructive"
         onConfirm={() => {
-          remove.mutate(holiday.id, {
-            onSuccess: () => notify.success(t('holidays.deleted')),
-            onError: failed,
-          });
+          change.send(false);
         }}
       />
+      <AffectedLeaveDialog change={change} />
     </>
   );
 }
 
-function EditHoliday({ holiday, onDone }: { holiday: Holiday; onDone: () => void }) {
+/** What the fields hold; edits are sent from here so a confirmation repeats exactly the same change. */
+function useHolidayEdit(holiday: Holiday, onDone: () => void) {
   const { t } = useTranslation('settings');
   const edit = useEditHoliday();
-  const failed = useFailure();
+  const draft = useRef<HolidayDraft>(undefined);
+  const change = useConfirmedChange((confirm, onError) => {
+    if (!draft.current) return;
+    const { from: date, nameAr, nameEn, kind } = draft.current;
+    const onSuccess = () => {
+      notify.success(t('holidays.saved'));
+      onDone();
+    };
+    edit.mutate({ id: holiday.id, confirm, date, nameAr, nameEn, kind }, { onSuccess, onError });
+  });
+  const save = (next: HolidayDraft) => {
+    draft.current = next;
+    change.send(false);
+  };
+  return { save, change, pending: edit.isPending };
+}
+
+function EditHoliday({ holiday, onDone }: { holiday: Holiday; onDone: () => void }) {
+  const { t } = useTranslation('settings');
+  const { save, change, pending } = useHolidayEdit(holiday, onDone);
   const initial = {
     from: holiday.date,
     to: '',
@@ -138,20 +211,11 @@ function EditHoliday({ holiday, onDone }: { holiday: Holiday; onDone: () => void
         initial={initial}
         range={false}
         saveLabel={t('holidays.save')}
-        pending={edit.isPending}
+        pending={pending}
         onCancel={onDone}
-        onSave={(draft) => {
-          const { from: date, nameAr, nameEn, kind } = draft;
-          const body = { id: holiday.id, date, nameAr, nameEn, kind };
-          edit.mutate(body, {
-            onSuccess: () => {
-              notify.success(t('holidays.saved'));
-              onDone();
-            },
-            onError: failed,
-          });
-        }}
+        onSave={save}
       />
+      <AffectedLeaveDialog change={change} />
     </li>
   );
 }

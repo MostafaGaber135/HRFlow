@@ -1,18 +1,20 @@
 // Sticky "Balance preview" card: current days, the days asked for and what would remain after approval, plus
 // who the request goes to. Leave without a balance shows only its days and the rule it follows.
 import type { BalanceImpact, LeaveFormOptions, LeaveTypeKey } from '@hrflow/shared';
-import { Calendar, Info, TriangleAlert } from 'lucide-react';
+import { Calendar, CalendarClock, Info, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
+import { DayCount } from '@/components/hr/day-count';
 import { EmptyState } from '@/components/hr/empty-state';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Note } from '@/components/ui/note';
 import { Progress } from '@/components/ui/progress';
-import { formatDateRange, formatDays } from '@/lib/calendar-format';
+import { formatDateRange, formatDays, formatIsoDate } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
 import {
+  annualStartFor,
   balanceFor,
   casualUsedFor,
   countsCalendarDays,
@@ -88,7 +90,9 @@ function BalanceSums({ balance, days }: BalanceRowsProps) {
     <>
       <div className="flex justify-between py-1.5">
         <span>{t('currentBalance')}</span>
-        <b>{balance.remainingDays}</b>
+        <b>
+          <DayCount days={balance.remainingDays} />
+        </b>
       </div>
       <div className="flex justify-between py-1.5">
         <span>{t('requested')}</span>
@@ -188,12 +192,23 @@ function PreviewBody({ type, period, options }: BalancePreviewProps) {
   const { t } = useTranslation('leave');
   const balance = balanceFor(type, period, options);
   const days = periodDays(type, period, options);
+  const { locale } = useLocale();
   if (!period.from)
     return (
       <EmptyState
         icon={Calendar}
         title={t('previewEmptyTitle')}
         description={t('previewEmptyBody')}
+        className="px-3 py-7"
+      />
+    );
+  const start = annualStartFor(type, period, options);
+  if (start)
+    return (
+      <EmptyState
+        icon={CalendarClock}
+        title={t('startsOn', { date: formatIsoDate(start, locale) })}
+        description={t('startsOnBody')}
         className="px-3 py-7"
       />
     );

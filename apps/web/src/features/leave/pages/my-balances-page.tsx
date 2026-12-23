@@ -3,10 +3,13 @@
 // days taken of every other type. Each figure says which article it is based on. Before annual leave starts
 // (Art. 124) the page says from when, instead of showing a silent zero.
 import { LEAVE_CATALOGUE, type LeaveBalanceSummary, type MyLeaveBalances } from '@hrflow/shared';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
+import { DayCount } from '@/components/hr/day-count';
 import { LoadError } from '@/components/hr/load-error';
 import { PageHeader } from '@/components/hr/page-header';
+import { ProrationNote } from '@/components/hr/proration-note';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { InfoTip } from '@/components/ui/info-tip';
@@ -25,7 +28,7 @@ function Basis({ article }: { article: string }) {
 
 interface FigureProps {
   label: string;
-  value: string | number;
+  value: ReactNode;
   caption: string;
   article: string;
 }
@@ -63,7 +66,7 @@ function Figures({ data }: { data: MyLeaveBalances }) {
     <div className="grid grid-cols-4 gap-5 max-wide:grid-cols-2 max-phone:grid-cols-1 max-phone:gap-3.5">
       <Figure
         label={t('myBalances.available')}
-        value={account.available}
+        value={<DayCount days={account.available} />}
         caption={t('myBalances.availableHelp')}
         article="124"
       />
@@ -102,10 +105,13 @@ function YearRow({ row }: { row: MyLeaveBalances['account']['years'][number] }) 
       </TableCell>
       <TableCell label={t(`${columns}.entitlement`)} className="tabular-nums">
         {row.entitlementDays}
-        {row.prorated ? (
-          <Badge tone="neutral" className="ms-2">
-            {t('myBalances.prorated')}
-          </Badge>
+        {row.proration ? (
+          <>
+            <Badge tone="neutral" className="ms-2">
+              {t('myBalances.prorated')}
+            </Badge>
+            <ProrationNote proration={row.proration} />
+          </>
         ) : null}
       </TableCell>
       <TableCell label={t(`${columns}.carried`)} className="tabular-nums">
@@ -118,7 +124,7 @@ function YearRow({ row }: { row: MyLeaveBalances['account']['years'][number] }) 
         {row.usedDays}
       </TableCell>
       <TableCell label={t(`${columns}.left`)} card="end" className="font-semibold tabular-nums">
-        {row.leftDays}
+        <DayCount days={row.leftDays} />
         {row.expired && row.leftDays > 0 ? (
           <Badge tone="warning" className="ms-2">
             {t('myBalances.expired')}

@@ -62,6 +62,14 @@ export const holidayUpdateSchema = z.object({
 });
 export type HolidayUpdate = z.infer<typeof holidayUpdateSchema>;
 
+/** Changing or deleting a holiday inside approved leave is refused until it is sent again with ?confirm=true. */
+export const holidayConfirmSchema = z.object({
+  confirm: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+});
+
 export const officialHolidaysInputSchema = z.object({ year: yearSchema });
 
 export const holidayRowSchema = z.object({

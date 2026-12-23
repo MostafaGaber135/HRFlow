@@ -64,11 +64,19 @@ export function useAddHoliday() {
   });
 }
 
+export interface HolidayChange {
+  id: string;
+  /** True once the admin agreed to change approved leave; without it the server refuses (409). */
+  confirm: boolean;
+}
+
+const pathOf = ({ id, confirm }: HolidayChange) => `${PATH}/${id}${confirm ? '?confirm=true' : ''}`;
+
 export function useEditHoliday() {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: ({ id, ...body }: HolidayUpdate & { id: string }) =>
-      apiRequest(`${PATH}/${id}`, { method: 'PUT', body, schema: holidaySchema }),
+    mutationFn: ({ id, confirm, ...body }: HolidayUpdate & HolidayChange) =>
+      apiRequest(pathOf({ id, confirm }), { method: 'PUT', body, schema: holidaySchema }),
     onSuccess: refresh,
   });
 }
@@ -76,7 +84,7 @@ export function useEditHoliday() {
 export function useDeleteHoliday() {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: (id: string) => apiRequest(`${PATH}/${id}`, { method: 'DELETE' }),
+    mutationFn: (change: HolidayChange) => apiRequest(pathOf(change), { method: 'DELETE' }),
     onSuccess: refresh,
   });
 }

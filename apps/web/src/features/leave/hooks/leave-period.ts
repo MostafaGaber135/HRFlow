@@ -2,6 +2,7 @@
 // period costs and which rule of Law 14 of 2025 it breaks (pending legal review). The server repeats every check.
 import {
   LEAVE_CATALOGUE,
+  annualLeaveFrom,
   daysOfYear,
   findLeaveProblem,
   isWorkingDay,
@@ -11,6 +12,7 @@ import {
   needsDocument,
   splitLeaveDays,
   totalDays,
+  usesAnnualBalance,
   type BalanceImpact,
   type IsoDate,
   type LeaveFormOptions,
@@ -54,6 +56,17 @@ export function withFrom({ to }: PickedPeriod, from: IsoDate): PickedPeriod {
 /** A typed end: before the start, it becomes a one-day period on that day. */
 export function withTo({ from }: PickedPeriod, to: IsoDate): PickedPeriod {
   return from && to >= from ? { from, to } : { from: to, to };
+}
+
+/** For annual and casual leave before its first day (Art. 124): that day. Null once the picked start reaches it. */
+export function annualStartFor(
+  type: LeaveTypeKey,
+  { from }: PickedPeriod,
+  { today, joinedOn, policy }: LeaveFormOptions,
+): IsoDate | null {
+  if (!usesAnnualBalance(type)) return null;
+  const start = annualLeaveFrom(joinedOn, policy);
+  return (from || today) < start ? start : null;
 }
 
 /** Maternity and Hajj leave count calendar days; the other types count working days. */

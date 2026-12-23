@@ -1,7 +1,12 @@
 // The three balance cards on Home: annual (indigo), casual (amber) and sick (teal). Annual and casual show days
 // left and a bar of days used; sick leave has no yearly balance, so its card shows the days taken this year.
 // On phones the cards shrink to a compact row without icons or the "used" line.
-import type { LeaveBalanceSummary, LeaveTypeKey } from '@hrflow/shared';
+import {
+  usesAnnualBalance,
+  type IsoDate,
+  type LeaveBalanceSummary,
+  type LeaveTypeKey,
+} from '@hrflow/shared';
 import {
   Baby,
   BookOpen,
@@ -14,9 +19,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
+import { DayCount } from '@/components/hr/day-count';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Progress } from '@/components/ui/progress';
+import { formatIsoDate } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
 
 export const LEAVE_TYPE_ICON: Record<LeaveTypeKey, LucideIcon> = {
@@ -46,7 +54,7 @@ function BalanceFigure({ days }: { days: number }) {
   const { t } = useTranslation('attendance');
   return (
     <div className="text-[30px] leading-9.5 font-bold tabular-nums max-phone:text-[22px] max-phone:leading-7">
-      {days}
+      <DayCount days={days} />
       <small className="ms-1.5 text-body leading-[inherit] font-medium text-ink-muted max-phone:hidden">
         {t('daysUnit', { count: days })}
       </small>
@@ -54,15 +62,59 @@ function BalanceFigure({ days }: { days: number }) {
   );
 }
 
-function BalanceCard({ balance }: { balance: LeaveBalanceSummary }) {
+/** Before six months of service (Art. 124): the day annual and casual leave start, instead of "0 of 0". */
+function StartsOn({ date }: { date: IsoDate }) {
   const { t } = useTranslation('attendance');
-  const tone = TONE[balance.type];
+  const { locale } = useLocale();
+  return (
+    <div className="grid gap-1">
+      <span className="text-caption text-ink-muted">{t('leaveStartsOn')}</span>
+      <b className="text-title-md max-phone:text-body-sm">{formatIsoDate(date, locale)}</b>
+    </div>
+  );
+}
+
+function BalanceDays({ balance, type }: { balance: LeaveBalanceSummary; type: string }) {
+  const { t } = useTranslation('attendance');
+  return (
+    <>
+      <BalanceFigure days={balance.remainingDays ?? balance.usedDays} />
+      {balance.totalDays === null ? (
+        <div className="text-caption text-ink-muted max-phone:hidden">{t('takenThisYear')}</div>
+      ) : (
+        <>
+          <Progress
+            tone={TONE[balance.type].bar}
+            value={balance.usedDays}
+            max={balance.totalDays}
+            label={type}
+          />
+          <div className="text-caption text-ink-muted max-phone:hidden">
+            {t('used', { used: balance.usedDays, total: balance.totalDays })}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function BalanceCard({
+  balance,
+  startsOn,
+}: {
+  balance: LeaveBalanceSummary;
+  startsOn: IsoDate | null;
+}) {
+  const { t } = useTranslation('attendance');
   const type = t(`leaveType.${balance.type}`);
   return (
     <Card className="grid content-start gap-2.5 px-5 py-4.5 max-phone:gap-1.5 max-phone:p-3">
       <div className="flex items-center gap-3">
         <span
-          className={cn('grid size-8 place-items-center rounded-[10px] max-phone:hidden', tone.box)}
+          className={cn(
+            'grid size-8 place-items-center rounded-[10px] max-phone:hidden',
+            TONE[balance.type].box,
+          )}
         >
           <Icon icon={LEAVE_TYPE_ICON[balance.type]} />
         </span>
@@ -70,26 +122,26 @@ function BalanceCard({ balance }: { balance: LeaveBalanceSummary }) {
           {balance.totalDays === null ? type : t('balance', { type, context: balance.type })}
         </span>
       </div>
-      <BalanceFigure days={balance.remainingDays ?? balance.usedDays} />
-      {balance.totalDays === null ? (
-        <div className="text-caption text-ink-muted max-phone:hidden">{t('takenThisYear')}</div>
+      {startsOn && usesAnnualBalance(balance.type) ? (
+        <StartsOn date={startsOn} />
       ) : (
-        <>
-          <Progress tone={tone.bar} value={balance.usedDays} max={balance.totalDays} label={type} />
-          <div className="text-caption text-ink-muted max-phone:hidden">
-            {t('used', { used: balance.usedDays, total: balance.totalDays })}
-          </div>
-        </>
+        <BalanceDays balance={balance} type={type} />
       )}
     </Card>
   );
 }
 
-export function LeaveBalanceCards({ balances }: { balances: readonly LeaveBalanceSummary[] }) {
+interface LeaveBalanceCardsProps {
+  balances: readonly LeaveBalanceSummary[];
+  /** The first day annual leave can be taken, while it is still ahead. */
+  annualStartsOn: IsoDate | null;
+}
+
+export function LeaveBalanceCards({ balances, annualStartsOn }: LeaveBalanceCardsProps) {
   return (
     <div className="grid grid-cols-3 gap-5 max-phone:gap-2">
       {balances.map((balance) => (
-        <BalanceCard key={balance.type} balance={balance} />
+        <BalanceCard key={balance.type} balance={balance} startsOn={annualStartsOn} />
       ))}
     </div>
   );

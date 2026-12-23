@@ -51,8 +51,6 @@ export interface NavItem {
   icon: LucideIcon;
   /** Holding any one of these shows the item and opens its page. */
   permissions: readonly PermissionKey[];
-  /** Left off a self-service phone bar, which has no room for More; Home links to the page instead. */
-  homeLinked?: true;
 }
 
 export interface NavGroup {
@@ -74,7 +72,6 @@ const ITEMS = {
     labelKey: 'myBalances',
     icon: CalendarCheck,
     permissions: ['lv.req'],
-    homeLinked: true,
   },
   dashboard: {
     path: '/dashboard',
@@ -157,11 +154,6 @@ export function navigationFor(permissions: readonly PermissionKey[]): NavGroup[]
   return groups.filter((group) => group.items.length > 0);
 }
 
-/** True when the menu holds only self-service items: the phone bar then gives its fourth slot to Alerts. */
-function isSelfServiceMenu(groups: readonly NavGroup[]): boolean {
-  return groups.every((group) => group.items.every((item) => SELF_SERVICE_ITEMS.includes(item)));
-}
-
 /** The permissions that open a destination (any one is enough): those of its menu item. */
 export function permissionsForPath(path: AppPath): readonly PermissionKey[] {
   const item = Object.values(ITEMS).find((candidate) => candidate.path === path);
@@ -197,19 +189,15 @@ export interface BottomBarLayout {
   items: readonly NavItem[];
   /** The rest, behind a "More" slot: the same pages as the sidebar stay reachable on phones. */
   more: readonly NavItem[];
-  /** Self-service users, whose menu has three items, get Alerts in the fourth slot. */
-  alertsSlot: boolean;
 }
 
-/** The sidebar's items in the same order; "More" takes the last slot only when they do not all fit. A self-service
- *  bar keeps the design's three items and Alerts: pages Home links to stay off it. */
+/** The sidebar's items in the same order; "More" takes the last slot only when they do not all fit. An employee's
+ *  four pages fill the bar, My balances included; notifications open from the bell in the top bar. */
 export function bottomBarFor(permissions: readonly PermissionKey[]): BottomBarLayout {
-  const groups = navigationFor(permissions);
-  const alertsSlot = isSelfServiceMenu(groups);
-  const items = groups
-    .flatMap((group) => group.items)
-    .filter((item) => !(alertsSlot && item.homeLinked));
-  const free = alertsSlot ? BOTTOM_BAR_SLOTS - 1 : BOTTOM_BAR_SLOTS;
-  if (items.length <= free) return { items, more: [], alertsSlot };
-  return { items: items.slice(0, free - 1), more: items.slice(free - 1), alertsSlot };
+  const items = navigationFor(permissions).flatMap((group) => group.items);
+  if (items.length <= BOTTOM_BAR_SLOTS) return { items, more: [] };
+  return {
+    items: items.slice(0, BOTTOM_BAR_SLOTS - 1),
+    more: items.slice(BOTTOM_BAR_SLOTS - 1),
+  };
 }

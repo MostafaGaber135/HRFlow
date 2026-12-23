@@ -1,7 +1,8 @@
 // The company's holiday calendar (Company settings): list by year, add (one day or a few in a row), edit, delete,
 // add the fixed-date official holidays of a year, and import rows from a CSV the browser has already parsed. A date
 // holds at most one holiday; days already in the calendar are skipped by the batch actions and refused by the
-// others. Every change is audited. Leave counts and attendance read the calendar through loadAttendancePolicy.
+// others. Every change is audited and counts the leave over its dates again (leave-recalculation.ts); editing or
+// deleting a holiday inside approved leave is refused until the admin confirms, knowing how many people it touches.
 import { Injectable } from '@nestjs/common';
 import {
   UPCOMING_HOLIDAYS_LIMIT,
@@ -24,6 +25,8 @@ import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
 import { isUniqueViolation } from '../common/prisma-errors.js';
+import { recalculateForDates } from '../leave/leave-recalculation.js';
+import { lockCompany } from '../tenancy/lock-company.js';
 import { TenantPrismaService, type TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 
 const ENTITY = 'holiday';
@@ -106,11 +109,17 @@ export class HolidaysService {
       await this.audit(tx, actor, created[0]?.id ?? input.from, 'holiday.added', {
         after: { dates, kind: input.kind, ...names },
       });
+      await this.recalculate(tx, actor, dates);
       return created;
     });
   }
 
-  async update(actor: AuthenticatedUser, id: string, input: HolidayUpdate): Promise<Holiday> {
+  async update(
+    actor: AuthenticatedUser,
+    id: string,
+    input: HolidayUpdate,
+    confirmed: boolean,
+  ): Promise<Holiday> {
     const data = { date: asDbDate(input.date), kind: input.kind, ...namesOf(input) };
     return this.inTransaction(async (tx) => {
       const before = await this.find(tx, id);
@@ -119,15 +128,19 @@ export class HolidaysService {
         before: toHoliday(before),
         after: toHoliday(row),
       });
+      const from = toIsoDate(before.date);
+      if (from !== input.date)
+        await this.recalculateConfirmed(tx, actor, [from, input.date], confirmed);
       return toHoliday(row);
     });
   }
 
-  async remove(actor: AuthenticatedUser, id: string): Promise<void> {
-    await this.tenant.db.$transaction(async (tx) => {
+  async remove(actor: AuthenticatedUser, id: string, confirmed: boolean): Promise<void> {
+    await this.inTransaction(async (tx) => {
       const before = await this.find(tx, id);
       await tx.holiday.delete({ where: { id } });
       await this.audit(tx, actor, id, 'holiday.deleted', { before: toHoliday(before) });
+      await this.recalculateConfirmed(tx, actor, [toIsoDate(before.date)], confirmed);
     });
   }
 
@@ -153,7 +166,7 @@ export class HolidaysService {
     kind: HolidayKind,
     record: { action: string; entityId: string },
   ): Promise<HolidayBatchResult> {
-    return this.tenant.db.$transaction(async (tx) => {
+    return this.inTransaction(async (tx) => {
       const existing = await tx.holiday.findMany({
         where: { date: { in: rows.map((row) => asDbDate(row.date)) } },
         select: { date: true },
@@ -172,14 +185,42 @@ export class HolidaysService {
       await this.audit(tx, actor, record.entityId, record.action, {
         after: { ...result, dates: fresh.map((row) => row.date) },
       });
+      await this.recalculate(
+        tx,
+        actor,
+        fresh.map((row) => row.date),
+      );
       return result;
     });
   }
 
-  /** A date clash on create or edit is a conflict the form can explain, not a server error. */
+  private recalculate(
+    tx: TenantTransaction,
+    actor: AuthenticatedUser,
+    dates: readonly IsoDate[],
+  ): Promise<number> {
+    return recalculateForDates(tx, dates, { actorId: actor.id, at: this.clock.now() });
+  }
+
+  /** Without the admin's confirmation, a change to anyone's approved leave undoes the whole transaction. */
+  private async recalculateConfirmed(
+    tx: TenantTransaction,
+    actor: AuthenticatedUser,
+    dates: readonly IsoDate[],
+    confirmed: boolean,
+  ): Promise<void> {
+    const people = await this.recalculate(tx, actor, dates);
+    if (people > 0 && !confirmed)
+      throw new ApiException('HOLIDAY_CHANGES_LEAVE', undefined, undefined, people);
+  }
+
+  /** One calendar change at a time, never while a request's days are being counted. A date clash on create or edit is a conflict the form can explain, not a server error. */
   private async inTransaction<T>(work: (tx: TenantTransaction) => Promise<T>): Promise<T> {
     try {
-      return await this.tenant.db.$transaction(work);
+      return await this.tenant.db.$transaction(async (tx) => {
+        await lockCompany(tx);
+        return work(tx);
+      });
     } catch (error) {
       if (isUniqueViolation(error)) throw new ApiException('HOLIDAY_EXISTS');
       throw error;

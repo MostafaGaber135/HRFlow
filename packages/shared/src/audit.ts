@@ -45,6 +45,7 @@ export const AUDIT_ACTIONS_BY_ENTITY = {
     'leave_request.edited',
     'leave_request.discarded',
     'leave_request.withdrawn',
+    'leave_request.recalculated',
     'leave.balance_adjusted',
   ],
   role: ['role.permissions_updated'],

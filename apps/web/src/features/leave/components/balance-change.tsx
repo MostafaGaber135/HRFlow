@@ -4,10 +4,13 @@ import type { BalanceImpact } from '@hrflow/shared';
 import { ArrowRight, Info } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
+import { DayCount } from '@/components/hr/day-count';
 import { Icon } from '@/components/ui/icon';
 import { Note } from '@/components/ui/note';
 import { formatDays } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
+
+const NO_VALUE = '—';
 
 interface BalanceChangeProps {
   label: string;
@@ -27,9 +30,9 @@ export function BalanceChange({ label, before, after, of }: BalanceChangeProps) 
         className="inline-flex items-center gap-1.5 tabular-nums"
         aria-label={t('change.aria', { label, before, after })}
       >
-        <span>{before}</span>
+        <DayCount days={before} />
         <Icon icon={ArrowRight} directional className="size-3.5 text-ink-muted" />
-        <span className={cn(short && 'text-danger')}>{after}</span>
+        <DayCount days={after} className={cn(short && 'text-danger')} />
         {of === undefined ? null : (
           <small className="font-normal text-ink-muted">{t('change.of', { total: of })}</small>
         )}
@@ -83,5 +86,41 @@ export function ImpactLines({ impact }: ImpactLinesProps) {
       ))}
       {impact.some(({ casual }) => casual) ? <CasualNote /> : null}
     </div>
+  );
+}
+
+function ShortChange({ label, before, after }: { label: string; before: number; after: number }) {
+  const { t } = useTranslation('leave');
+  return (
+    <span
+      role="group"
+      aria-label={t('change.aria', { label, before, after })}
+      className="grid justify-items-start whitespace-nowrap"
+    >
+      <small className="text-caption text-ink-muted">{label}</small>
+      <span className="inline-flex items-center gap-1.5 tabular-nums">
+        <DayCount days={before} />
+        <Icon icon={ArrowRight} directional className="size-3.5 text-ink-muted" />
+        <DayCount days={after} className="font-semibold" />
+      </span>
+    </span>
+  );
+}
+
+/** "Annual 21 → 19" for a table cell, one line per leave year; a dash for leave that uses no balance. */
+export function ImpactCell({ impact }: ImpactLinesProps) {
+  const { t } = useTranslation('leave');
+  if (impact.length === 0) return NO_VALUE;
+  return (
+    <span className="grid justify-items-start gap-0.5">
+      {impact.map(({ year, before, after }) => (
+        <ShortChange
+          key={year}
+          label={impact.length > 1 ? t('change.annualIn', { year }) : t('change.annualShort')}
+          before={before}
+          after={after}
+        />
+      ))}
+    </span>
   );
 }

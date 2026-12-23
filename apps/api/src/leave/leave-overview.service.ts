@@ -20,7 +20,7 @@ import {
   loadWarnings,
   loadYearPicture,
 } from './leave-account.js';
-import { loadMyBalances } from './leave-balances.js';
+import { annualStartsOn, loadMyBalances } from './leave-balances.js';
 import { toIsoDate } from './leave-mapper.js';
 
 @Injectable()
@@ -33,7 +33,8 @@ export class LeaveOverviewService {
   async overview(actor: AuthenticatedUser): Promise<LeaveOverview> {
     const db = this.tenant.db;
     const [setup, person] = await Promise.all([loadLeaveSetup(db), loadLeavePerson(db, actor.id)]);
-    const year = currentLeaveYear(setup, isoDateInTimeZone(this.clock.now(), setup.timeZone));
+    const now = this.clock.now();
+    const year = currentLeaveYear(setup, isoDateInTimeZone(now, setup.timeZone));
     const [picture, recent] = await Promise.all([
       loadYearPicture(db, actor.id, setup, person, year),
       this.recent(actor.id),
@@ -41,6 +42,7 @@ export class LeaveOverviewService {
     return {
       year,
       balances: homeBalances(picture),
+      annualStartsOn: annualStartsOn(person.joinedOn, setup, now),
       warnings: await loadWarnings(db, actor.id, picture),
       toSettle: picture.account.account.toSettle,
       recent,

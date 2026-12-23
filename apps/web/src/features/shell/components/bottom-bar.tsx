@@ -1,13 +1,11 @@
 // Phone navigation (bundle.css `bottomnav`, under 760px): four slots with the sidebar's items. What does not fit
-// opens from "More"; self-service users get Alerts as the fourth. Approvals shows how many are waiting.
+// opens from "More". Approvals shows how many are waiting.
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Bell, Ellipsis } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenu } from '@/components/ui/dropdown-menu';
 import { IconWithCount } from '@/components/ui/count-badge';
 import { Icon } from '@/components/ui/icon';
-import { useUnreadCount } from '@/features/notifications/api/notifications-api';
-import { NotificationsPopover } from '@/features/notifications/components/notifications-panel';
 import { cn } from '@/lib/cn';
 import { useApprovalsCount } from '../hooks/use-approvals-count';
 import { useSignedInUser } from '../hooks/use-signed-in-user';
@@ -59,27 +57,11 @@ function MoreMenu({ items, pathname }: { items: readonly NavItem[]; pathname: st
   );
 }
 
-function AlertsButton() {
-  const { t } = useTranslation(['shell', 'common']);
-  const unread = useUnreadCount();
-  return (
-    <NotificationsPopover
-      trigger={
-        <button type="button" className={ITEM_CLASS}>
-          <IconWithCount icon={Bell} count={unread} tone="danger" />
-          <span>{t('alerts')}</span>
-          {unread > 0 ? <span className="sr-only">: {unread}</span> : null}
-        </button>
-      }
-    />
-  );
-}
-
 export function BottomBar() {
   const { t } = useTranslation('shell');
   const { user } = useSignedInUser();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { items, more, alertsSlot } = bottomBarFor(user.permissions);
+  const { items, more } = bottomBarFor(user.permissions);
   return (
     <nav
       aria-label={t('bottomNavigation')}
@@ -89,7 +71,6 @@ export function BottomBar() {
         <BarLink key={item.path} item={item} pathname={pathname} />
       ))}
       {more.length > 0 ? <MoreMenu items={more} pathname={pathname} /> : null}
-      {alertsSlot ? <AlertsButton /> : null}
     </nav>
   );
 }
