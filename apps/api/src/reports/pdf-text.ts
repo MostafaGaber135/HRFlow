@@ -28,6 +28,11 @@ const moduleRequire = createRequire(import.meta.url);
 const bidi = bidiFactory();
 /** What the Arabic font file can draw: the Arabic block and spaces. Everything else comes from Inter. */
 const ARABIC_FONT = /[\u0600-\u06FF\s]/;
+/** Arabic-Indic digits run left to right, yet only the Arabic font has them. */
+const ARABIC_DIGIT = /[\u0660-\u066C\u06F0-\u06F9]/;
+/** Direction and joining marks pasted with a name: they have no shape, and a font without them draws a box. */
+const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+const ELLIPSIS = '…';
 const RIGHT_TO_LEFT_PARITY = 1;
 const FONT_FILES = {
   'arabic-regular':
@@ -71,14 +76,17 @@ function toTextRun({ text, level, script }: LevelRun): TextRun {
 }
 
 /** The line's runs from left to right on the page; characters stay in reading order inside a run. */
-export function visualRuns(line: string, direction: TextDirection): TextRun[] {
+export function visualRuns(source: string, direction: TextDirection): TextRun[] {
+  // NFC: a name typed as letter + mark (ا + ٔ) becomes the one letter the font has (أ).
+  const line = source.replace(INVISIBLE, '').normalize('NFC');
   const { levels } = bidi.getEmbeddingLevels(line, direction);
   const runs: LevelRun[] = [];
   for (let index = 0; index < line.length; index += 1) {
     const level = levels[index] ?? 0;
     const character = line.charAt(index);
     const rightToLeft = level % 2 === RIGHT_TO_LEFT_PARITY;
-    const script = rightToLeft && ARABIC_FONT.test(character) ? 'arabic' : 'latin';
+    const arabic = ARABIC_DIGIT.test(character) || (rightToLeft && ARABIC_FONT.test(character));
+    const script = arabic ? 'arabic' : 'latin';
     const last = runs.at(-1);
     if (last?.level === level && last.script === script) last.text += character;
     else runs.push({ text: character, level, script });
@@ -86,19 +94,38 @@ export function visualRuns(line: string, direction: TextDirection): TextRun[] {
   return reorder(runs).map(toTextRun);
 }
 
-/** Draws one line inside `width`, starting at the side the direction starts from. */
-export function drawText(pdf: PDFKit.PDFDocument, line: string, place: TextPlace): void {
-  const options = { features: WHOLE_RUN, lineBreak: false };
+const OPTIONS = { features: WHOLE_RUN, lineBreak: false };
+
+function measuredRuns(pdf: PDFKit.PDFDocument, line: string, place: TextPlace) {
   const runs = visualRuns(line, place.direction).map(({ text, script }) => {
     const font = `${script}-${place.weight}`;
-    return { text, font, width: pdf.font(font).fontSize(place.size).widthOfString(text, options) };
+    return { text, font, width: pdf.font(font).fontSize(place.size).widthOfString(text, OPTIONS) };
   });
-  const total = runs.reduce((sum, run) => sum + run.width, 0);
+  return { runs, total: runs.reduce((sum, run) => sum + run.width, 0) };
+}
+
+/** Cut with "…" when it is wider than its place, so a long name never runs into the next column. */
+function fittingRuns(pdf: PDFKit.PDFDocument, line: string, place: TextPlace) {
+  const whole = measuredRuns(pdf, line, place);
+  if (whole.total <= place.width) return whole;
+  const letters = Array.from(line);
+  let kept = Math.floor((letters.length * place.width) / whole.total) + 1;
+  let cut = whole;
+  while (cut.total > place.width && kept > 0) {
+    kept -= 1;
+    cut = measuredRuns(pdf, letters.slice(0, kept).join('').trimEnd() + ELLIPSIS, place);
+  }
+  return cut;
+}
+
+/** Draws one line inside `width`, starting at the side the direction starts from. */
+export function drawText(pdf: PDFKit.PDFDocument, line: string, place: TextPlace): void {
+  const { runs, total } = fittingRuns(pdf, line, place);
   let x = place.direction === 'rtl' ? place.x + place.width - total : place.x;
   for (const run of runs) {
     // "baseline" keeps the two fonts on one line although their ascents differ.
     pdf.font(run.font).fontSize(place.size);
-    pdf.text(run.text, x, place.y + place.size, { ...options, baseline: 'alphabetic' });
+    pdf.text(run.text, x, place.y + place.size, { ...OPTIONS, baseline: 'alphabetic' });
     x += run.width;
   }
 }

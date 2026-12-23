@@ -19,6 +19,19 @@ describe('visualRuns', () => {
     ]);
   });
 
+  it('draws Arabic-Indic digits with the Arabic font', () => {
+    expect(visualRuns('فرع ٢', 'rtl')).toEqual([
+      { text: '٢', script: 'arabic' },
+      { text: 'فرع ', script: 'arabic' },
+    ]);
+  });
+
+  it('drops invisible marks and joins a letter with its separate hamza', () => {
+    expect(visualRuns('\u200Fا\u0654حمد\u200E', 'rtl')).toEqual([
+      { text: 'أحمد', script: 'arabic' },
+    ]);
+  });
+
   it('leaves an English line as one run', () => {
     expect(textOf('15 Nov 2026 – 14 Dec 2026 (30 days)', 'ltr')).toHaveLength(1);
   });

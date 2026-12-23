@@ -1,0 +1,33 @@
+// The column headings every exported report uses, so the same thing has one name in each file (PDF and Excel).
+export const REPORT_COLUMNS = {
+  ar: {
+    employee: 'الموظف',
+    department: 'القسم',
+    noDepartment: 'بدون قسم',
+    hireDate: 'تاريخ التعيين',
+    date: 'التاريخ',
+    employees: 'الموظفون',
+    attendanceRate: 'نسبة الحضور',
+    lateArrivals: 'مرات التأخير',
+    leaveDays: 'أيام الإجازة',
+    entitlement: 'الاستحقاق',
+    used: 'المستخدم',
+    available: 'المتاح',
+    toSettle: 'للتسوية',
+  },
+  en: {
+    employee: 'Employee',
+    department: 'Department',
+    noDepartment: 'No department',
+    hireDate: 'Hire date',
+    date: 'Date',
+    employees: 'Employees',
+    attendanceRate: 'Attendance rate',
+    lateArrivals: 'Late arrivals',
+    leaveDays: 'Leave days',
+    entitlement: 'Entitlement',
+    used: 'Used',
+    available: 'Available',
+    toSettle: 'To settle',
+  },
+} as const;
