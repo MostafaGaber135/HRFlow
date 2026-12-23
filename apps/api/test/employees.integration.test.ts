@@ -12,6 +12,7 @@ import type {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createTestApp,
+  setRolePermissions,
   signInAs,
   signUpCompany,
   uniqueEmail,
@@ -234,6 +235,45 @@ describe('adding and editing', () => {
       .set('Authorization', bearer(adminOf(companyA)))
       .send(input(optionsA, { email: companyA.email, roleId: roleId(optionsA, 'employee') }))
       .expect(409);
+  });
+});
+
+describe('9d-B0 your own address in the employee form', () => {
+  it.each(['owner', 'admin'] as const)('9d-B0 is refused for the %s', async (who) => {
+    const token = who === 'owner' ? adminOf(companyA) : await signInAs(testApp, companyA, 'admin');
+    const self = await testApp.prisma.user.findUniqueOrThrow({
+      where: { id: (await meOf(token)).id },
+    });
+    const save = (email: string) =>
+      testApp.http
+        .patch(`/api/employees/${self.id}`)
+        .set('Authorization', bearer(token))
+        .send(input(optionsA, { email, roleId: roleId(optionsA, 'admin') }));
+    const refused = await save(uniqueEmail('own')).expect(409);
+    expect(refused.body).toMatchObject({ code: 'OWN_EMAIL_LOCKED' });
+    const kept = await testApp.prisma.user.findUniqueOrThrow({ where: { id: self.id } });
+    expect(kept).toMatchObject({ email: self.email, nameEn: self.nameEn });
+    // The other details of your own record still save.
+    await save(self.email).expect(200);
+  });
+
+  it('9d-B0 also for a role that was given pp.edit', async () => {
+    const company = await signUpCompany(testApp);
+    await setRolePermissions(testApp, company, 'manager', ['pp.view', 'pp.edit', 'att.self']);
+    const token = await signInAs(testApp, company, 'manager');
+    const options = await formOptions(company);
+    const refused = await testApp.http
+      .patch(`/api/employees/${(await meOf(token)).id}`)
+      .set('Authorization', bearer(token))
+      .send(
+        input(options, {
+          roleId: roleId(options, 'manager'),
+          departmentId: null,
+          email: uniqueEmail('own'),
+        }),
+      )
+      .expect(409);
+    expect(refused.body).toMatchObject({ code: 'OWN_EMAIL_LOCKED' });
   });
 });
 

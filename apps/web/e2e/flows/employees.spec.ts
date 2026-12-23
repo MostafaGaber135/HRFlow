@@ -276,6 +276,12 @@ test('your own row offers no Deactivate, and the drawer locks your role and acti
   await expect(listField(drawer, 'Role')).toBeDisabled();
   await expect(drawer.getByText('You can’t change your own role.')).toBeVisible();
   await expect(drawer.getByRole('switch')).toBeDisabled();
+  // 9d-B0: your own address changes on the profile page only.
+  await expect(drawer.getByRole('textbox', { name: 'Email' })).toHaveAttribute('readonly', '');
+  await expect(drawer.getByRole('link', { name: 'Change it on my profile' })).toHaveAttribute(
+    'href',
+    '/profile',
+  );
   await drawer.getByRole('textbox', { name: 'Mobile' }).fill('+20 100 000 0002');
   await drawer.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Changes saved')).toBeVisible();

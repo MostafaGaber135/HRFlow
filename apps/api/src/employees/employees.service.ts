@@ -213,6 +213,7 @@ export class EmployeesService {
     const changesOwnAccess =
       before.role.id !== input.roleId || (before.status !== 'inactive') !== input.active;
     if (id === actor.id && changesOwnAccess) throw new ApiException('CANNOT_CHANGE_SELF');
+    if (id === actor.id && before.email !== input.email) throw new ApiException('OWN_EMAIL_LOCKED');
     assertOwnerKept(before, input, actor);
     await this.assertReferences(input, actor);
     if (before.email !== input.email) await this.addresses.countInvite(actor, clientIp);
