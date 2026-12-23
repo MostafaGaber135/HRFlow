@@ -33,6 +33,8 @@ const LABELS = {
     department: 'القسم',
     allDepartments: 'كل الأقسام',
     noDepartment: 'بدون قسم',
+    people: 'الموظفون',
+    directReports: 'من يتبعون مُصدِّر التقرير مباشرة',
     attendanceRate: 'متوسط نسبة الحضور',
     lateArrivals: 'مرات التأخير',
     absenceRate: 'نسبة الغياب',
@@ -50,6 +52,8 @@ const LABELS = {
     department: 'Department',
     allDepartments: 'All departments',
     noDepartment: 'No department',
+    people: 'People',
+    directReports: 'Direct reports of the person who exported it',
     attendanceRate: 'Avg. attendance rate',
     lateArrivals: 'Late arrivals',
     absenceRate: 'Absence rate',
@@ -89,6 +93,7 @@ function detailsOf(report: AttendanceReport, companyName: string, locale: Report
         ? labels.noDepartment
         : (report.department?.name[locale] ?? labels.allDepartments),
     },
+    ...(report.scope === 'team' ? [{ label: labels.people, value: labels.directReports }] : []),
   ];
 }
 

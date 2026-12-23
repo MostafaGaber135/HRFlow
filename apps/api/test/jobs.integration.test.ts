@@ -108,8 +108,13 @@ describe('check-in reminder', () => {
 });
 
 describe('monthly report', () => {
-  it('reports last month once to everyone with rp.view', async () => {
+  it('BUG-E5 reports last month once, to a manager only when somebody reports to them', async () => {
     const manager = await addPerson(testApp, company, 'manager');
+    await addPerson(testApp, company, 'manager');
+    await testApp.prisma.user.update({
+      where: { id: employee.id },
+      data: { managerId: manager.id },
+    });
     await Promise.all([run(MonthlyReportJob, MONDAY_0852), run(MonthlyReportJob, MONDAY_0852)]);
     const expected = [manager.id, adminOf(company).id].sort();
     expect(await recipientsOf('reports.monthlyReady')).toEqual(expected);

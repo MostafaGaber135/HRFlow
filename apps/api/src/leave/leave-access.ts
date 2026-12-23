@@ -1,6 +1,7 @@
 // Who may see and decide leave requests, as Prisma filters. Owners see their own; lv.team adds the people who
 // report to you and lv.all the whole company. Drafts stay private, and nobody decides their own request.
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
+import { peopleWhere } from '../authorization/people-scope.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
 /** Requests the actor reviews (lv.team: your own team; lv.all: everyone). */
@@ -8,7 +9,7 @@ export function reviewableBy(actor: AuthenticatedUser): Prisma.LeaveRequestWhere
   return {
     userId: { not: actor.id },
     status: { not: 'draft' },
-    ...(actor.permissions.has('lv.all') ? {} : { user: { managerId: actor.id } }),
+    user: peopleWhere(actor, 'leaveRequests'),
   };
 }
 

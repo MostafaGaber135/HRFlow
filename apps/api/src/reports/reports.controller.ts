@@ -1,4 +1,4 @@
-// /api/reports/attendance: the company report (rp.view) and its PDF or Excel file (rp.view and rp.export).
+// /api/reports/attendance: the attendance report (rp.view) and its PDF or Excel file (rp.view and rp.export).
 import { Readable } from 'node:stream';
 import { Controller, Get, Query, StreamableFile } from '@nestjs/common';
 import {
@@ -26,9 +26,10 @@ export class ReportsController {
   @Get()
   @RequireReport('attendance')
   attendance(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(reportQuerySchema)) query: ReportQuery,
   ): Promise<AttendanceReport> {
-    return this.reports.attendance(query);
+    return this.reports.attendance(actor, query);
   }
 
   @Get('export')

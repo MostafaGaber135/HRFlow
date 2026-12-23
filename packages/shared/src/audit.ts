@@ -79,6 +79,7 @@ export const AUDIT_FIELDS = [
   'phone',
   'jobTitle',
   'department',
+  'manager',
   'role',
   'status',
   'joinedOn',

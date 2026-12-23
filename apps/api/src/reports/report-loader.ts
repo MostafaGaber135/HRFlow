@@ -22,16 +22,19 @@ export interface ReportPeriod {
   calendar: WorkCalendar;
 }
 
+/** Everyone, or the people who report to one manager. */
+export type ReportPeople = { managerId?: string };
+
+/** Invited people have not started using HRFlow yet, so their days are not counted. */
+const COUNTED = { status: 'active' as const, awaitingPassword: false };
+
 async function loadFacts(
   db: TenantTransaction,
   { from, to, lastFinishedDay, calendar }: ReportPeriod,
   departmentId: DepartmentFilter,
+  scope: ReportPeople,
 ): Promise<ReportFacts> {
-  // Invited people have not started using HRFlow yet, so their days are not counted.
-  const inDepartment = {
-    ...{ status: 'active' as const, awaitingPassword: false },
-    ...departmentWhere(departmentId),
-  };
+  const inDepartment = { ...COUNTED, ...scope, ...departmentWhere(departmentId) };
   const range = { gte: asDbDate(from), lte: asDbDate(to) };
   const [people, records, leaves] = await Promise.all([
     db.user.findMany({
@@ -67,6 +70,7 @@ export async function loadAttendanceReport(
   db: TenantTransaction,
   period: ReportPeriod,
   departmentId?: DepartmentFilter,
+  scope: ReportPeople = {},
 ): Promise<AttendanceReport | null> {
   const departments = await loadDepartments(db);
   const departmentOf = (id: string | null | undefined) =>
@@ -74,9 +78,14 @@ export async function loadAttendanceReport(
   const withoutDepartment = departmentId === NO_DEPARTMENT;
   const department = withoutDepartment ? null : departmentOf(departmentId);
   if (departmentId && !withoutDepartment && !department) return null;
-  const facts = await loadFacts(db, period, departmentId);
+  const [facts, people] = await Promise.all([
+    loadFacts(db, period, departmentId, scope),
+    db.user.count({ where: { ...COUNTED, ...scope } }),
+  ]);
   const { lateByDepartment, ...figures } = buildAttendanceReport(facts);
   return {
+    scope: scope.managerId ? 'team' : 'company',
+    people,
     from: period.from,
     to: period.to,
     departments,

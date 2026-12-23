@@ -147,7 +147,7 @@ describe('dashboard summary', () => {
     await setRolePermissions(testApp, company, 'manager', ['att.team']);
     const team = (await get(manager, '/api/attendance/summary').expect(200))
       .body as AttendanceSummary;
-    expect(team).toMatchObject({ scope: 'team', total: 1 });
+    expect(team).toMatchObject({ scope: 'team', total: 0 });
     await get(employee, '/api/attendance/summary').expect(403);
   });
 });

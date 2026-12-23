@@ -114,10 +114,12 @@ export type TeamAttendanceRow = z.infer<typeof teamAttendanceRowSchema>;
 
 export const teamAttendanceSchema = z.object({
   date: isoDateSchema,
-  /** `team`: you and the people who report to you; `company`: everyone (needs att.edit). */
+  /** `team`: the people who report to you; `company`: everyone (needs att.edit). */
   scope: z.enum(['team', 'company']),
   /** The department shown in the locked filter for a team scope. */
   department: z.object({ id: z.uuid(), name: bilingualSchema }).nullable(),
+  /** People in the scope before any filter; 0 for somebody nobody reports to. */
+  people: z.number().int().min(0),
   items: z.array(teamAttendanceRowSchema),
 });
 export type TeamAttendance = z.infer<typeof teamAttendanceSchema>;

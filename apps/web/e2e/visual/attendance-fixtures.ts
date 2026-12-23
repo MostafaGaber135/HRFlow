@@ -164,10 +164,11 @@ function teamRow(person: SamplePerson): TeamAttendance['items'][number] {
 
 const ACTIVE = EMPLOYEES.filter((person) => person.active);
 
-/** Sara's team this morning: herself and the people who report to her, in the prototype's order. */
+/** Sara's team this morning as the prototype draws it, herself included; the API lists only her direct reports. */
 export const SARA_TEAM: TeamAttendance = {
   date: DEMO_TODAY,
   scope: 'team',
+  people: 5,
   department: { id: departmentId('it'), name: DEFAULT_DEPARTMENTS.it ?? { ar: '', en: '' } },
   items: ACTIVE.filter((person) => person.key === MANAGER || person.managerKey === MANAGER).map(
     teamRow,
@@ -178,6 +179,7 @@ export const SARA_TEAM: TeamAttendance = {
 export const COMPANY_ATTENDANCE: TeamAttendance = {
   date: DEMO_TODAY,
   scope: 'company',
+  people: 13,
   department: null,
   items: ACTIVE.map(teamRow),
 };

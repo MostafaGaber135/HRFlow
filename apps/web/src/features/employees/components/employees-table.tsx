@@ -99,9 +99,11 @@ function EmployeeTableRow({ employee, actions }: { employee: EmployeeRow; action
           <Avatar name={name} seed={employee.id} />
           <span className="grid leading-[1.35]">
             <b>{name}</b>
-            <small className="text-start text-(length:--text-caption) text-ink-muted">
-              <Ltr>{employee.email}</Ltr>
-            </small>
+            {employee.email ? (
+              <small className="text-start text-(length:--text-caption) text-ink-muted">
+                <Ltr>{employee.email}</Ltr>
+              </small>
+            ) : null}
           </span>
         </span>
       </TableCell>

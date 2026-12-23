@@ -1,8 +1,8 @@
-// Screen 14, Reports (rp.view): four headline figures, the daily attendance trend and late arrivals by department,
+// Screen 14, Reports (rp.view), of the company or of the viewer's direct reports: four headline figures, the daily attendance trend and late arrivals by department,
 // as charts or tables, for the chosen period and department; then leave balances and the upcoming holidays.
 // A section shows only to those the API serves it to (REPORT_ACCESS in packages/shared).
 import { DEFAULT_REPORT_RANGE, type AttendanceReport } from '@hrflow/shared';
-import { ChartNoAxesColumn, Check, Clock, X } from 'lucide-react';
+import { ChartNoAxesColumn, Check, Clock, Users, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/hr/empty-state';
@@ -66,6 +66,16 @@ function ReportCard({ title, note, className, children }: ReportCardProps) {
   );
 }
 
+/** Says why there is nothing: the viewer sees only direct reports, and has none. */
+function NoReports() {
+  const { t } = useTranslation('reports');
+  return (
+    <Card>
+      <EmptyState icon={Users} title={t('noReportsTitle')} description={t('noReportsBody')} />
+    </Card>
+  );
+}
+
 function ReportDetails({ report, view }: { report: AttendanceReport; view: ReportView }) {
   const { t } = useTranslation('reports');
   const { trend, lateByDepartment: late } = report;
@@ -117,6 +127,7 @@ function ReportBody({
         />
       </Card>
     );
+  if (query.data.people === 0) return <NoReports />;
   return (
     <>
       <Headlines report={query.data} />
@@ -134,12 +145,12 @@ export function ReportsPage() {
   });
   const report = useAttendanceReport(filters);
   const showsBalances = useCanOpenReport('leaveBalances');
-  const canExport = useCanOpenReport('attendanceExport');
+  const canExport = useCanOpenReport('attendanceExport') && report.data?.people !== 0;
   return (
     <>
       <PageHeader
         title={t('title')}
-        subtitle={t('subtitle')}
+        subtitle={t(report.data?.scope === 'team' ? 'teamSubtitle' : 'subtitle')}
         action={canExport ? <ExportButtons filters={filters} period={report.data} /> : undefined}
       />
       <div className="grid content-start gap-5 max-phone:gap-3.5 [&>*]:min-w-0">

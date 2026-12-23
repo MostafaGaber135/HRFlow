@@ -17,6 +17,7 @@ import { AUTH_RATE_RULES, throttleKeys } from '../auth/auth-throttle.js';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { knownPermissions } from '../auth/known-permissions.js';
 import { PasswordHasher } from '../auth/password-hasher.js';
+import { peopleWhere, scopeOf } from '../authorization/people-scope.js';
 import { departmentWhere } from '../common/department-filter.js';
 import { ApiException } from '../common/api-exception.js';
 import { isMissingRecord, isUniqueViolation } from '../common/prisma-errors.js';
@@ -31,19 +32,26 @@ import { assertCanManageRole } from './employee-access.js';
 import { assertOwnerKept } from './company-owner.js';
 import { auditEmployee } from './employee-audit.js';
 import { EmployeeInvites } from './employee-invites.js';
-import { EMPLOYEE_ROW_SELECT, toEmployeeRow } from './employee-mapper.js';
+import {
+  EMPLOYEE_ROW_SELECT,
+  toEmployeeRow,
+  withoutContact,
+  type ManagedEmployee,
+} from './employee-mapper.js';
+import { assertLineManager } from './line-manager.js';
 import { ForeignAddressService, Rehearsed, rehearsalAddress } from './foreign-address.service.js';
 
 /** New accounts get an unguessable password nobody knows; the person chooses their own from the invite. */
 const UNUSABLE_PASSWORD_BYTES = 32;
 
-function searchFilter(q: string | undefined): Prisma.UserWhereInput {
+/** Addresses are searched only for those who may see them. */
+function searchFilter(q: string | undefined, seesContact: boolean): Prisma.UserWhereInput {
   if (!q) return {};
   return {
     OR: [
       { nameAr: { contains: q } },
       { nameEn: { contains: q, mode: 'insensitive' } },
-      { email: { contains: q.toLowerCase() } },
+      ...(seesContact ? [{ email: { contains: q.toLowerCase() } }] : []),
     ],
   };
 }
@@ -55,9 +63,9 @@ const STATUS_FILTER: Record<EmployeeStatus, Prisma.UserWhereInput> = {
   inactive: { status: 'inactive' },
 };
 
-function listFilter(query: EmployeeListQuery): Prisma.UserWhereInput {
+function listFilter(query: EmployeeListQuery, seesContact: boolean): Prisma.UserWhereInput {
   return {
-    ...searchFilter(query.q),
+    ...searchFilter(query.q, seesContact),
     ...departmentWhere(query.departmentId),
     ...(query.role ? { role: { key: query.role } } : {}),
     ...(query.status ? STATUS_FILTER[query.status] : {}),
@@ -72,6 +80,7 @@ function storedFields(input: EmployeeInput) {
     phone: input.phone || null,
     ...(input.jobTitle === undefined ? {} : { jobTitle: input.jobTitle || null }),
     departmentId: input.departmentId,
+    ...(input.managerId === undefined ? {} : { managerId: input.managerId }),
     roleId: input.roleId,
     joinedOn: new Date(`${input.joinedOn}T00:00:00Z`),
     status: input.active ? ('active' as const) : ('inactive' as const),
@@ -79,13 +88,14 @@ function storedFields(input: EmployeeInput) {
 }
 
 /** What the audit log keeps about an employee: never the password hash. */
-function auditView(row: EmployeeRow) {
+function auditView(row: ManagedEmployee) {
   return {
     name: row.name,
     email: row.email,
     phone: row.phone,
     jobTitle: row.jobTitle,
     departmentId: row.department?.id ?? null,
+    managerId: row.manager?.id ?? null,
     roleKey: row.role.key,
     status: row.status,
     joinedOn: row.joinedOn,
@@ -105,7 +115,9 @@ export class EmployeesService {
   ) {}
 
   async list(query: EmployeeListQuery, viewer: AuthenticatedUser): Promise<EmployeeList> {
-    const where = listFilter(query);
+    const scope = peopleWhere(viewer, 'employees');
+    const seesContact = scopeOf(viewer, 'employees') === 'company';
+    const where = { ...listFilter(query, seesContact), ...scope };
     const [users, total, companyTotal, owned] = await Promise.all([
       this.tenant.db.user.findMany({
         where,
@@ -114,16 +126,29 @@ export class EmployeesService {
         take: EMPLOYEE_PAGE_SIZE,
       }),
       this.tenant.db.user.count({ where }),
-      this.tenant.db.user.count(),
+      this.tenant.db.user.count({ where: scope }),
       this.tenant.db.user.count({ where: { id: viewer.id, isOwner: true } }),
     ]);
-    return { items: users.map(toEmployeeRow), total, companyTotal, viewerIsOwner: owned > 0 };
+    const rows = users.map(toEmployeeRow);
+    return {
+      items: seesContact ? rows : rows.map(withoutContact),
+      total,
+      companyTotal,
+      viewerIsOwner: owned > 0,
+    };
   }
 
-  async formOptions(): Promise<EmployeeFormOptions> {
-    const [departments, roles] = await Promise.all([
+  async formOptions(viewer: AuthenticatedUser): Promise<EmployeeFormOptions> {
+    const [departments, roles, managers] = await Promise.all([
       this.tenant.db.department.findMany({ orderBy: { createdAt: 'asc' } }),
       this.tenant.db.role.findMany({ orderBy: { createdAt: 'asc' } }),
+      viewer.permissions.has('pp.edit')
+        ? this.tenant.db.user.findMany({
+            where: { status: 'active', awaitingPassword: false },
+            select: { id: true, nameAr: true, nameEn: true },
+            orderBy: [{ nameAr: 'asc' }, { id: 'asc' }],
+          })
+        : [],
     ]);
     return {
       departments: departments.map((department) => ({
@@ -136,6 +161,10 @@ export class EmployeesService {
           ? [{ id: role.id, key: key.data, name: { ar: role.nameAr, en: role.nameEn } }]
           : [];
       }),
+      managers: managers.map(({ id, nameAr, nameEn }) => ({
+        id,
+        name: { ar: nameAr, en: nameEn },
+      })),
     };
   }
 
@@ -144,7 +173,7 @@ export class EmployeesService {
     input: EmployeeInput,
     actor: AuthenticatedUser,
     clientIp: string,
-  ): Promise<EmployeeRow> {
+  ): Promise<ManagedEmployee> {
     await this.assertReferences(input, actor);
     await this.addresses.countInvite(actor, clientIp);
     const passwordHash = await this.hasher.hash(
@@ -173,7 +202,8 @@ export class EmployeesService {
     input: EmployeeInput,
     passwordHash: string,
     actor: AuthenticatedUser,
-  ): Promise<EmployeeRow> {
+  ): Promise<ManagedEmployee> {
+    if (input.managerId) await assertLineManager(tx, input.managerId);
     const created = await tx.user.create({
       data: {
         ...{ companyId: requireCompanyId(), passwordHash, awaitingPassword: true },
@@ -191,14 +221,14 @@ export class EmployeesService {
 
   /** Does the same work as the real thing and undoes it, so the answer has the same shape and takes as long. */
   private async rehearse(
-    work: (tx: TenantTransaction) => Promise<EmployeeRow>,
-  ): Promise<EmployeeRow> {
+    work: (tx: TenantTransaction) => Promise<ManagedEmployee>,
+  ): Promise<ManagedEmployee> {
     try {
       return await this.tenant.db.$transaction(async (tx) => {
         throw new Rehearsed(await work(tx));
       });
     } catch (error) {
-      if (error instanceof Rehearsed) return error.result as EmployeeRow;
+      if (error instanceof Rehearsed) return error.result as ManagedEmployee;
       throw error;
     }
   }
@@ -208,7 +238,7 @@ export class EmployeesService {
     input: EmployeeInput,
     actor: AuthenticatedUser,
     clientIp: string,
-  ): Promise<EmployeeRow> {
+  ): Promise<ManagedEmployee> {
     const before = await this.manageable(id, actor);
     const changesOwnAccess =
       before.role.id !== input.roleId || (before.status !== 'inactive') !== input.active;
@@ -232,13 +262,16 @@ export class EmployeesService {
   }
 
   private async save(
-    before: EmployeeRow,
+    before: ManagedEmployee,
     input: EmployeeInput,
     actor: AuthenticatedUser,
-  ): Promise<EmployeeRow> {
+  ): Promise<ManagedEmployee> {
     const { id } = before;
     const mailChanged = before.email !== input.email;
     const row = await this.tenant.db.$transaction(async (tx) => {
+      // A manager who has left since stays until somebody chooses another one.
+      if (input.managerId && input.managerId !== before.manager?.id)
+        await assertLineManager(tx, input.managerId, id);
       const updated = await tx.user.update({
         // Somebody who became the owner since the check in update() no longer matches.
         where: { id, isOwner: before.isOwner },
@@ -265,7 +298,7 @@ export class EmployeesService {
     ]);
   }
 
-  async setActive(id: string, active: boolean, actor: AuthenticatedUser): Promise<EmployeeRow> {
+  async setActive(id: string, active: boolean, actor: AuthenticatedUser): Promise<ManagedEmployee> {
     if (id === actor.id) throw new ApiException('CANNOT_CHANGE_SELF');
     const before = await this.manageable(id, actor);
     assertOwnerKept(before, { active }, actor);
@@ -286,7 +319,7 @@ export class EmployeesService {
     { id, status, isOwner }: EmployeeRow,
     active: boolean,
     actor: AuthenticatedUser,
-  ): Promise<EmployeeRow> {
+  ): Promise<ManagedEmployee> {
     const updated = await tx.user.update({
       where: { id, isOwner },
       data: { status: active ? 'active' : 'inactive' },
@@ -321,7 +354,7 @@ export class EmployeesService {
     await this.resend(await this.manageable(id, actor), actor, clientIp);
   }
 
-  private async resend(employee: EmployeeRow, actor: AuthenticatedUser, clientIp: string) {
+  private async resend(employee: ManagedEmployee, actor: AuthenticatedUser, clientIp: string) {
     await this.addresses.countInvite(actor, clientIp);
     await this.invites.resend(employee, actor);
   }
@@ -340,7 +373,7 @@ export class EmployeesService {
   }
 
   /** The employee, if they belong to the caller's company and the caller may manage their role. */
-  private async manageable(id: string, actor: AuthenticatedUser): Promise<EmployeeRow> {
+  private async manageable(id: string, actor: AuthenticatedUser): Promise<ManagedEmployee> {
     const user = await this.tenant.db.user.findFirst({
       where: { id },
       select: EMPLOYEE_ROW_SELECT,

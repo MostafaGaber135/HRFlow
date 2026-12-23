@@ -162,14 +162,21 @@ function BalanceRow({ row }: { row: LeaveBalanceReportRow }) {
   );
 }
 
-function BalanceTable({ report }: { report: LeaveBalanceReport }) {
+interface BalanceTableProps {
+  report: LeaveBalanceReport;
+  filters: LeaveBalanceFilters;
+}
+
+function BalanceTable({ report, filters }: BalanceTableProps) {
   const { t } = useTranslation('reports');
+  const unfilteredTeam =
+    report.scope === 'team' && filters.departmentId === ALL_DEPARTMENTS && !filters.toSettleOnly;
   if (report.rows.length === 0)
     return (
       <EmptyState
         icon={CalendarCheck}
-        title={t('balances.emptyTitle')}
-        description={t('balances.emptyBody')}
+        title={t(unfilteredTeam ? 'noReportsTitle' : 'balances.emptyTitle')}
+        description={t(unfilteredTeam ? 'noReportsBody' : 'balances.emptyBody')}
       />
     );
   return (
@@ -207,7 +214,13 @@ function BalanceSummary({ report }: { report: LeaveBalanceReport }) {
   );
 }
 
-function BalanceBody({ query }: { query: ReturnType<typeof useLeaveBalanceReport> }) {
+function BalanceBody({
+  query,
+  filters,
+}: {
+  query: ReturnType<typeof useLeaveBalanceReport>;
+  filters: LeaveBalanceFilters;
+}) {
   const { t } = useTranslation('reports');
   if (query.isPending) return <Skeleton className="mx-5 mb-5 h-40" />;
   if (query.isError)
@@ -222,7 +235,7 @@ function BalanceBody({ query }: { query: ReturnType<typeof useLeaveBalanceReport
   return (
     <>
       <BalanceSummary report={query.data} />
-      <BalanceTable report={query.data} />
+      <BalanceTable report={query.data} filters={filters} />
     </>
   );
 }
@@ -250,7 +263,7 @@ export function LeaveBalancesCard() {
           setFilters((current) => ({ ...current, ...change }));
         }}
       />
-      <BalanceBody query={report} />
+      <BalanceBody query={report} filters={filters} />
     </Card>
   );
 }

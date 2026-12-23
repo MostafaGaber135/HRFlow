@@ -105,3 +105,17 @@ test('BUG-F4 the leave balances appear with a leave permission', async ({ page }
   await expect(page.getByText(/Leave balances/).first()).toBeVisible();
   expect(asked).toContain('/api/reports/leave-balances');
 });
+
+test('BUG-E5 a viewer nobody reports to reads why the report is empty', async ({ page }) => {
+  await mockApi(page, 'manager');
+  await page.route('**/api/reports/attendance?*', (route) =>
+    route.fulfill({
+      json: { ...sampleReport(30), scope: 'team', people: 0, attendanceRate: null, trend: [] },
+    }),
+  );
+  await prepareApp(page, EN_LIGHT);
+  await page.goto('/reports');
+  await expect(page.getByText('Nobody reports to you')).toBeVisible();
+  await expect(page.getByText(/show only the people who report directly to you/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'PDF' })).toHaveCount(0);
+});

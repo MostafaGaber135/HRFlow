@@ -147,7 +147,9 @@ async function options(): Promise<EmployeeFormOptions> {
   return (await as(testApp.http.get('/api/employees/form-options'), admin()).expect(200))
     .body as EmployeeFormOptions;
 }
-async function addEmployee(overrides: Partial<EmployeeInput>): Promise<EmployeeRow> {
+async function addEmployee(
+  overrides: Partial<EmployeeInput>,
+): Promise<EmployeeRow & { email: string }> {
   const { roles } = await options();
   const input: EmployeeInput = {
     ...{ nameAr: 'منى إبراهيم', nameEn: 'Mona Ibrahim', phone: '', departmentId: null },
@@ -156,7 +158,7 @@ async function addEmployee(overrides: Partial<EmployeeInput>): Promise<EmployeeR
     ...overrides,
   };
   return (await as(testApp.http.post('/api/employees'), admin()).send(input).expect(201))
-    .body as EmployeeRow;
+    .body as EmployeeRow & { email: string };
 }
 
 /** Saves the employee form with another role, as the drawer does. */

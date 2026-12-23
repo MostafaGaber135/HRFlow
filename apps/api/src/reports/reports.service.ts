@@ -1,6 +1,5 @@
 // The attendance report of the caller's company for the last 7, 30 or 90 days, and the same report as a file.
-// Figures are totals only and no row names a person, so rp.view covers the whole company as in the design.
-// The leave balances report names people, so it is limited further (leave-balance-report.ts).
+// Both reports cover the people the viewer may see (authorization/people-scope.ts), in the page and in the file.
 import { Injectable } from '@nestjs/common';
 import {
   clockTimeInTimeZone,
@@ -16,6 +15,7 @@ import {
 import { loadAttendancePolicy, type AttendancePolicy } from '../attendance/attendance-policy.js';
 import { addDays } from '../attendance/day-status.js';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
+import { peopleWhere } from '../authorization/people-scope.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
 import { RateLimiter, type RateRule } from '../security/rate-limiter.js';
@@ -49,7 +49,10 @@ export class ReportsService {
     private readonly limiter: RateLimiter,
   ) {}
 
-  async attendance({ range, departmentId }: ReportQuery): Promise<AttendanceReport> {
+  async attendance(
+    actor: AuthenticatedUser,
+    { range, departmentId }: ReportQuery,
+  ): Promise<AttendanceReport> {
     const now = this.clock.now();
     const policy = await loadAttendancePolicy(this.tenant.db);
     const to = isoDateInTimeZone(now, policy.timeZone);
@@ -59,7 +62,8 @@ export class ReportsService {
       lastFinishedDay: lastFinishedDay(now, policy),
       calendar: policy.calendar,
     };
-    const report = await loadAttendanceReport(this.tenant.db, period, departmentId);
+    const scope = peopleWhere(actor, 'attendance');
+    const report = await loadAttendanceReport(this.tenant.db, period, departmentId, scope);
     if (!report) throw new ApiException('NOT_FOUND');
     return report;
   }
@@ -68,7 +72,7 @@ export class ReportsService {
     const rate = await this.limiter.hit(`report-export:${actor.id}`, EXPORT_RULE);
     if (!rate.allowed) throw new ApiException('RATE_LIMITED', undefined, rate.retryAfterSeconds);
     const [report, company] = await Promise.all([
-      this.attendance(query),
+      this.attendance(actor, query),
       this.tenant.db.company.findFirstOrThrow({ select: { nameAr: true, nameEn: true } }),
     ]);
     const companyName = query.locale === 'ar' ? company.nameAr : company.nameEn;

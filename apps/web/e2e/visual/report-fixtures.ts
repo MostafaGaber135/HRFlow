@@ -42,6 +42,8 @@ export function sampleReport(days: number): AttendanceReport {
     ];
   }).sort((a, b) => b.count - a.count);
   return {
+    scope: 'company',
+    people: 13,
     from,
     to: DEMO_TODAY,
     departments: DEPARTMENTS.map(({ id, name }) => ({ id, name })),

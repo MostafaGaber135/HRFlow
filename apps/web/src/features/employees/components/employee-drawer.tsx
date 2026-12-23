@@ -23,6 +23,7 @@ import { fieldMessage } from '@/features/auth/field-message';
 import { useIsSelf } from '../hooks/use-is-self';
 import { initialValues, useEmployeeForm } from '../hooks/use-employee-form';
 import { CreateDepartment } from './create-department';
+import { LineManagerField } from './line-manager-field';
 import { EmployeesError } from './employees-table';
 import { needsArabicHint } from '@/lib/arabic-name';
 import { DateInput } from '@/components/ui/date-input';
@@ -31,7 +32,7 @@ import { LeaveAccountPanel } from './leave-account-panel';
 import { SensitiveDetails } from './sensitive-details';
 
 const FORM_ID = 'employee-form';
-const FIELD_COUNT = 6;
+const FIELD_COUNT = 7;
 
 interface EmployeeDrawerProps {
   /** undefined: closed; null: adding; a row: editing it. */
@@ -157,6 +158,7 @@ function EmployeeForm({ defaults, employee, options, onDone }: EmployeeFormProps
       <div className="grid grid-cols-2 gap-4">
         <OrganisationFields form={form} messages={messages} options={options} locked={locks.role} />
       </div>
+      <LineManagerField form={form} messages={messages} options={options} employee={employee} />
       <HireAndStatusFields
         form={form}
         messages={messages}

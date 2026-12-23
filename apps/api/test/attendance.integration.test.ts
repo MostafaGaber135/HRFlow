@@ -173,16 +173,15 @@ describe('check-out', () => {
 });
 
 describe('team attendance', () => {
-  it('shows a manager themself and their reports only, with worked hours', async () => {
+  it('BUG-D2 shows a manager their direct reports only, with worked hours', async () => {
     at(MONDAY_1705);
     const response = await team(manager.token).expect(200);
     const body = response.body as TeamAttendance;
     expect(body.scope).toBe('team');
     const byId = new Map(body.items.map((row) => [row.employee.id, row]));
-    expect([...byId.keys()].sort()).toEqual([manager.id, ahmed.id, mahmoud.id].sort());
+    expect([...byId.keys()].sort()).toEqual([ahmed.id, mahmoud.id].sort());
     expect(byId.get(ahmed.id)).toMatchObject({ status: 'present', workedMinutes: 492 });
     expect(byId.get(mahmoud.id)).toMatchObject({ status: 'late', workedMinutes: null });
-    expect(byId.get(manager.id)?.status).toBe('none');
   });
 
   it('filters by status and name, and reads a past day as absent', async () => {

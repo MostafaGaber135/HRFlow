@@ -634,6 +634,9 @@ export const en = {
     emptyTitle: 'No results',
     emptyBody: 'No employees match the current filters.',
     clearFilters: 'Clear filters',
+    noReportsTitle: 'Nobody reports to you',
+    noReportsBody:
+      'Only the people who report directly to you appear here. A Company Admin can make you their line manager',
   },
   dashboard: {
     title: 'Dashboard',
@@ -647,6 +650,10 @@ export const en = {
   reports: {
     title: 'Reports',
     subtitle: 'Company-wide attendance and lateness insights.',
+    teamSubtitle: 'Attendance and lateness of the people who report directly to you.',
+    noReportsTitle: 'Nobody reports to you',
+    noReportsBody:
+      'Your reports show only the people who report directly to you, and you have none. A Company Admin can make you their line manager',
     balances: {
       title: 'Leave balances {{year}}',
       basis: 'Based on Law 14/2025, Art. 124 to 125 · pending legal review',
@@ -1101,6 +1108,11 @@ export const en = {
     email: 'Email',
     emailPlaceholder: 'name@nile-tech.example',
     mobile: 'Mobile',
+    lineManager: 'Line manager',
+    lineManagerHelp: 'Approves their leave and sees their attendance',
+    noLineManager: 'No line manager',
+    searchPeople: 'Search people',
+    lineManagerInvalid: "Choose an active colleague who doesn't report to this person",
     jobTitle: 'Job title',
     jobTitlePlaceholder: 'Optional',
     inviteLanguage: 'Invite language',
@@ -1208,6 +1220,7 @@ export const en = {
       phone: 'mobile',
       jobTitle: 'job title',
       department: 'department',
+      manager: 'line manager',
       role: 'role',
       status: 'status',
       joinedOn: 'hire date',

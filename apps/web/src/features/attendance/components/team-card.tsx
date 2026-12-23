@@ -5,7 +5,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTeamAttendance } from '../api/attendance-api';
 import { useTeamFilters } from '../hooks/use-team-filters';
 import { TeamFiltersBar } from './team-filters';
-import { TeamEmpty, TeamError, TeamSkeleton, TeamTable } from './team-table';
+import { TeamEmpty, TeamError, TeamNoReports, TeamSkeleton, TeamTable } from './team-table';
 
 export function TeamCard() {
   const { t } = useTranslation('team');
@@ -25,6 +25,8 @@ export function TeamCard() {
         <TeamSkeleton />
       ) : team.isError ? (
         <TeamError onRetry={() => void team.refetch()} />
+      ) : team.data.people === 0 ? (
+        <TeamNoReports />
       ) : team.data.items.length === 0 ? (
         <TeamEmpty onClear={reset} />
       ) : (

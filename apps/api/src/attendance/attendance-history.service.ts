@@ -1,5 +1,5 @@
-// Reading attendance over time: your own month for the calendar, and one day for your team (or, with
-// att.edit, the whole company). Missing days are worked out by resolveDayStatus, not stored.
+// Reading attendance over time: your own month for the calendar, and one day for the people who report to you (or,
+// with att.edit, the whole company). Missing days are worked out by resolveDayStatus, not stored.
 import { Injectable } from '@nestjs/common';
 import {
   TEAM_ATTENDANCE_PAGE_SIZE,
@@ -14,6 +14,7 @@ import {
   type TeamAttendanceRow,
 } from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
+import { peopleWhere, scopeOf } from '../authorization/people-scope.js';
 import { Clock } from '../common/clock.js';
 import { departmentWhere } from '../common/department-filter.js';
 import type { AttendanceStatus, Prisma } from '../generated/prisma/client.js';
@@ -55,11 +56,6 @@ function lastDayOfMonth(month: string): IsoDate {
 function searchFilter(q: string | undefined): Prisma.UserWhereInput {
   if (!q) return {};
   return { OR: [{ nameAr: { contains: q } }, { nameEn: { contains: q, mode: 'insensitive' } }] };
-}
-
-/** att.edit sees everyone; otherwise you and the people who report to you. */
-function scopeOf(actor: AuthenticatedUser): TeamAttendance['scope'] {
-  return actor.permissions.has('att.edit') ? 'company' : 'team';
 }
 
 function toRow(person: Person, record: StoredDay | undefined, status: TeamAttendanceRow['status']) {
@@ -125,18 +121,31 @@ export class AttendanceHistoryService {
     const policy = await loadAttendancePolicy(this.tenant.db);
     const today = isoDateInTimeZone(this.clock.now(), policy.timeZone);
     const date = filters.date ?? today;
-    const scope = scopeOf(actor);
-    const people = await this.tenant.db.user.findMany({
-      where: this.teamWhere(actor, scope, filters),
-      select: PERSON_SELECT,
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: TEAM_ATTENDANCE_PAGE_SIZE,
-    });
+    const scope = scopeOf(actor, 'attendance');
+    // Invited people cannot check in yet, so they are not counted.
+    const everyone = {
+      ...{ status: 'active' as const, awaitingPassword: false },
+      ...peopleWhere(actor, 'attendance'),
+    };
+    const [people, total] = await Promise.all([
+      this.tenant.db.user.findMany({
+        where: {
+          ...everyone,
+          ...departmentWhere(filters.departmentId),
+          AND: [searchFilter(filters.q)],
+        },
+        select: PERSON_SELECT,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: TEAM_ATTENDANCE_PAGE_SIZE,
+      }),
+      this.tenant.db.user.count({ where: everyone }),
+    ]);
     const rows = await this.rowsFor(people, date, today, policy);
     return {
       date,
       scope,
       department: scope === 'team' ? await this.departmentOf(actor) : null,
+      people: total,
       items: filters.status ? rows.filter((row) => row.status === filters.status) : rows,
     };
   }
@@ -157,21 +166,6 @@ export class AttendanceHistoryService {
         late: countOf('late'),
         leave: countOf('leave'),
       },
-    };
-  }
-
-  private teamWhere(
-    actor: AuthenticatedUser,
-    scope: TeamAttendance['scope'],
-    filters: TeamFilters,
-  ): Prisma.UserWhereInput {
-    // Invited people cannot check in yet, so they are not counted.
-    return {
-      status: 'active',
-      awaitingPassword: false,
-      ...(scope === 'team' ? { OR: [{ id: actor.id }, { managerId: actor.id }] } : {}),
-      ...departmentWhere(filters.departmentId),
-      AND: [searchFilter(filters.q)],
     };
   }
 

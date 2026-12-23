@@ -125,6 +125,30 @@ test('adding validates the drawer, then sends the form and confirms', async ({ p
   });
 });
 
+test('BUG-C7 the line manager can be searched, chosen and cleared, and the current one is shown', async ({
+  page,
+}) => {
+  await mockApi(page, 'admin');
+  const sent = await recordWrites(page);
+  await page.goto('/admin/employees');
+  await page.getByRole('button', { name: 'Actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Edit employee' });
+  const field = listField(drawer, 'Line manager');
+  await expect(field).toHaveText(first.manager?.name.en ?? 'No line manager');
+  await field.click();
+  await expect(page.getByRole('option', { name: first.name.en })).toHaveCount(0);
+  const chosen = SAMPLE_FORM_OPTIONS.managers.find(
+    ({ id }) => id !== first.id && id !== first.manager?.id,
+  );
+  await page.getByRole('combobox', { name: 'Search people' }).fill(chosen?.name.ar ?? '');
+  await page.getByRole('combobox', { name: 'Search people' }).press('Enter');
+  await expect(field).toHaveText(chosen?.name.en ?? '');
+  await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]?.body).toMatchObject({ managerId: chosen?.id });
+});
+
 test('editing saves the changed row', async ({ page }) => {
   await mockApi(page, 'admin');
   const sent = await recordWrites(page);
