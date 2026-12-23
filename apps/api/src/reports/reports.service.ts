@@ -60,7 +60,7 @@ export class ReportsService {
       from: addDays(to, 1 - Number(range)),
       to,
       lastFinishedDay: lastFinishedDay(now, policy),
-      calendar: policy.calendar,
+      policy,
     };
     const scope = peopleWhere(actor, 'attendance');
     const report = await loadAttendanceReport(this.tenant.db, period, departmentId, scope);

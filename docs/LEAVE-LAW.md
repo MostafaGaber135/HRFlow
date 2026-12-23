@@ -92,7 +92,8 @@ was not read** (the source that might have quoted it refused automated access), 
 
 The minister may move a holiday to the start or end of the week in a given year (for example, Thursday 2 July 2026 for
 30 June). HR then edits that day in the calendar. Holidays in the calendar are skipped in every leave count, never
-counted as absence or lateness, and a check-in on one is marked "Worked on a holiday" for payroll.
+counted as absence or lateness, and a check-in on one is marked "Worked on a day off" for payroll
+(docs/ATTENDANCE.md).
 
 ## Service before annual leave
 

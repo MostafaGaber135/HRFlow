@@ -33,6 +33,14 @@ export function dayState(record: TodayAttendance['record']): DayState {
   return record.checkOutAt ? 'done' : 'in';
 }
 
+/** Before the end of a working day, so checking out asks first; the server decides again. */
+export function isBeforeWorkEnd(
+  { dayOff, workEnd, timeZone }: Pick<TodayAttendance, 'dayOff' | 'workEnd' | 'timeZone'>,
+  now: Date,
+): boolean {
+  return dayOff === null && clockTimeInTimeZone(now, timeZone) < workEnd;
+}
+
 /** "42 m" under a kilometer, otherwise "1.8 km"; the unit word comes from the translations. */
 export function distanceParts(meters: number): { key: 'meters' | 'kilometers'; value: string } {
   if (meters < METERS_PER_KILOMETER) return { key: 'meters', value: String(meters) };

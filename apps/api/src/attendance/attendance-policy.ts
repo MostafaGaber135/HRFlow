@@ -1,7 +1,13 @@
 // A company's attendance rules as one object: time zone, working hours and days, grace period, holidays and
 // the office geofence. Read through the tenant client, so it is always the caller's company. Holidays are the
 // company's calendar (Company settings): the official holidays it added and its own.
-import { holidayDates, type OfficeZone, type WorkCalendar } from '@hrflow/shared';
+import {
+  holidayDates,
+  isoDateInTimeZone,
+  type IsoDate,
+  type OfficeZone,
+  type WorkCalendar,
+} from '@hrflow/shared';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
 
 export interface AttendancePolicy {
@@ -11,6 +17,8 @@ export interface AttendancePolicy {
   gracePeriodMinutes: number;
   calendar: WorkCalendar;
   office: OfficeZone | null;
+  /** The day the company joined HRFlow, in its time zone. */
+  companyCreatedOn: IsoDate;
 }
 
 export async function loadAttendancePolicy(db: TenantTransaction): Promise<AttendancePolicy> {
@@ -35,12 +43,14 @@ export async function loadAttendancePolicy(db: TenantTransaction): Promise<Atten
       ),
     },
     office,
+    companyCreatedOn: isoDateInTimeZone(company.createdAt, company.timeZone),
   };
 }
 
 function loadCompany(db: TenantTransaction) {
   return db.company.findFirstOrThrow({
     select: {
+      createdAt: true,
       timeZone: true,
       workStart: true,
       workEnd: true,

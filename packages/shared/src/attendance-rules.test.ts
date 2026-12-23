@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyArrival, minutesSinceMidnight } from './attendance-rules.js';
+import { classifyArrival, minutesSinceMidnight, shiftMinutes } from './attendance-rules.js';
 import { DEFAULT_WORK_START, GRACE_PERIOD_MINUTES } from './policy-defaults.js';
 
 const policy = { workStart: DEFAULT_WORK_START, gracePeriodMinutes: GRACE_PERIOD_MINUTES };
@@ -26,5 +26,12 @@ describe('minutesSinceMidnight', () => {
   it('rejects malformed times', () => {
     expect(() => minutesSinceMidnight('9:5')).toThrow();
     expect(() => minutesSinceMidnight('24:00')).toThrow();
+  });
+});
+
+describe('BUG-D6 shiftMinutes', () => {
+  it('is the length of the working day in Company settings', () => {
+    expect(shiftMinutes({ workStart: '09:00', workEnd: '17:00' })).toBe(480);
+    expect(shiftMinutes({ workStart: '08:30', workEnd: '16:00' })).toBe(450);
   });
 });

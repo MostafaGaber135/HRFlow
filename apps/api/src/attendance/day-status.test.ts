@@ -5,14 +5,14 @@ const CALENDAR = { workingWeekdays: [0, 1, 2, 3, 4], holidays: ['2027-01-07'] };
 const BASE: DayFacts = {
   date: '2026-12-13',
   today: '2026-12-14',
-  joinedOn: '2023-03-12',
+  trackedFrom: '2023-03-12',
   recordStatus: null,
   onApprovedLeave: false,
   calendar: CALENDAR,
 };
 
 describe('resolveDayStatus', () => {
-  it('uses the stored record first', () => {
+  it('uses the stored arrival first', () => {
     expect(resolveDayStatus({ ...BASE, recordStatus: 'late', onApprovedLeave: true })).toBe('late');
   });
 
@@ -37,10 +37,24 @@ describe('resolveDayStatus', () => {
     expect(resolveDayStatus(BASE)).toBe('absent');
   });
 
-  it('leaves today, the future and days before hiring as none', () => {
+  it('leaves today and the future as none', () => {
     expect(resolveDayStatus({ ...BASE, date: '2026-12-14' })).toBe('none');
     expect(resolveDayStatus({ ...BASE, date: '2026-12-15' })).toBe('none');
-    expect(resolveDayStatus({ ...BASE, joinedOn: '2026-12-14' })).toBe('none');
+  });
+
+  it('BUG-D1 never judges a day before tracking started, whatever kind of day it was', () => {
+    const before = { ...BASE, trackedFrom: '2026-12-14' };
+    expect(resolveDayStatus(before)).toBe('untracked');
+    expect(resolveDayStatus({ ...before, recordStatus: 'absent' })).toBe('untracked');
+    expect(resolveDayStatus({ ...before, onApprovedLeave: true })).toBe('untracked');
+    expect(resolveDayStatus({ ...before, date: '2026-12-11' })).toBe('untracked');
+    expect(resolveDayStatus({ ...before, date: '2026-12-14' })).toBe('none');
+  });
+
+  it('BUG-D3 shows a day off instead of a stored absence, and keeps an arrival', () => {
+    const friday = { ...BASE, date: '2026-12-11' };
+    expect(resolveDayStatus({ ...friday, recordStatus: 'absent' })).toBe('weekend');
+    expect(resolveDayStatus({ ...friday, recordStatus: 'present' })).toBe('present');
   });
 });
 

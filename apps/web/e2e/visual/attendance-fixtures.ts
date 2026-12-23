@@ -57,6 +57,7 @@ export function todayAttendance(checkedIn: boolean): TodayAttendance {
     workStart: '09:00',
     workEnd: '17:00',
     dailyTargetMinutes: 480,
+    dayOff: null,
     office: {
       latitude: COMPANY.officeLatitude,
       longitude: COMPANY.officeLongitude,
@@ -68,7 +69,8 @@ export function todayAttendance(checkedIn: boolean): TodayAttendance {
           checkInAt: zonedTimeToUtc(DEMO_TODAY, '08:52', DEFAULT_TIME_ZONE).toISOString(),
           checkOutAt: null,
           minutesLate: 0,
-          workedOnHoliday: false,
+          workedOnDayOff: false,
+          leftEarly: false,
         }
       : null,
   };
@@ -109,7 +111,7 @@ export function ahmedMonth(month: string, checkedIn: boolean): MonthAttendance {
   return {
     month,
     today: DEMO_TODAY,
-    days: dates.map((date) => ({ date, status: statusOf(date) })),
+    days: dates.map((date) => ({ date, status: statusOf(date), workedOnDayOff: false })),
   };
 }
 
@@ -159,7 +161,8 @@ function teamRow(person: SamplePerson): TeamAttendance['items'][number] {
     checkInAt: checkIn ? cairo(checkIn) : null,
     checkOutAt: null,
     workedMinutes: null,
-    workedOnHoliday: false,
+    workedOnDayOff: false,
+    leftEarly: false,
   };
 }
 

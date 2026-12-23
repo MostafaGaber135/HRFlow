@@ -1,6 +1,6 @@
 // The team filters bar: name search, date, department and status, and Reset. For a team (not company) view the
 // department is locked to your own, as in the prototype; the server limits the rows either way.
-import { NO_DEPARTMENT, type TeamAttendance } from '@hrflow/shared';
+import { NO_DEPARTMENT, TEAM_STATUS_FILTERS, type TeamAttendance } from '@hrflow/shared';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -12,7 +12,6 @@ import { useEmployeeFormOptions } from '@/features/employees/api/employees-api';
 import { ALL, type TeamFilters } from '../api/attendance-api';
 import { DateInput } from '@/components/ui/date-input';
 
-const STATUS_FILTERS = ['present', 'late', 'absent', 'leave'] as const;
 const FILTER_WIDTH = 'w-40 max-phone:w-full';
 
 interface TeamFiltersBarProps {
@@ -78,7 +77,7 @@ function StatusSelect({
       }}
       options={[
         { value: ALL, label: t('allStatuses') },
-        ...STATUS_FILTERS.map((status) => ({
+        ...TEAM_STATUS_FILTERS.map((status) => ({
           value: status,
           label: t(`attendance:status.${status}`),
         })),

@@ -1,5 +1,5 @@
-// Rebuilds the demo employees' attendance, leave requests and related notifications so that they end today. Users,
-// company settings, roles and allowances are read, never written; people added by hand are not touched.
+// Rebuilds the demo employees' attendance, leave requests and related notifications so that they end today. Company
+// settings, roles and allowances are read, never written; people added by hand are not touched.
 import {
   DEFAULT_TIME_ZONE,
   DEFAULT_WORKING_WEEKDAYS,
@@ -19,6 +19,7 @@ import {
   NOTIFICATIONS,
 } from './sample-data.js';
 import {
+  addedAt,
   asDate,
   chargedToAnnual,
   createLeaveRequests,
@@ -119,13 +120,23 @@ async function resetUsedDays(tx: Transaction, demo: DemoCompany, year: number): 
   }
 }
 
-/** Attendance reaches back 90 days, so the company must be at least that old or its monthly report is skipped. */
-async function ensureOldEnough(tx: Transaction, companyId: string, today: string): Promise<void> {
+/** Attendance reaches back 90 days and counts only from the day the company and each person were added. */
+async function ensureOldEnough(
+  tx: Transaction,
+  { companyId, userIds }: DemoCompany,
+  today: string,
+): Promise<void> {
   const firstDay = shiftDate(today, -ATTENDANCE_HISTORY_DAYS);
+  const year = yearOf(firstDay);
   await tx.company.updateMany({
     where: { id: companyId, createdAt: { gt: asDate(firstDay) } },
-    data: { createdAt: asDate(`${String(yearOf(firstDay))}-01-01`) },
+    data: { createdAt: asDate(`${String(year)}-01-01`) },
   });
+  for (const [index, id] of [...userIds.values()].entries())
+    await tx.user.updateMany({
+      where: { id, createdAt: { gt: asDate(firstDay) } },
+      data: { createdAt: addedAt(year, index) },
+    });
 }
 
 async function currentCalendar(tx: Transaction, companyId: string) {
@@ -153,7 +164,7 @@ export async function refreshDemo(
   const time = clockTimeInTimeZone(now, DEFAULT_TIME_ZONE);
   const localNow: LocalNow = { date, dateTime: `${date} ${time}` };
   const { calendar, policy } = await currentCalendar(tx, companyId);
-  await ensureOldEnough(tx, companyId, date);
+  await ensureOldEnough(tx, demo, date);
   const replacedFiles = await removeDailyData(tx, demo);
   const leaveTypes = await tx.leaveType.findMany({ where: { companyId } });
   const requests = shiftRequests(LEAVE_REQUESTS, localNow, {

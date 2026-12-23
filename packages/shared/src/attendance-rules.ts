@@ -1,4 +1,4 @@
-// Lateness rule from the design: arriving after work start + grace period marks the day late.
+// Lateness rule: arriving after work start + grace period marks the day late, and the minutes count from work start.
 // classifyArrival('09:34', { workStart: '09:00', gracePeriodMinutes: 15 }) -> { status: 'late', minutesLate: 34 }.
 import { z } from 'zod';
 
@@ -20,6 +20,11 @@ export interface ArrivalResult {
 export function minutesSinceMidnight(clockTime: string): number {
   const [hours = 0, minutes = 0] = clockTimeSchema.parse(clockTime).split(':').map(Number);
   return hours * MINUTES_PER_HOUR + minutes;
+}
+
+/** The length of the working day, for example 480 for 09:00 to 17:00. */
+export function shiftMinutes({ workStart, workEnd }: { workStart: string; workEnd: string }) {
+  return minutesSinceMidnight(workEnd) - minutesSinceMidnight(workStart);
 }
 
 export function classifyArrival(checkInTime: string, policy: ArrivalPolicy): ArrivalResult {

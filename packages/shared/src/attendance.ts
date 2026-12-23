@@ -23,8 +23,16 @@ export type GeoPoint = z.infer<typeof geoPointSchema>;
 /** What the browser reports at check-in. The server re-checks the distance and never takes a time from it. */
 export const checkInInputSchema = geoPointSchema.extend({
   accuracyMeters: z.number().positive().max(100_000),
+  /** The person knows today is a day off; without it the server refuses such a check-in (DAY_OFF_CONFIRMATION). */
+  confirmDayOff: z.boolean().default(false),
 });
-export type CheckInInput = z.infer<typeof checkInInputSchema>;
+export type CheckInInput = z.output<typeof checkInInputSchema>;
+
+/** The body is optional; without `confirmEarly` the server refuses an early check-out (EARLY_CHECKOUT_CONFIRMATION). */
+export const checkOutInputSchema = z
+  .object({ confirmEarly: z.boolean().default(false) })
+  .default({ confirmEarly: false });
+export type CheckOutInput = z.output<typeof checkOutInputSchema>;
 
 /** Great-circle (haversine) distance in whole meters. */
 export function distanceMeters(from: GeoPoint, to: GeoPoint): number {
@@ -44,8 +52,9 @@ export function workedMinutes(checkInAt: Date, checkOutAt: Date | null, now: Dat
   return Math.max(0, Math.floor((end.getTime() - checkInAt.getTime()) / MILLISECONDS_PER_MINUTE));
 }
 
-/** A day on the calendar or in the team table; `none` = no record yet (today or the future). */
-export const dayStatusSchema = z.union([attendanceStatusSchema, z.literal('none')]);
+/** A day on the calendar or in the team table; `none` = no record yet (today or the future), `untracked` = before
+ *  attendance started for this person, shown as a dash and never counted (docs/ATTENDANCE.md). */
+export const dayStatusSchema = z.union([attendanceStatusSchema, z.enum(['none', 'untracked'])]);
 export type DayStatus = z.infer<typeof dayStatusSchema>;
 
 export const attendanceRecordSchema = z.object({
@@ -53,8 +62,10 @@ export const attendanceRecordSchema = z.object({
   checkInAt: z.iso.datetime().nullable(),
   checkOutAt: z.iso.datetime().nullable(),
   minutesLate: z.number().int().min(0),
-  /** Checked in on a company holiday: never late, kept for payroll (Art. 129; HRFlow does not calculate pay). */
-  workedOnHoliday: z.boolean(),
+  /** Checked in on a weekend or holiday: never late, kept for payroll (HRFlow does not calculate pay). */
+  workedOnDayOff: z.boolean(),
+  /** Checked out before the end of a working day. */
+  leftEarly: z.boolean(),
 });
 export type AttendanceRecord = z.infer<typeof attendanceRecordSchema>;
 
@@ -70,7 +81,10 @@ export const todayAttendanceSchema = z.object({
   timeZone: z.string(),
   workStart: z.string(),
   workEnd: z.string(),
+  /** The length of the working day in Company settings. */
   dailyTargetMinutes: z.number().int().positive(),
+  /** Why today is not a working day; checking in then needs a confirmation. */
+  dayOff: z.enum(['weekend', 'holiday']).nullable(),
   /** null when the company has not placed its office yet: check-in is then not limited by location. */
   office: officeZoneSchema.nullable(),
   record: attendanceRecordSchema.nullable(),
@@ -83,11 +97,24 @@ export const monthAttendanceQuerySchema = z.object({ month: monthSchema });
 export const monthAttendanceSchema = z.object({
   month: monthSchema,
   today: isoDateSchema,
-  days: z.array(z.object({ date: isoDateSchema, status: dayStatusSchema })),
+  days: z.array(
+    z.object({ date: isoDateSchema, status: dayStatusSchema, workedOnDayOff: z.boolean() }),
+  ),
 });
 export type MonthAttendance = z.infer<typeof monthAttendanceSchema>;
 
-export const TEAM_STATUS_FILTERS = ['present', 'late', 'absent', 'leave', 'none'] as const;
+/** `workedOnDayOff` reads the flag, the others the day's status. */
+export const TEAM_STATUS_FILTERS = [
+  'present',
+  'late',
+  'absent',
+  'none',
+  'leave',
+  'weekend',
+  'holiday',
+  'workedOnDayOff',
+] as const;
+export type TeamStatusFilter = (typeof TEAM_STATUS_FILTERS)[number];
 
 export const teamAttendanceQuerySchema = z.object({
   date: isoDateSchema.optional(),
@@ -108,7 +135,8 @@ export const teamAttendanceRowSchema = z.object({
   checkInAt: z.iso.datetime().nullable(),
   checkOutAt: z.iso.datetime().nullable(),
   workedMinutes: z.number().int().min(0).nullable(),
-  workedOnHoliday: z.boolean(),
+  workedOnDayOff: z.boolean(),
+  leftEarly: z.boolean(),
 });
 export type TeamAttendanceRow = z.infer<typeof teamAttendanceRowSchema>;
 

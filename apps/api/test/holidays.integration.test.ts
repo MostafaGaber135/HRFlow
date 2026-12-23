@@ -254,18 +254,18 @@ describe('holidays in leave and attendance', () => {
     expect(created.days).toBe(2);
   });
 
-  it('never makes a check-in on a holiday late, and keeps that it was a holiday', async () => {
+  it('never makes a check-in on a holiday late, and keeps that it was a day off', async () => {
     const employee = await employeeOf(company);
     now.mockReturnValue(HOLIDAY_LATE_MORNING);
     const response = await testApp.http
       .post('/api/attendance/check-in')
       .set(as(employee))
-      .send(AT_DESK)
+      .send({ ...AT_DESK, confirmDayOff: true })
       .expect(200);
     expect((response.body as TodayAttendance).record).toMatchObject({
       status: 'present',
       minutesLate: 0,
-      workedOnHoliday: true,
+      workedOnDayOff: true,
     });
   });
 

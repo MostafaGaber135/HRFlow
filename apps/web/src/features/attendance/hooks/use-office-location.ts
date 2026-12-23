@@ -3,11 +3,14 @@
 import { distanceMeters, type CheckInInput, type OfficeZone } from '@hrflow/shared';
 import { useEffect, useState } from 'react';
 
+/** Where the browser says the person is; what a check-in sends. */
+export type LocationFix = Omit<CheckInInput, 'confirmDayOff'>;
+
 export type OfficeLocation =
   | { state: 'locating' }
   | { state: 'denied' }
   | { state: 'unavailable' }
-  | { state: 'located'; fix: CheckInInput; distanceMeters: number | null; inside: boolean };
+  | { state: 'located'; fix: LocationFix; distanceMeters: number | null; inside: boolean };
 
 const SUPPORTED = typeof navigator !== 'undefined' && 'geolocation' in navigator;
 const WATCH_OPTIONS: PositionOptions = {

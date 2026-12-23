@@ -1,4 +1,4 @@
-// Writes the report as an A4 PDF: title, details, the four figures and the two tables, mirrored in Arabic.
+// Writes the report as an A4 PDF: title, details, the figures and the tables, mirrored in Arabic.
 // writeReportPdf(document) returns the stream at once; pages are produced while it is read.
 import PDFDocument from 'pdfkit';
 import { drawText, registerFonts, type FontWeight } from './pdf-text.js';

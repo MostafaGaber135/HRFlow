@@ -34,7 +34,7 @@ export const AUDIT_ACTIONS_BY_ENTITY = {
     'session.signed_out',
     'session.reuse_detected',
   ],
-  attendance: ['attendance.checked_in', 'attendance.checked_out'],
+  attendance: ['attendance.checked_in', 'attendance.checked_out', 'attendance.reflagged'],
   leave: [
     'leave_request.created',
     'leave_request.submitted',

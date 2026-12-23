@@ -10,6 +10,7 @@ import type {
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Clock } from '../src/common/clock.js';
 import {
+  backdateCompany,
   createTestApp,
   signInAs,
   signUpCompany,
@@ -70,6 +71,7 @@ beforeAll(async () => {
   mahmoud = await person(companyA, 'employee');
   outsider = await person(companyA, 'employee');
   otherCompany = await person(companyB, 'employee');
+  await backdateCompany(testApp, companyA);
   await testApp.prisma.user.updateMany({
     where: { id: { in: [ahmed.id, mahmoud.id] } },
     data: { managerId: manager.id },
@@ -131,7 +133,8 @@ describe('check-in', () => {
       checkInAt: MONDAY_0852.toISOString(),
       checkOutAt: null,
       minutesLate: 0,
-      workedOnHoliday: false,
+      workedOnDayOff: false,
+      leftEarly: false,
     });
     const again = await checkIn(ahmed.token, AT_DESK).expect(409);
     expect(again.body).toMatchObject({ code: 'ALREADY_CHECKED_IN' });
@@ -190,7 +193,7 @@ describe('team attendance', () => {
     expect((late.body as TeamAttendance).items.map((row) => row.employee.id)).toEqual([mahmoud.id]);
     const past = await team(manager.token, '?date=2026-12-13').expect(200);
     expect((past.body as TeamAttendance).items.every((row) => row.status === 'absent')).toBe(true);
-    await team(manager.token, '?status=weekend').expect(400);
+    await team(manager.token, '?status=unknown').expect(400);
   });
 
   it('shows the whole company only with att.edit, and never another company', async () => {

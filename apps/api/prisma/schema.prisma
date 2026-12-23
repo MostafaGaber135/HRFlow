@@ -272,8 +272,10 @@ model Attendance {
   checkInLongitude      Decimal?         @db.Decimal(9, 6)
   checkInDistanceMeters Int?
   minutesLate           Int              @default(0)
-  /// Checked in on a holiday: kept for payroll (Art. 129), never counted as late.
-  workedOnHoliday       Boolean          @default(false)
+  /// Checked in on a weekend or holiday: kept for payroll (Art. 129), never counted as late.
+  workedOnDayOff        Boolean          @default(false)
+  /// Checked out before the end of the working day, after confirming it.
+  leftEarly             Boolean          @default(false)
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 

@@ -6,6 +6,7 @@ import { Clock } from '../src/common/clock.js';
 import {
   addPerson,
   adminOf,
+  backdateCompany,
   createTestApp,
   setRolePermissions,
   signUpCompany,
@@ -58,6 +59,7 @@ beforeAll(async () => {
   });
   departmentId = department.id;
   await testApp.prisma.user.updateMany({ where: { companyId }, data: { joinedOn: HIRED } });
+  await backdateCompany(testApp, company);
   await testApp.prisma.user.update({ where: { id: employee.id }, data: { departmentId } });
   await attend(employee, '2026-12-13', 'late');
   await attend(manager, '2026-12-13', 'present');
