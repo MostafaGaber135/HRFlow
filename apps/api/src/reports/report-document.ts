@@ -1,6 +1,7 @@
 // The report as labelled lines and tables in one language, shared by the PDF and Excel writers so both files
 // always say the same thing.
 import type { AttendanceReport, Bilingual, IsoDate } from '@hrflow/shared';
+import { REPORT_COLUMNS } from './report-columns.js';
 
 export type ReportLocale = 'ar' | 'en';
 
@@ -18,7 +19,8 @@ export interface ReportTable {
   title: string;
   /** The label's heading, then one per value. */
   columns: string[];
-  rows: { label: string; values: ReportValue[] }[];
+  /** Oldest day first in the trend. `day` is the date behind a label that is one, for Excel. */
+  rows: { label: string; day?: IsoDate; values: ReportValue[] }[];
 }
 
 export interface ReportDocument {
@@ -36,7 +38,6 @@ const LABELS = {
     period: 'الفترة',
     department: 'القسم',
     allDepartments: 'كل الأقسام',
-    noDepartment: 'بدون قسم',
     people: 'الموظفون',
     directReports: 'من يتبعون مُصدِّر التقرير مباشرة',
     attendanceRate: 'متوسط نسبة الحضور',
@@ -45,12 +46,8 @@ const LABELS = {
     hours: 'متوسط ساعات العمل',
     daysOffWorked: 'أيام عمل في عطلات',
     trend: 'اتجاه نسبة الحضور',
-    date: 'التاريخ',
-    rate: 'نسبة الحضور',
     lateByDepartment: 'التأخير حسب القسم',
-    lateCount: 'عدد مرات التأخير',
     summary: 'ملخص الأقسام',
-    summaryColumns: ['القسم', 'الموظفون', 'نسبة الحضور', 'مرات التأخير', 'أيام الإجازة'],
   },
   en: {
     title: 'Attendance report',
@@ -58,7 +55,6 @@ const LABELS = {
     period: 'Period',
     department: 'Department',
     allDepartments: 'All departments',
-    noDepartment: 'No department',
     people: 'People',
     directReports: 'Direct reports of the person who exported it',
     attendanceRate: 'Avg. attendance rate',
@@ -67,12 +63,8 @@ const LABELS = {
     hours: 'Avg. daily hours',
     daysOffWorked: 'Days off worked',
     trend: 'Attendance trend',
-    date: 'Date',
-    rate: 'Attendance rate',
     lateByDepartment: 'Late arrivals by department',
-    lateCount: 'Late arrivals',
     summary: 'Department summary',
-    summaryColumns: ['Department', 'Employees', 'Attendance', 'Late arrivals', 'Leave days'],
   },
 } as const;
 
@@ -100,7 +92,7 @@ function detailsOf(report: AttendanceReport, companyName: string, locale: Report
     {
       label: labels.department,
       value: report.withoutDepartment
-        ? labels.noDepartment
+        ? REPORT_COLUMNS[locale].noDepartment
         : (report.department?.name[locale] ?? labels.allDepartments),
     },
     ...(report.scope === 'team' ? [{ label: labels.people, value: labels.directReports }] : []),
@@ -120,12 +112,19 @@ function figuresOf(report: AttendanceReport, locale: ReportLocale): ReportFigure
 
 function tablesOf(report: AttendanceReport, locale: ReportLocale): ReportTable[] {
   const labels = LABELS[locale];
+  const columns = REPORT_COLUMNS[locale];
   const nameOf = (department: { name: Bilingual } | null) =>
-    department?.name[locale] ?? labels.noDepartment;
+    department?.name[locale] ?? columns.noDepartment;
   return [
     {
       title: labels.summary,
-      columns: [...labels.summaryColumns],
+      columns: [
+        columns.department,
+        columns.employees,
+        columns.attendanceRate,
+        columns.lateArrivals,
+        columns.leaveDays,
+      ],
       rows: report.departmentSummary.map((row) => ({
         label: nameOf(row.department),
         values: [
@@ -138,7 +137,7 @@ function tablesOf(report: AttendanceReport, locale: ReportLocale): ReportTable[]
     },
     {
       title: labels.lateByDepartment,
-      columns: [labels.department, labels.lateCount],
+      columns: [columns.department, columns.lateArrivals],
       rows: report.lateByDepartment.map(({ department, count }) => ({
         label: nameOf(department),
         values: [{ value: count, suffix: '' }],
@@ -146,9 +145,10 @@ function tablesOf(report: AttendanceReport, locale: ReportLocale): ReportTable[]
     },
     {
       title: labels.trend,
-      columns: [labels.date, labels.rate],
-      rows: [...report.trend].reverse().map(({ date, rate }) => ({
+      columns: [columns.date, columns.attendanceRate],
+      rows: report.trend.map(({ date, rate }) => ({
         label: formatReportDate(date, locale),
+        day: date,
         values: [{ value: rate, suffix: PERCENT }],
       })),
     },

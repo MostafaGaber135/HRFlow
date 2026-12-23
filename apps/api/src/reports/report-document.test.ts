@@ -17,7 +17,10 @@ const REPORT: AttendanceReport = {
   lateArrivals: 2,
   averageDailyHours: 7.5,
   daysOffWorked: 1,
-  trend: [],
+  trend: [
+    { date: '2026-12-13', rate: 80 },
+    { date: '2026-12-14', rate: 91.3 },
+  ],
   lateByDepartment: [],
   departmentSummary: [
     { department: IT, people: 2, attendanceRate: 90, lateArrivals: 2, leaveDays: 3 },
@@ -42,6 +45,15 @@ describe('9d-B6 toReportDocument', () => {
       expect.objectContaining({ label: locale === 'ar' ? 'بدون قسم' : 'No department' }),
     ]);
     expect(summary?.rows[1]?.values[1]).toEqual({ value: null, suffix: '%' });
+  });
+
+  it('lists the trend from the oldest day to the newest, with the same headings as the summary', () => {
+    const [summary, , trend] = toReportDocument(REPORT, 'Nile', 'en').tables;
+    expect(trend?.rows.map(({ day, label }) => [day, label])).toEqual([
+      ['2026-12-13', '13 Dec 2026'],
+      ['2026-12-14', '14 Dec 2026'],
+    ]);
+    expect(summary?.columns).toContain(trend?.columns[1]);
   });
 
   it('BUG-D3 names the days off worked among the figures', () => {

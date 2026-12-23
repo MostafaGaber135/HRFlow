@@ -1,4 +1,4 @@
-// The table view of both charts: the same numbers as text, newest day first.
+// The table view of both charts: the same numbers as text, oldest day first.
 import type { AttendanceReport } from '@hrflow/shared';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -49,7 +49,7 @@ export function TrendTable({ trend }: { trend: AttendanceReport['trend'] }) {
     <FiguresTable
       className="max-h-75"
       heads={[t('date'), t('rate')]}
-      rows={[...trend].reverse().map(({ date, rate }) => ({
+      rows={trend.map(({ date, rate }) => ({
         key: date,
         label: formatIsoDate(date, locale),
         value: `${String(rate)}%`,
