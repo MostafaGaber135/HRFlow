@@ -56,9 +56,7 @@ test('Company settings renames, deletes and adds departments', async ({ page }) 
 
   await page.getByRole('button', { name: `Delete ${first.name.en}` }).click();
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText(
-    '4 people belong to it and will be left without a department.',
-  );
+  await expect(dialog).toContainText('4 people belong to it and will be left without a department');
   await dialog.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('Department deleted')).toBeVisible();
 
@@ -109,11 +107,13 @@ test('a refused submit always says why: every field and a toast', async ({ page 
   await page.getByRole('button', { name: 'Add and invite employee' }).first().click();
   const drawer = page.getByRole('dialog', { name: 'Add and invite employee' });
   await drawer.getByRole('button', { name: 'Add and send invite' }).click();
-  await expect(page.getByText('Check the highlighted fields.')).toBeVisible();
-  await expect(drawer.getByText('Enter a name.')).toBeVisible();
-  await expect(drawer.getByText('Enter a valid email address.')).toBeVisible();
+  await expect(page.getByText('Check the highlighted fields')).toBeVisible();
+  await expect(drawer.getByText('Enter a name')).toBeVisible();
+  await expect(drawer.getByText('Enter a valid email address')).toBeVisible();
   // No role could be chosen (the company has none): that, too, is said under its field.
-  await expect(drawer.getByText('Choose a role.')).toBeVisible();
+  await expect(
+    drawer.locator('[data-slot=field-error]', { hasText: 'Choose a role' }),
+  ).toBeVisible();
   expect(sent).toEqual([]);
 });
 

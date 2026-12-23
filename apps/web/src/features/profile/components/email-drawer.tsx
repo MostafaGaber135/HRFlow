@@ -40,11 +40,15 @@ function useEmailForm() {
 function EmailFields({ form, messages }: ReturnType<typeof useEmailForm>) {
   const { t } = useTranslation('profile');
   const { errors } = form.formState;
+  const current = useSessionStore((state) => state.session?.user.email ?? '');
   return (
     <>
-      <p className="m-0 text-body-sm text-ink-muted">{t('stepUpHelp')}</p>
+      <p className="m-0 text-body-sm text-ink-muted">{t('changeEmailHelp')}</p>
+      {/* Password managers look for the account name: here it is, so they leave the new address alone (BUG-B6). */}
+      <input type="text" name="username" autoComplete="username" value={current} readOnly hidden />
       <Field
         label={t('newEmail')}
+        required
         help={t('newEmailHelp')}
         error={fieldMessage(errors.email, messages.email)}
       >
@@ -58,7 +62,12 @@ function EmailFields({ form, messages }: ReturnType<typeof useEmailForm>) {
           />
         )}
       </Field>
-      <CurrentPasswordField form={form} message={messages.currentPassword} />
+      {/* Chrome treats the box before a saved password as the user name and fills both (BUG-B6). */}
+      <CurrentPasswordField
+        form={form}
+        message={messages.currentPassword}
+        autoComplete="new-password"
+      />
     </>
   );
 }

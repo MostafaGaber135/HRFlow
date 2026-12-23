@@ -37,7 +37,7 @@ test('a forgotten password: address, code, new password, sign-in', async ({ page
   await page.getByRole('link', { name: 'Forgot password?' }).click();
   await expect(page.getByText("we'll send you a code")).toBeVisible();
   await page.getByRole('button', { name: 'Send the code' }).click();
-  await expect(page.getByText('Enter a valid email address.')).toBeVisible();
+  await expect(page.getByText('Enter a valid email address')).toBeVisible();
   await page.getByLabel('Email').fill('someone@nile-tech.example');
   await page.getByRole('button', { name: 'Send the code' }).click();
   await expect(page.getByText(/someone@nile-tech\.example.* has an account/)).toBeVisible();
@@ -50,7 +50,7 @@ test('a forgotten password: address, code, new password, sign-in', async ({ page
   await expect(rules.getByText('Lowercase (a–z): done')).toBeAttached();
   await expect(rules.getByText('At least 8 characters: missing')).toBeAttached();
   await page.getByRole('button', { name: 'Save password' }).click();
-  await expect(page.getByText('Meet every rule below.')).toBeVisible();
+  await expect(page.getByText('Meet every rule below')).toBeVisible();
   await expect(page.getByLabel('New password')).toHaveAttribute('aria-invalid', 'true');
   expect(saved).toEqual([]);
   await page.getByLabel('New password').fill('nile-2026x');
@@ -146,7 +146,7 @@ test('the invite screens use invite words, not the reset ones', async ({ page })
   expect(asked).toEqual([expect.objectContaining({ token: INVITE_TOKEN })]);
   await typeCode(page, SAMPLE_CODE);
   await expect(page.getByRole('heading', { name: 'Choose your password' })).toBeVisible();
-  await expect(page.getByText("You'll use it with your email to sign in to HRFlow.")).toBeVisible();
+  await expect(page.getByText("You'll use it with your email to sign in to HRFlow")).toBeVisible();
   await expect(page.getByText(/signed out on all your devices/)).toHaveCount(0);
 });
 

@@ -14,3 +14,18 @@ export async function pick(page: Page, field: Locator, option: string | RegExp):
   await page.getByRole('option', { name: option, exact: typeof option === 'string' }).click();
   await expect(page.getByRole('listbox')).toHaveCount(0);
 }
+
+/** The date box named `label` (a role query: its group and its calendar button carry the name too). */
+export const dateBox = (page: Page, label: string) =>
+  page.getByRole('textbox', { name: label, exact: true });
+
+/** Types a date, day first, as people do. */
+export async function pickDate(
+  page: Page,
+  label: string,
+  [day, month, year]: [number, number, number],
+) {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  await dateBox(page, label).fill(`${pad(day)}/${pad(month)}/${String(year)}`);
+  await dateBox(page, label).blur();
+}

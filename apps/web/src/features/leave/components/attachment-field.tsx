@@ -5,6 +5,7 @@ import { Paperclip, Upload } from 'lucide-react';
 import { useId, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/icon';
+import { RequiredMark } from '@/components/ui/required-legend';
 import type { LeaveFormState } from '../hooks/use-leave-form';
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png';
@@ -63,7 +64,12 @@ function ChosenFile({ name, onRemove }: { name: string; onRemove: () => void }) 
   );
 }
 
-function DropZone({ id, attachment }: { id: string } & Pick<AttachmentFieldProps, 'attachment'>) {
+interface DropZoneProps extends Pick<AttachmentFieldProps, 'attachment'> {
+  id: string;
+  required: boolean;
+}
+
+function DropZone({ id, attachment, required }: DropZoneProps) {
   const { name, choose, remove, error } = attachment;
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
@@ -79,6 +85,7 @@ function DropZone({ id, attachment }: { id: string } & Pick<AttachmentFieldProps
         type="file"
         accept={ACCEPT}
         className="sr-only"
+        aria-required={required ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         onChange={(event) => {
           choose(event.target.files?.[0] ?? null);
@@ -95,10 +102,13 @@ export function AttachmentField({ type, attachment, rule }: AttachmentFieldProps
   const id = useId();
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-label">
-        {t(rule.required ? 'attachmentRequired' : 'attachmentOptional')}
-      </label>
-      <DropZone id={id} attachment={attachment} />
+      <span className="flex">
+        <label htmlFor={id} className="text-label">
+          {t(rule.required ? 'attachmentRequired' : 'attachmentOptional')}
+        </label>
+        {rule.required ? <RequiredMark /> : null}
+      </span>
+      <DropZone id={id} attachment={attachment} required={rule.required} />
       {attachment.error ? (
         <span id={`${id}-error`} role="alert" className="text-caption text-danger">
           {t(`errors:${attachment.error}`)}

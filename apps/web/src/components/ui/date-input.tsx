@@ -1,49 +1,30 @@
-// Date field in DD/MM/YYYY order in both languages, left to right like the app's other numbers: three small lists
-// (day, month, year) that open like the app's other lists; typing digits jumps to a match and the arrow keys move.
-// Value is "YYYY-MM-DD" or ''.
-import type { IsoDate } from '@hrflow/shared';
+// The one date field: typed as DD/MM/YYYY in both languages, left to right like the app's other numbers, or picked
+// from the calendar its button opens. Value is "YYYY-MM-DD", or '' while the text is empty, unfinished or refused:
+// a date out of range is never swapped for another one, the field says what is allowed instead.
+import { DEFAULT_TIME_ZONE, isoDateInTimeZone, type IsoDate } from '@hrflow/shared';
 import { CalendarDays } from 'lucide-react';
-import { Select as RadixSelect } from 'radix-ui';
-import { useState } from 'react';
+import { Popover as RadixPopover } from 'radix-ui';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { weekdayName } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
-import {
-  clampDate,
-  daysInMonth,
-  joinDate,
-  splitDate,
-  yearChoices,
-  type DateParts,
-} from '@/lib/date-parts';
+import { clampDate } from '@/lib/date-parts';
+import { dateText, parseDateText, typeDate } from '@/lib/date-text';
+import { DateCalendar } from './date-calendar';
 import type { FieldControlProps } from './field';
 import { Icon } from './icon';
 import { controlClassName } from './input';
-import { LIST_OFFSET, listItemClassName, listPanelClassName } from './select';
+import { LIST_OFFSET, listPanelClassName } from './select';
 
-const YEARS_BACK = 60;
-const YEARS_AHEAD = 2;
 const BOX_CLASS =
-  'flex h-10 items-center gap-1.5 px-3 focus-within:border-primary focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring';
-const PART_CLASS =
-  'cursor-pointer rounded-sm border-0 bg-transparent p-0 min-h-6 min-w-6 text-center text-ui text-inherit tabular-nums outline-none focus-visible:bg-primary focus-visible:text-primary-fg data-placeholder:text-ink-muted disabled:cursor-not-allowed';
-/** A short list of numbers: narrow, centred, scrolling past about eight rows. */
-const LIST_CLASS = 'min-w-18 max-h-[min(288px,var(--radix-select-content-available-height))]';
-const ITEM_CLASS = cn(
-  listItemClassName,
-  'justify-center px-2.5 tabular-nums data-[state=checked]:bg-primary data-[state=checked]:text-primary-fg',
-);
-const pad = (value: number) => String(value).padStart(2, '0');
-const range = (from: number, to: number) =>
-  Array.from({ length: to - from + 1 }, (_, index) => from + index);
-const MONTHS = range(1, 12);
-
-type PartName = keyof DateParts;
+  '@container flex h-10 items-center gap-1.5 ps-3 focus-within:border-primary has-[input:focus]:outline-2 has-[input:focus]:outline-offset-1 has-[input:focus]:outline-ring';
+/** Wide enough for ten digits; the weekday takes what is left. */
+const INPUT_CLASS =
+  'h-full w-[11ch] min-w-0 shrink-0 border-0 bg-transparent p-0 text-ui text-inherit tabular-nums outline-none placeholder:text-ink-muted disabled:cursor-not-allowed rtl:text-right';
 
 /** Inside a Field it gets the Field's id and messages; alone (a filter) it is named by `label`. */
 export interface DateInputProps extends Partial<FieldControlProps> {
-  /** Names the three lists: "Hire date: day". */
   label: string;
   value: IsoDate;
   onChange: (value: IsoDate) => void;
@@ -51,187 +32,175 @@ export interface DateInputProps extends Partial<FieldControlProps> {
   max?: IsoDate;
   /** When given, a day off is named next to the weekday. */
   isWorkingDay?: (day: IsoDate) => boolean;
-  /** A holiday's name, shown next to the weekday and marked in the list of days. */
+  /** A holiday's name, shown next to the weekday and marked in the calendar. */
   holidayName?: (day: IsoDate) => string | undefined;
   disabled?: boolean;
 }
 
-interface PartProps {
-  id?: string;
-  name: PartName;
-  label: string;
-  value: number | null;
-  options: readonly number[];
-  text: (value: number) => string;
-  onPick: (name: PartName, value: number) => void;
-  disabled?: boolean;
-  /** Days that are holidays get a dot (and its name for screen readers). */
-  marked?: (option: number) => boolean;
-}
+type DateState = ReturnType<typeof useDateText>;
 
-function Part(props: PartProps) {
-  const { id, name, label, value, options, text, onPick, disabled, marked } = props;
-  const { t } = useTranslation();
-  return (
-    <RadixSelect.Root
-      value={value === null ? '' : String(value)}
-      disabled={disabled}
-      onValueChange={(picked) => {
-        if (picked) onPick(name, Number(picked));
-      }}
-    >
-      <RadixSelect.Trigger id={id} aria-label={label} className={PART_CLASS}>
-        <RadixSelect.Value placeholder={t(`date.empty.${name}`)}>
-          {value === null ? null : text(value)}
-        </RadixSelect.Value>
-      </RadixSelect.Trigger>
-      <RadixSelect.Portal>
-        <RadixSelect.Content
-          position="popper"
-          sideOffset={LIST_OFFSET}
-          collisionPadding={8}
-          className={cn(listPanelClassName, LIST_CLASS)}
-        >
-          <RadixSelect.Viewport className="p-1.5">
-            {options.map((option) => (
-              <RadixSelect.Item key={option} value={String(option)} className={ITEM_CLASS}>
-                <RadixSelect.ItemText>{text(option)}</RadixSelect.ItemText>
-                {marked?.(option) ? <HolidayDot /> : null}
-              </RadixSelect.Item>
-            ))}
-          </RadixSelect.Viewport>
-        </RadixSelect.Content>
-      </RadixSelect.Portal>
-    </RadixSelect.Root>
-  );
-}
-
-function HolidayDot() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <span aria-hidden="true" className="ms-1 size-1.5 flex-none rounded-full bg-warning" />
-      <span className="sr-only">{t('date.holiday')}</span>
-    </>
-  );
-}
-
-/** Keeps half-picked dates while the stored value stays the same, and follows outside changes. */
-function useParts(value: IsoDate) {
-  const [parts, setParts] = useState(() => splitDate(value));
-  const [shown, setShown] = useState(value);
-  if (value !== shown) {
-    setShown(value);
-    setParts(splitDate(value));
+/** Keeps the text being typed, and follows a value set from outside (a reset, the other end of a period). */
+function useDateText({ value, onChange, min, max }: DateInputProps) {
+  const [text, setText] = useState(() => dateText(value));
+  const [sent, setSent] = useState(value);
+  const [typing, setTyping] = useState(false);
+  if (value !== sent && !typing) {
+    setSent(value);
+    setText(dateText(value));
   }
-  return { parts, setParts, setShown };
+  const send = (next: IsoDate) => {
+    setSent(next);
+    if (next !== value) onChange(next);
+  };
+  const date = parseDateText(text);
+  const inRange = date !== '' && clampDate(date, min, max) === date;
+  return {
+    text,
+    date,
+    /** Said once the person has left the field, or as soon as a whole date is typed. */
+    problem: text === '' || inRange ? null : date ? 'range' : typing ? null : 'invalid',
+    type: (typed: string) => {
+      const next = typeDate(typed, text);
+      const day = parseDateText(next);
+      setText(next);
+      setTyping(true);
+      send(clampDate(day, min, max) === day ? day : '');
+    },
+    leave: () => {
+      setTyping(false);
+      if (date) setText(dateText(date));
+    },
+    pick: (day: IsoDate) => {
+      setTyping(false);
+      setText(dateText(day));
+      send(day);
+    },
+  } as const;
 }
 
-function DayNote({
-  day,
-  isWorkingDay,
-  holidayName,
-}: {
-  day: IsoDate;
-  isWorkingDay?: DateInputProps['isWorkingDay'];
-  holidayName?: DateInputProps['holidayName'];
-}) {
+/** "from 14/12/2026", "up to …" or both. */
+function useRangeText({ min, max }: Pick<DateInputProps, 'min' | 'max'>): string {
+  const { t } = useTranslation();
+  const from = `\u2066${dateText(min ?? '')}\u2069`;
+  const to = `\u2066${dateText(max ?? '')}\u2069`;
+  if (min && max) return t('date.between', { from, to });
+  return min ? t('date.notBefore', { from }) : t('date.notAfter', { to });
+}
+
+function DayNote({ day, ...props }: { day: IsoDate } & DateInputProps) {
+  const { isWorkingDay, holidayName } = props;
   const { t } = useTranslation();
   const { locale } = useLocale();
   if (!day) return null;
   const holiday = holidayName?.(day);
   const off = holiday !== undefined || (isWorkingDay ? !isWorkingDay(day) : false);
   return (
-    <span className={cn('ms-auto truncate text-caption', off ? 'text-warning' : 'text-ink-muted')}>
+    <span
+      className={cn(
+        'ms-auto hidden min-w-0 truncate text-caption @min-[200px]:block',
+        off ? 'text-warning' : 'text-ink-muted',
+      )}
+    >
       {weekdayName(day, locale)}
       {off ? ` · ${holiday ?? t('date.dayOff')}` : ''}
     </span>
   );
 }
 
-interface PartsProps {
-  id?: string;
-  label: string;
-  parts: DateParts;
-  years: readonly number[];
-  onPick: (name: PartName, value: number) => void;
-  disabled?: boolean;
-  holidayName?: DateInputProps['holidayName'];
+/** The calendar opens on the chosen day (or today), not on its first button. */
+function focusChosenDay(panel: EventTarget | null) {
+  if (panel instanceof HTMLElement)
+    panel.querySelector<HTMLElement>('[data-day][tabindex="0"]')?.focus();
 }
 
-/** "14/12/2026", left to right in both languages. */
-function Parts({ id, label, parts, years, onPick, disabled, holidayName }: PartsProps) {
+function CalendarButton({ props, state }: { props: DateInputProps; state: DateState }) {
+  const { label, disabled, min, max, isWorkingDay, holidayName } = props;
   const { t } = useTranslation();
-  const common = { onPick, disabled, text: pad };
-  const nameOf = (part: PartName) => `${label}: ${t(`date.${part}`)}`;
-  const days = range(1, daysInMonth(parts.year, parts.month));
-  const marked = (day: number) => {
-    const date = holidayName ? joinDate({ ...parts, day }) : '';
-    return date !== '' && holidayName?.(date) !== undefined;
-  };
+  const [open, setOpen] = useState(false);
   return (
-    <span dir="ltr" className="inline-flex items-center tabular-nums">
-      <Part
-        {...common}
-        id={id}
-        name="day"
-        label={nameOf('day')}
-        value={parts.day}
-        options={days}
-        marked={marked}
-      />
-      /
-      <Part {...common} name="month" label={nameOf('month')} value={parts.month} options={MONTHS} />
-      /
-      <Part
-        {...common}
-        name="year"
-        label={nameOf('year')}
-        value={parts.year}
-        options={years}
-        text={String}
-      />
-    </span>
+    <RadixPopover.Root open={open} onOpenChange={setOpen}>
+      <RadixPopover.Trigger
+        type="button"
+        disabled={disabled}
+        aria-label={t('date.open', { label })}
+        className="ms-auto grid h-full w-10 flex-none cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed [span+&]:ms-0"
+      >
+        <Icon icon={CalendarDays} />
+      </RadixPopover.Trigger>
+      <RadixPopover.Portal>
+        <RadixPopover.Content
+          align="end"
+          sideOffset={LIST_OFFSET}
+          collisionPadding={8}
+          aria-label={label}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            focusChosenDay(event.currentTarget);
+          }}
+          className={listPanelClassName}
+        >
+          <DateCalendar
+            value={state.date}
+            today={isoDateInTimeZone(new Date(), DEFAULT_TIME_ZONE)}
+            {...{ min, max, isWorkingDay, holidayName }}
+            onPick={(day) => {
+              state.pick(day);
+              setOpen(false);
+            }}
+          />
+        </RadixPopover.Content>
+      </RadixPopover.Portal>
+    </RadixPopover.Root>
   );
 }
 
 export function DateInput(props: DateInputProps) {
-  const { id, label, value, onChange, min, max, isWorkingDay, holidayName, disabled, ...aria } =
-    props;
-  const { parts, setParts, setShown } = useParts(value);
-  const thisYear = new Date().getFullYear();
-  const bounds = [thisYear - YEARS_BACK, thisYear + YEARS_AHEAD] as const;
-  const years = yearChoices({ min, max, value: parts }, ...bounds);
-  const pick = (name: PartName, picked: number) => {
-    const next = { ...parts, [name]: picked };
-    const day = joinDate(next);
-    if (!day) {
-      setParts(next);
-      return;
-    }
-    const kept = clampDate(day, min, max);
-    setParts(splitDate(kept));
-    setShown(kept);
-    onChange(kept);
-  };
+  const { id, label, disabled } = props;
+  const { t } = useTranslation();
+  const noteId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const state = useDateText(props);
+  const range = useRangeText(props);
+  const { problem } = state;
+  const invalid = problem !== null || props['aria-invalid'];
+  const described = [props['aria-describedby'], problem ? noteId : ''].filter(Boolean).join(' ');
   return (
-    <div
-      role="group"
-      aria-label={label}
-      {...aria}
-      className={cn(controlClassName, BOX_CLASS, disabled && 'opacity-60')}
-    >
-      <Parts
-        id={id}
-        label={label}
-        parts={parts}
-        years={years}
-        onPick={pick}
-        disabled={disabled}
-        holidayName={holidayName}
-      />
-      <DayNote day={joinDate(parts)} isWorkingDay={isWorkingDay} holidayName={holidayName} />
-      <Icon icon={CalendarDays} className="flex-none text-ink-muted" />
+    <div role="group" aria-label={label} className="grid gap-1.5">
+      <div
+        aria-invalid={invalid ? true : undefined}
+        className={cn(controlClassName, BOX_CLASS, disabled && 'opacity-60')}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) input.current?.focus();
+        }}
+      >
+        <input
+          ref={input}
+          id={id}
+          type="text"
+          dir="ltr"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder={t('date.placeholder')}
+          aria-label={id ? undefined : label}
+          aria-invalid={invalid ? true : undefined}
+          aria-required={props['aria-required']}
+          aria-describedby={described || undefined}
+          disabled={disabled}
+          value={state.text}
+          onChange={(event) => {
+            state.type(event.target.value);
+          }}
+          onBlur={state.leave}
+          className={INPUT_CLASS}
+        />
+        <DayNote {...props} day={state.date} />
+        <CalendarButton props={props} state={state} />
+      </div>
+      {problem ? (
+        <span id={noteId} role="alert" className="text-caption font-medium text-danger">
+          {problem === 'range' ? range : t('date.invalid')}
+        </span>
+      ) : null}
     </div>
   );
 }

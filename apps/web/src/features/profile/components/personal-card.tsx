@@ -7,6 +7,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { RequiredLegend } from '@/components/ui/required-legend';
 import { PhoneField } from '@/components/ui/phone-field';
 import { notify } from '@/components/ui/toast';
 import { fieldMessage } from '@/features/auth/field-message';
@@ -50,12 +51,13 @@ function PersonalFields({ form, messages }: Pick<PersonalForm, 'form' | 'message
     <div className="grid grid-cols-2 gap-4 max-phone:grid-cols-1">
       <Field
         label={t('nameAr')}
+        required
         help={needsArabicHint(form.watch('nameAr')) ? t('common:arabicNameHint') : undefined}
         error={fieldMessage(errors.nameAr, messages.nameAr)}
       >
         {(control) => <Input {...control} {...form.register('nameAr')} dir="rtl" />}
       </Field>
-      <Field label={t('nameEn')} error={fieldMessage(errors.nameEn, messages.nameEn)}>
+      <Field label={t('nameEn')} required error={fieldMessage(errors.nameEn, messages.nameEn)}>
         {(control) => <Input {...control} {...form.register('nameEn')} dir="ltr" />}
       </Field>
       <PhoneField control={form.control} name="phone" label={t('mobile')} />
@@ -71,6 +73,7 @@ export function PersonalCard({ profile }: { profile: Profile }) {
     <SettingsCard title={t('personal')}>
       <PictureField profile={profile} name={profile.name[locale]} />
       <form noValidate className="grid gap-4" onSubmit={(event) => void submit(event)}>
+        <RequiredLegend />
         <PersonalFields form={form} messages={messages} />
         <div className="flex justify-end">
           <Button type="submit" disabled={saving || !form.formState.isDirty}>

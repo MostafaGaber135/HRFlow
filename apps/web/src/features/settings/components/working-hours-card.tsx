@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { RequiredMark } from '@/components/ui/required-legend';
 import { TimePicker } from '@/components/ui/time-picker';
 import { ToggleChip } from '@/components/ui/toggle-chip';
 import { WEEKDAYS } from '@/lib/calendar-format';
@@ -28,7 +29,10 @@ function WorkingDays({ form }: { form: SettingsForm }) {
       name="workplace.workingWeekdays"
       render={({ field: { value = [], onChange } }) => (
         <div role="group" aria-label={t('workingDays')} className="grid gap-1.5">
-          <span className="text-label">{t('workingDays')}</span>
+          <span className="flex text-label">
+            {t('workingDays')}
+            <RequiredMark />
+          </span>
           <div className="flex flex-wrap gap-2">
             {WEEKDAYS[locale].map((name, weekday) => (
               <ToggleChip
@@ -70,7 +74,7 @@ function TimeField({ form, name, label, error }: TimeFieldProps) {
       control={form.control}
       name={name}
       render={({ field: { value = '', onChange } }) => (
-        <Field label={label} error={error}>
+        <Field label={label} required error={error}>
           {(control) => <TimePicker {...control} label={label} value={value} onChange={onChange} />}
         </Field>
       )}
@@ -99,6 +103,7 @@ export function WorkingHoursCard({ form }: { form: SettingsForm }) {
         />
         <Field
           label={t('gracePeriod')}
+          required
           help={t('gracePeriodHelp')}
           error={errors?.gracePeriodMinutes && t('numberRange', { max: MAX_GRACE_PERIOD_MINUTES })}
         >

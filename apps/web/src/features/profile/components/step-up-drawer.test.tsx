@@ -41,7 +41,7 @@ it('asks for a code with the password, then performs the change with the code on
   const perform = vi.fn(() => Promise.resolve());
   renderDrawer(perform);
   fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
-  expect(await screen.findByText('Enter your password.')).toBeInTheDocument();
+  expect(await screen.findByText('Enter your password')).toBeInTheDocument();
   expect(apiRequest).not.toHaveBeenCalled();
 
   fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my-pass' } });

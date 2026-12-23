@@ -83,7 +83,7 @@ function CountryPicker({
   return (
     <Combobox
       aria-label={`${t('countryCode')}: ${nameOf(country)} ${dialCode(country)}`}
-      className="w-28 shrink-0"
+      className="w-32 shrink-0"
       listClassName="min-w-72"
       value={country}
       disabled={disabled}
@@ -93,7 +93,7 @@ function CountryPicker({
       renderValue={() => (
         <>
           <CountryFlag country={country} />
-          <span dir="ltr" className="tabular-nums">
+          <span dir="ltr" className="shrink-0 tabular-nums">
             {dialCode(country)}
           </span>
         </>

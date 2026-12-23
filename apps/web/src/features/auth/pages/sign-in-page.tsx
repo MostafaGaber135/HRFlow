@@ -30,7 +30,7 @@ export function SignInPage({ redirect }: { redirect?: string }) {
       />
     );
   return (
-    <AuthLayout title={t('welcomeBack')} subtitle={t('signInSubtitle')}>
+    <AuthLayout title={t('welcomeBack')} subtitle={t('signInSubtitle')} hasRequired>
       <AuthTabs active="sign-in" />
       <SignInForm state={state} />
     </AuthLayout>

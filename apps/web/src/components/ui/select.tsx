@@ -40,6 +40,7 @@ interface SelectProps {
   'aria-label'?: string;
   'aria-invalid'?: true | undefined;
   'aria-describedby'?: string | undefined;
+  'aria-required'?: true | undefined;
   /** Shown in the open list when there is nothing to pick, e.g. "No departments yet" with an action. */
   empty?: ReactNode;
 }
@@ -52,6 +53,7 @@ function SelectTrigger({ props }: { props: SelectProps }) {
       aria-label={props['aria-label']}
       aria-invalid={props['aria-invalid']}
       aria-describedby={props['aria-describedby']}
+      aria-required={props['aria-required']}
       className={cn(
         controlClassName,
         'group flex h-10 cursor-pointer items-center justify-between gap-2 ps-3 pe-3 text-start',

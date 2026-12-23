@@ -1,11 +1,12 @@
 // Turns a stored user (with department and role) into the EmployeeRow the screen shows; the password hash
 // and login counters are never selected, so they cannot leak into a response.
-import { roleKeySchema, type EmployeeRow } from '@hrflow/shared';
+import { formatEmployeeNumber, roleKeySchema, type EmployeeRow } from '@hrflow/shared';
 
 const ISO_DATE_LENGTH = 10;
 
 export const EMPLOYEE_ROW_SELECT = {
   id: true,
+  employeeNumber: true,
   nameAr: true,
   nameEn: true,
   email: true,
@@ -23,6 +24,7 @@ export const EMPLOYEE_ROW_SELECT = {
 
 export interface StoredEmployee {
   id: string;
+  employeeNumber: number;
   nameAr: string;
   nameEn: string;
   email: string;
@@ -43,7 +45,7 @@ export type ManagedEmployee = EmployeeRow & { email: string };
 
 /** The same person for a viewer without pp.edit. */
 export function withoutContact(row: EmployeeRow): EmployeeRow {
-  return { ...row, email: null, phone: null };
+  return { ...row, email: null, phone: null, employeeNumber: null };
 }
 
 export function toEmployeeRow(user: StoredEmployee): ManagedEmployee {
@@ -52,6 +54,7 @@ export function toEmployeeRow(user: StoredEmployee): ManagedEmployee {
     name: { ar: user.nameAr, en: user.nameEn },
     email: user.email,
     phone: user.phone,
+    employeeNumber: formatEmployeeNumber(user.employeeNumber),
     manager: user.manager
       ? { id: user.manager.id, name: { ar: user.manager.nameAr, en: user.manager.nameEn } }
       : null,

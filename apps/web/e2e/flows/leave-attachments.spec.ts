@@ -75,7 +75,7 @@ test('a file that cannot be fetched says so and offers to try again', async ({ p
   );
   await page.goto(`/requests/${sampleRequestId('R-1052')}`);
   await page.getByRole('button', { name: `Open ${FILE}` }).click();
-  await expect(page.getByRole('alert')).toContainText("Couldn't open the file.");
+  await expect(page.getByRole('alert')).toContainText("Couldn't open the file");
   await expect(
     page.getByRole('button', { name: 'Try again' }).or(page.getByRole('button', { name: 'Retry' })),
   ).toBeVisible();

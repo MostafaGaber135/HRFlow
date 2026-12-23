@@ -53,8 +53,9 @@ export function withFrom({ to }: PickedPeriod, from: IsoDate): PickedPeriod {
   return { from, to: to && to >= from ? to : from };
 }
 
-/** A typed end: before the start, it becomes a one-day period on that day. */
+/** A typed end: before the start, it becomes a one-day period on that day. An unfinished one keeps the start. */
 export function withTo({ from }: PickedPeriod, to: IsoDate): PickedPeriod {
+  if (!to) return { from, to };
   return from && to >= from ? { from, to } : { from: to, to };
 }
 

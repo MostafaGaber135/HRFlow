@@ -1,5 +1,5 @@
 // Toasts from bundle.css `toast` rendered through Sonner: past-tense title, optional detail, close button.
-// Mount <Toaster /> once; call notify.success('Request submitted', 'Sent to Sara Ali for review.').
+// Mount <Toaster /> once; call notify.success('Request submitted', 'Sent to Sara Ali for review').
 import { Check, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast, Toaster as SonnerToaster } from 'sonner';

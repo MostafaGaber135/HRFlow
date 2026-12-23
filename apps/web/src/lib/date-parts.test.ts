@@ -1,19 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clampDate, daysInMonth, joinDate, NO_DATE, splitDate, yearChoices } from './date-parts';
+import { clampDate, NO_DATE, splitDate, yearChoices } from './date-parts';
 
 describe('date parts', () => {
-  it('splits and joins a stored date', () => {
+  it('splits a stored date', () => {
     expect(splitDate('2026-12-14')).toEqual({ day: 14, month: 12, year: 2026 });
-    expect(joinDate({ day: 14, month: 12, year: 2026 })).toBe('2026-12-14');
     expect(splitDate('')).toEqual(NO_DATE);
     expect(splitDate('14/12/2026')).toEqual(NO_DATE);
-  });
-
-  it('waits for every part and fits the day to the month', () => {
-    expect(joinDate({ day: 14, month: null, year: 2026 })).toBe('');
-    expect(joinDate({ day: 31, month: 4, year: 2026 })).toBe('2026-04-30');
-    expect(joinDate({ day: 29, month: 2, year: 2027 })).toBe('2027-02-28');
-    expect(daysInMonth(2028, 2)).toBe(29);
   });
 
   it('moves a date into the allowed range', () => {

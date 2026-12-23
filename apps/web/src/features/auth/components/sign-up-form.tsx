@@ -11,6 +11,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NewPasswordField } from '@/components/ui/new-password-field';
 import { PasswordStrength } from '@/components/ui/password-strength';
+import { RequiredMark } from '@/components/ui/required-legend';
 import { Select } from '@/components/ui/select';
 import { formatNumberRange } from '@/lib/bidi';
 import { fieldMessage } from '../field-message';
@@ -54,7 +55,6 @@ function PasswordAndTeamSize({ state }: { state: SignUpFormState }) {
         error={fieldMessage(errors.password, state.messages.password)}
         password={password}
         rulesId={rulesId}
-        placeholder="••••••••"
         {...state.form.register('password')}
       />
       <TeamSizeField state={state} />
@@ -97,6 +97,7 @@ function AcceptTerms({ state }: { state: SignUpFormState }) {
             <Checkbox
               id={checkboxId}
               checked={field.value}
+              aria-required
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : undefined}
               onCheckedChange={(checked) => {
@@ -111,6 +112,7 @@ function AcceptTerms({ state }: { state: SignUpFormState }) {
             i18nKey="acceptTerms"
             components={{ terms: <LegalLink to="/terms" />, privacy: <LegalLink to="/privacy" /> }}
           />
+          <RequiredMark />
         </span>
       </label>
       {error ? (
@@ -129,6 +131,7 @@ function WorkEmailField({ state }: { state: SignUpFormState }) {
     <Field
       className="gap-(--auth-label-gap)"
       label={t('workEmail')}
+      required
       error={fieldMessage(errors.email, state.messages.email)}
     >
       {(control) => (
@@ -153,6 +156,7 @@ function IdentityFields({ state }: { state: SignUpFormState }) {
       <Field
         className="gap-(--auth-label-gap)"
         label={t('companyName')}
+        required
         error={fieldMessage(errors.companyName, state.messages.companyName)}
       >
         {(control) => (
@@ -167,6 +171,7 @@ function IdentityFields({ state }: { state: SignUpFormState }) {
       <Field
         className="gap-(--auth-label-gap)"
         label={t('fullName')}
+        required
         error={fieldMessage(errors.fullName, state.messages.fullName)}
       >
         {(control) => (

@@ -33,21 +33,26 @@
   }
 }
 
-/* Up to 959px tall, a field's error sits on its label's row (label at the start, message at the end)
-   instead of adding a line under the control, so showing errors never pushes the form out of the viewport. */
+/* Up to 959px tall, an error of the sign-up form sits on its label's row (label at the start, message at the end)
+   instead of adding a line under the control, so showing errors never pushes the form out of the viewport. The
+   shorter forms have the room, so there every error stays under its field (BUG-A4). */
 @media (max-height: 959px) {
-  .auth-page [data-slot='field'] {
+  .auth-page [data-long-form] [data-slot='field'] {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 8px;
   }
-  .auth-page [data-slot='field'] > * {
+  .auth-page [data-long-form] [data-slot='field'] > * {
     grid-column: 1 / -1;
   }
-  .auth-page [data-slot='field'] > label {
+  .auth-page [data-long-form] [data-slot='field'] > [data-slot='field-head'] {
     grid-row: 1;
     grid-column: 1;
   }
-  .auth-page [data-slot='field'] > label ~ [data-slot='field-error'] {
+  .auth-page
+    [data-long-form]
+    [data-slot='field']
+    > [data-slot='field-head']
+    ~ [data-slot='field-error'] {
     grid-row: 1;
     grid-column: 2;
     align-self: center;
@@ -85,6 +90,14 @@
     --auth-tabs-gap: 18px;
     --auth-form-gap: 16px;
     --auth-label-gap: 6px;
+  }
+}
+
+/* Narrow and short: the title shares its row with "* Required", so it is a little smaller to stay on one line. */
+@media (max-width: 400px) and (max-height: 679px) {
+  .auth-page:has([data-long-form]) {
+    --auth-title-size: 18px;
+    --auth-title-leading: 24px;
   }
 }
 

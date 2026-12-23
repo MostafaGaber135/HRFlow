@@ -63,8 +63,8 @@ async function addWithoutDepartment(page: Page, person: Account): Promise<void> 
   const drawer = await openAddDrawer(page);
   // A refused submit says why, and nothing is sent.
   await drawer.getByRole('button', { name: 'Add and send invite' }).click();
-  await expect(page.getByText('Check the highlighted fields.')).toBeVisible();
-  await expect(drawer.getByText('Enter a name.')).toBeVisible();
+  await expect(page.getByText('Check the highlighted fields')).toBeVisible();
+  await expect(drawer.getByText('Enter a name')).toBeVisible();
   await fillPerson(page, 'منى إبراهيم', person.email);
   await expect(drawer.getByRole('combobox', { name: 'Department', exact: true })).toHaveText(
     'No department',

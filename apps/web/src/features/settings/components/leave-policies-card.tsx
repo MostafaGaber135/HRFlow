@@ -93,6 +93,7 @@ function PolicyNumber({
   return (
     <Field
       label={t(`policy.fields.${label}`)}
+      required
       help={`${t('policy.basis', { article: rule.article })} · ${t(atMost ? 'policy.legalLimit' : 'policy.legalMinimum', limit)}`}
       error={message}
     >

@@ -7,7 +7,7 @@ import { PasswordStrength } from './password-strength';
 
 type InputProps = Omit<
   ComponentProps<typeof PasswordInput>,
-  'id' | 'aria-invalid' | 'aria-describedby'
+  'id' | 'aria-invalid' | 'aria-describedby' | 'aria-required'
 >;
 
 interface NewPasswordFieldProps extends InputProps {
@@ -33,7 +33,7 @@ export function NewPasswordField({
   const rulesId = placedRulesId ?? ownRulesId;
   return (
     <div className="grid content-start gap-1.5">
-      <Field className={fieldClassName} label={label}>
+      <Field className={fieldClassName} label={label} required>
         {(control) => (
           <PasswordInput
             {...control}

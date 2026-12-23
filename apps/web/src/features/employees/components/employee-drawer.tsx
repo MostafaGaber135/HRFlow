@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/checkbox';
 import { Drawer } from '@/components/ui/drawer';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { RequiredLegend } from '@/components/ui/required-legend';
 import { PhoneField } from '@/components/ui/phone-field';
 import { Combobox } from '@/components/ui/combobox';
 import { Select } from '@/components/ui/select';
@@ -22,10 +23,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { fieldMessage } from '@/features/auth/field-message';
 import { useIsSelf } from '../hooks/use-is-self';
 import { initialValues, useEmployeeForm } from '../hooks/use-employee-form';
-import { CreateDepartment } from './create-department';
+import { CreateDepartment, useCreateDepartment } from './create-department';
 import { LineManagerField } from './line-manager-field';
 import { EmployeesError } from './employees-table';
 import { needsArabicHint } from '@/lib/arabic-name';
+import { Ltr } from '@/lib/bidi';
 import { DateInput } from '@/components/ui/date-input';
 import { useCan } from '@/features/authorization/can';
 import { LeaveAccountPanel } from './leave-account-panel';
@@ -147,6 +149,10 @@ function EmployeeForm({ defaults, employee, options, onDone }: EmployeeFormProps
   const { errors } = form.formState;
   return (
     <form id={FORM_ID} noValidate className="grid gap-4" onSubmit={(event) => void submit(event)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <RequiredLegend />
+        {employee?.employeeNumber ? <EmployeeNumber value={employee.employeeNumber} /> : null}
+      </div>
       <NameFields form={form} messages={messages} errors={errors} />
       <ContactFields
         form={form}
@@ -169,6 +175,19 @@ function EmployeeForm({ defaults, employee, options, onDone }: EmployeeFormProps
   );
 }
 
+/** Given by the database when the person was added; never changed. */
+function EmployeeNumber({ value }: { value: string }) {
+  const { t } = useTranslation('employees');
+  return (
+    <span className="text-body-sm text-ink-muted">
+      {t('employeeNumber')}:{' '}
+      <b className="text-ink">
+        <Ltr>{value}</Ltr>
+      </b>
+    </span>
+  );
+}
+
 type Form = ReturnType<typeof useEmployeeForm>['form'];
 type Messages = ReturnType<typeof useEmployeeForm>['messages'];
 
@@ -187,6 +206,7 @@ function NameFields({ form, messages, errors }: FieldGroupProps) {
     <>
       <Field
         label={t('nameAr')}
+        required
         help={needsArabicHint(form.watch('nameAr')) ? t('common:arabicNameHint') : undefined}
         error={fieldMessage(errors.nameAr, messages.nameAr)}
       >
@@ -220,6 +240,7 @@ function ContactFields({
     <>
       <Field
         label={t('email')}
+        required
         labelAction={onProfile ? <ProfileLink /> : undefined}
         help={locked}
         error={fieldMessage(errors.email, messages.email)}
@@ -287,6 +308,7 @@ function useDepartmentOptions(options: EmployeeFormOptions | undefined) {
 function DepartmentField({ form, messages, options }: OptionFieldsProps) {
   const { t } = useTranslation(['employees', 'common']);
   const choices = useDepartmentOptions(options);
+  const { allowed, create } = useCreateDepartment();
   return (
     <Controller
       control={form.control}
@@ -308,6 +330,16 @@ function DepartmentField({ form, messages, options }: OptionFieldsProps) {
                 searchLabel={t('common:searchDepartments')}
                 emptyText={choices.length ? t('common:noMatches') : t('common:noDepartments')}
                 emptyAction={<CreateDepartment onCreated={pick} />}
+                create={
+                  allowed
+                    ? {
+                        label: (name) => t('common:createNamedDepartment', { name }),
+                        onCreate: (name) => {
+                          create({ nameAr: name, nameEn: '' }, pick);
+                        },
+                      }
+                    : undefined
+                }
                 placeholder={t('common:noDepartment')}
                 options={choices}
               />
@@ -329,6 +361,7 @@ function RoleField({ form, messages, options, locked }: Lockable<OptionFieldsPro
       render={({ field, fieldState }) => (
         <Field
           label={t('role')}
+          required
           help={locked}
           error={fieldMessage(fieldState.error, messages.roleId)}
         >
@@ -404,7 +437,11 @@ function HireDateField({ form, messages }: FieldsProps) {
       control={form.control}
       name="joinedOn"
       render={({ field, fieldState }) => (
-        <Field label={t('hireDate')} error={fieldMessage(fieldState.error, messages.joinedOn)}>
+        <Field
+          label={t('hireDate')}
+          required
+          error={fieldMessage(fieldState.error, messages.joinedOn)}
+        >
           {(control) => (
             <DateInput
               {...control}

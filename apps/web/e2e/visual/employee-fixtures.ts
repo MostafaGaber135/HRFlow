@@ -2,6 +2,7 @@
 // API seed data), with ids chosen so each avatar gets the same colour the prototype gives that person.
 import {
   DEFAULT_DEPARTMENTS,
+  formatEmployeeNumber,
   type DepartmentRow,
   type EmployeeFormOptions,
   type EmployeeList,
@@ -70,7 +71,7 @@ function managerOf(key: string | null): EmployeeRow['manager'] {
   return manager ? { id: sampleEmployeeId(manager.key), name: manager.name } : null;
 }
 
-const SAMPLE_EMPLOYEES: EmployeeRow[] = EMPLOYEES.map((person) => {
+const SAMPLE_EMPLOYEES: EmployeeRow[] = EMPLOYEES.map((person, index) => {
   const role = SAMPLE_ROLES.find((candidate) => candidate.key === person.role) ?? SAMPLE_ROLES[0];
   if (!role) throw new Error('Sample roles are missing');
   return {
@@ -78,6 +79,7 @@ const SAMPLE_EMPLOYEES: EmployeeRow[] = EMPLOYEES.map((person) => {
     name: person.name,
     email: `${person.emailLocalPart}@${EMAIL_DOMAIN}`,
     phone: person.phone,
+    employeeNumber: formatEmployeeNumber(index + 1),
     department: {
       id: departmentId(person.department),
       name: DEFAULT_DEPARTMENTS[person.department] ?? person.name,

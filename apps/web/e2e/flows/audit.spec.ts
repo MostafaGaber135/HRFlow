@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AUDIT_ACTIONS, AUDIT_PAGE_SIZE, DEFAULT_ROLE_PERMISSIONS } from '@hrflow/shared';
 import { mockApi, sessionFor } from '../visual/screen-fixtures';
-import { listField, pick } from './pick';
+import { listField, pick, pickDate } from './pick';
 
 const LOG = 'Activity log';
 
@@ -64,11 +64,8 @@ test('BUG-F5 the filters and the pages are asked of the server', async ({ page }
 
 test('BUG-F5 the dates reach the server as calendar days', async ({ page }) => {
   await openAs(page, '/admin/audit');
-  const from = (part: string) => page.getByRole('combobox', { name: `From: ${part}` });
-  await pick(page, from('day'), '05');
-  await pick(page, from('month'), '12');
   const asked = askedOf(page, 'from=2026-12-05');
-  await pick(page, from('year'), '2026');
+  await pickDate(page, 'From', [5, 12, 2026]);
   await asked;
 });
 

@@ -2,6 +2,7 @@
 // brand hero, exactly one viewport tall with no scrolling (metrics in auth-page.css). Card content comes in as children.
 import type { ReactNode } from 'react';
 import { BrandMark } from '@/components/ui/brand-mark';
+import { RequiredLegend } from '@/components/ui/required-legend';
 import { LanguageSwitch } from '@/features/preferences/components/language-switch';
 import { ThemeToggle } from '@/features/preferences/components/theme-toggle';
 import '../auth-page.css';
@@ -27,10 +28,18 @@ interface AuthLayoutProps {
   subtitle?: string;
   /** For pages whose subtitle says what to do, not only what the product does. */
   keepSubtitle?: boolean;
+  /** The content is a form with required fields: the legend sits on the title's row, so it takes no height. */
+  hasRequired?: boolean;
   children: ReactNode;
 }
 
-export function AuthLayout({ title, subtitle, keepSubtitle = false, children }: AuthLayoutProps) {
+export function AuthLayout({
+  title,
+  subtitle,
+  keepSubtitle = false,
+  hasRequired = false,
+  children,
+}: AuthLayoutProps) {
   return (
     <div className="auth-page grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-surface max-wide:grid-cols-1">
       <main className="flex min-h-0 flex-col gap-(--auth-stack-gap) bg-bg px-(--auth-pad-x) py-(--auth-pad-y)">
@@ -39,9 +48,12 @@ export function AuthLayout({ title, subtitle, keepSubtitle = false, children }: 
           {/* The gap belongs to the block, so it stays when a short screen hides the subtitle. */}
           {title ? (
             <header className="mb-(--auth-subtitle-gap) grid gap-1.5">
-              <h1 className="m-0 text-(length:--auth-title-size) leading-(--auth-title-leading) font-bold">
-                {title}
-              </h1>
+              <div className="flex items-baseline justify-between gap-3">
+                <h1 className="m-0 text-(length:--auth-title-size) leading-(--auth-title-leading) font-bold">
+                  {title}
+                </h1>
+                {hasRequired ? <RequiredLegend className="flex-none" /> : null}
+              </div>
               <p data-compact-hide={keepSubtitle ? undefined : true} className="m-0 text-ink-muted">
                 {subtitle}
               </p>
