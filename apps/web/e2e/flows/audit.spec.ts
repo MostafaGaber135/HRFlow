@@ -1,7 +1,7 @@
 // BUG-F5 in the browser: the activity log opens from the menu, Company settings and an employee's sensitive details;
 // its filters and pages are asked of the server; people without audit.view get neither the page nor a link.
 import { expect, test, type Page } from '@playwright/test';
-import { AUDIT_ACTIONS, DEFAULT_ROLE_PERMISSIONS } from '@hrflow/shared';
+import { AUDIT_ACTIONS, AUDIT_PAGE_SIZE, DEFAULT_ROLE_PERMISSIONS } from '@hrflow/shared';
 import { mockApi, sessionFor } from '../visual/screen-fixtures';
 import { listField, pick } from './pick';
 
@@ -36,9 +36,11 @@ test('BUG-F5 the filters and the pages are asked of the server', async ({ page }
   const pager = page.getByRole('navigation', { name: 'Activity log pages' });
   await expect(pager).toContainText(new RegExp(`1–25\\W* of ${String(AUDIT_ACTIONS.length)}`));
   await expect(pager.getByRole('button', { name: 'Previous' })).toBeDisabled();
-  const second = askedOf(page, 'page=2');
-  await pager.getByRole('button', { name: 'Next' }).click();
-  await second;
+  for (let next = 2; next <= Math.ceil(AUDIT_ACTIONS.length / AUDIT_PAGE_SIZE); next += 1) {
+    const asked = askedOf(page, `page=${String(next)}`);
+    await pager.getByRole('button', { name: 'Next' }).click();
+    await asked;
+  }
   await expect(pager.getByRole('button', { name: 'Next' })).toBeDisabled();
 
   // A new filter starts at the first page and leaves only its own actions to choose from.

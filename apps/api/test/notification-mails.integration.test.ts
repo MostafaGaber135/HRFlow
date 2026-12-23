@@ -7,6 +7,7 @@ import { MonthlyReportJob } from '../src/jobs/monthly-report.job.js';
 import { runWithRequestContext } from '../src/tenancy/request-context.js';
 import {
   addPerson,
+  backdateCompany,
   createTestApp,
   mailTo,
   signUpCompany,
@@ -85,8 +86,7 @@ describe('leave mails', () => {
 
 it('sends the monthly report mail to its readers only', async () => {
   const { id: companyId } = company.session.user.company;
-  const created = new Date('2026-10-01T08:00:00Z');
-  await testApp.prisma.company.update({ where: { id: companyId }, data: { createdAt: created } });
+  await backdateCompany(testApp, company);
   await runWithRequestContext({ companyId }, () => testApp.app.get(MonthlyReportJob).run());
   const mail = await mailTo(testApp, company.email, /\/reports/);
   expect(mail.html).toContain('dir="rtl"');

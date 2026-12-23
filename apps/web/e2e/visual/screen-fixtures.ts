@@ -110,6 +110,7 @@ function json(route: Route, status: number, body: unknown) {
 /** Variations of the demo morning: Ahmed already checked in (screen 04), and the team table's states. */
 export interface MockScenario {
   checkedIn?: boolean;
+  dayOff?: 'weekend';
   team?: 'data' | 'loading' | 'empty' | 'error';
   notifications?: 'data' | 'empty';
   /** The signed-in person has a picture. */
@@ -120,7 +121,9 @@ export interface MockScenario {
 
 function attendanceResponse(route: Route, path: string, role: RoleKey, scenario: MockScenario) {
   const checkedIn = scenario.checkedIn ?? false;
-  if (path === '/api/attendance/today') return json(route, 200, todayAttendance(checkedIn));
+  const dayOff = scenario.dayOff ?? null;
+  if (path === '/api/attendance/today')
+    return json(route, 200, { ...todayAttendance(checkedIn), dayOff });
   if (path === '/api/attendance/month') {
     const month = new URL(route.request().url()).searchParams.get('month') ?? '2026-12';
     return json(route, 200, ahmedMonth(month, checkedIn));

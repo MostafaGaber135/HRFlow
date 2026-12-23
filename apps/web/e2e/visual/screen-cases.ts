@@ -102,7 +102,8 @@ export const SCREENS: readonly ScreenCase[] = [
     screen: '04-CheckoutConfirm',
     path: '/home',
     role: 'employee',
-    scenario: { checkedIn: true },
+    // The design's plain dialog: a check-out on a day off is never early (at 08:52 on a working day it would be).
+    scenario: { checkedIn: true, dayOff: 'weekend' },
     fill: openCheckout,
   },
   { screen: '05-LeaveRequest', path: '/leave/new', role: 'employee', fill: waitForCalendar },
