@@ -101,6 +101,78 @@ test('places the office from a precise position only', async ({ page, context })
   expect(saves[0]?.workplace?.office).toEqual(NEW_OFFICE);
 });
 
+test('BUG-G1 places the office by typing or pasting coordinates and by clicking the map', async ({
+  page,
+}) => {
+  const saves = await openSettings(page);
+  const [latitude, longitude] = [page.getByLabel('Latitude'), page.getByLabel('Longitude')];
+  await latitude.fill('91');
+  await save(page);
+  await expect(page.getByText('Enter a number from -90 to 90')).toBeVisible();
+  expect(saves).toHaveLength(0);
+  await latitude.fill('30.0444, 31.2357');
+  await expect(longitude).toHaveValue('31.2357');
+  await expect(page.getByText('30.0444° N, 31.2357° E')).toBeVisible();
+  await expect(page.getByText('Enter a number from -90 to 90')).toBeHidden();
+  const map = page.getByRole('region', { name: 'Office location map' });
+  await map.click({ position: { x: 60, y: 60 } });
+  // Up and to the left of the middle: north-west of the place that was typed.
+  await expect(latitude).not.toHaveValue('30.0444');
+  expect(Number(await latitude.inputValue())).toBeGreaterThan(30.0444);
+  expect(Number(await longitude.inputValue())).toBeLessThan(31.2357);
+  await save(page);
+  await expect(page.getByText('Settings saved')).toBeVisible();
+  expect(saves[0]?.workplace?.office?.latitude).toBe(Number(await latitude.inputValue()));
+});
+
+test('BUG-G1 the office restriction can be switched off', async ({ page }) => {
+  const saves = await openSettings(page);
+  await page.getByRole('switch', { name: 'Check in only near the office' }).click();
+  await expect(page.getByText(/check in from anywhere/)).toBeVisible();
+  await save(page);
+  await expect(page.getByText('Settings saved')).toBeVisible();
+  expect(saves[0]?.workplace).toMatchObject({ officeRestricted: false });
+});
+
+test('BUG-G2 unsaved changes are kept until the person agrees to leave', async ({ page }) => {
+  await openSettings(page);
+  await page.getByRole('link', { name: 'Employees' }).first().click();
+  await expect(page).toHaveURL(/\/admin\/employees$/);
+  await page.getByRole('link', { name: 'Company settings' }).first().click();
+  await page.getByLabel('Address').fill('Maadi');
+  const question = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+  await page.goBack();
+  await expect(question).toBeVisible();
+  await question.getByRole('button', { name: 'Stay on this page' }).click();
+  await expect(page).toHaveURL(/\/admin\/settings$/);
+  await expect(page.getByLabel('Address')).toHaveValue('Maadi');
+  await page.getByRole('link', { name: 'Employees' }).first().click();
+  await question.getByRole('button', { name: 'Leave', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/employees$/);
+});
+
+test('BUG-G2 a department or a holiday being typed is protected too, a saved form is not', async ({
+  page,
+}) => {
+  await openSettings(page);
+  const question = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+  const employees = page.getByRole('link', { name: 'Employees' }).first();
+  for (const field of [
+    page.getByLabel('Name in Arabic').first(),
+    page.getByLabel('Arabic name', { exact: true }),
+  ]) {
+    await field.fill('تجربة');
+    await employees.click();
+    await question.getByRole('button', { name: 'Stay on this page' }).click();
+    await field.fill('');
+  }
+  await page.getByLabel('Address').fill('Maadi');
+  await save(page);
+  await expect(page.getByText('Settings saved')).toBeVisible();
+  await employees.click();
+  await expect(page).toHaveURL(/\/admin\/employees$/);
+});
+
 test('refuses a leave policy below the legal minimum and names the article', async ({ page }) => {
   const saves = await openSettings(page);
   await expect(page.getByText(/^Based on Egyptian Labour Law.*pending legal review/)).toBeVisible();

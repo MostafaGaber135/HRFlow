@@ -113,6 +113,29 @@ describe('who may use attendance', () => {
 });
 
 describe('check-in', () => {
+  it('BUG-G1 with the restriction off, needs no location and stores none', async () => {
+    at(MONDAY_0852);
+    const id = companyB.session.user.company.id;
+    const office = { officeLatitude: OFFICE.latitude, officeLongitude: OFFICE.longitude };
+    await testApp.prisma.company.update({ where: { id }, data: office });
+    const [first, second] = [
+      await person(companyB, 'employee'),
+      await person(companyB, 'employee'),
+    ];
+    const refused = await checkIn(first.token, {}).expect(422);
+    expect(refused.body).toMatchObject({ code: 'LOCATION_INACCURATE' });
+    await checkIn(first.token, ACROSS_TOWN).expect(422);
+    await testApp.prisma.company.update({ where: { id }, data: { officeRestricted: false } });
+    await checkIn(first.token, {}).expect(200);
+    await checkIn(second.token, ACROSS_TOWN).expect(200);
+    const rows = await testApp.prisma.attendance.findMany({
+      where: { userId: { in: [first.id, second.id] } },
+      select: { checkInLatitude: true, checkInLongitude: true, checkInDistanceMeters: true },
+    });
+    const nothing = { checkInLatitude: null, checkInLongitude: null, checkInDistanceMeters: null };
+    expect(rows).toEqual([nothing, nothing]);
+  });
+
   it('rejects a bad body, an imprecise fix and a point outside the zone', async () => {
     at(MONDAY_0852);
     await checkIn(ahmed.token, { ...AT_DESK, latitude: 200 }).expect(400);

@@ -20,7 +20,7 @@ import { LateBars } from '../components/late-bars';
 import { ReportFiltersCard, type ReportView } from '../components/report-filters';
 import { LateTable, TrendTable } from '../components/report-tables';
 import { TrendChart } from '../components/trend-chart';
-import { UpcomingHolidaysCard } from '../components/upcoming-holidays-card';
+import { UpcomingHolidaysCard } from '@/features/holidays/components/upcoming-holidays-card';
 
 const NO_VALUE = '—';
 const percent = (rate: number | null) => (rate === null ? NO_VALUE : `${String(rate)}%`);

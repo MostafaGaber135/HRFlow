@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AvatarPictures } from '@/components/ui/avatar-pictures';
 import { loadPicture, usePictureVersions } from '@/features/profile/api/profile-api';
+import { UnsavedChangesGuard } from '@/features/unsaved-changes/unsaved-changes-guard';
 import { useSidebarCollapsed } from '../hooks/use-sidebar-collapsed';
 import { labelForPathname, PROFILE_PATH, REQUEST_DETAIL_PATH } from '../navigation';
 import { AppSidebar } from './app-sidebar';
@@ -36,6 +37,7 @@ export function AppShell() {
   const title = usePageTitle();
   return (
     <CompanyPictures>
+      <UnsavedChangesGuard />
       <div className="relative flex h-dvh overflow-clip">
         <AppSidebar collapsed={collapsed} />
         <div className="flex min-w-0 flex-1 flex-col">

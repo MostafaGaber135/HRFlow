@@ -56,7 +56,7 @@ export function useSignOut() {
       clearSession();
       announceSession(null);
       queryClient.clear();
-      void navigate({ to: '/login' });
+      void navigate({ to: '/login', ignoreBlocker: true });
     },
   });
 }

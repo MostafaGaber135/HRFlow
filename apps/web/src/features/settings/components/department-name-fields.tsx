@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useUnsavedChanges } from '@/features/unsaved-changes/use-unsaved-changes';
 import { cn } from '@/lib/cn';
 
 interface DepartmentNameFieldsProps {
@@ -16,6 +17,8 @@ interface DepartmentNameFieldsProps {
   /** Side by side in a settings row; stacked in a narrow list. */
   inline?: boolean;
 }
+
+const NO_NAMES: DepartmentInput = { nameAr: '', nameEn: '' };
 
 interface NameActionsProps {
   saveLabel: string;
@@ -41,10 +44,11 @@ function NameActions({ saveLabel, disabled, onSave, onCancel }: NameActionsProps
 }
 
 export function DepartmentNameFields(props: DepartmentNameFieldsProps) {
-  const { initial, saveLabel, pending, onSave, onCancel, inline } = props;
+  const { initial = NO_NAMES, saveLabel, pending, onSave, onCancel, inline } = props;
   const { t } = useTranslation(['common', 'settings']);
-  const [names, setNames] = useState<DepartmentInput>(initial ?? { nameAr: '', nameEn: '' });
+  const [names, setNames] = useState(initial);
   const valid = departmentInputSchema.safeParse(names).success;
+  useUnsavedChanges(names.nameAr !== initial.nameAr || names.nameEn !== initial.nameEn);
   const set = (key: keyof DepartmentInput) => (event: { target: { value: string } }) => {
     setNames((now) => ({ ...now, [key]: event.target.value }));
   };

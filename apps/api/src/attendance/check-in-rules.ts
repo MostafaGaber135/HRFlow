@@ -3,21 +3,25 @@
 import {
   MAX_LOCATION_ACCURACY_METERS,
   distanceMeters,
+  locationFixSchema,
   type CheckInInput,
+  type LocationFix,
   type OfficeZone,
 } from '@hrflow/shared';
 import { ApiException } from '../common/api-exception.js';
 
 export interface LocationCheck {
-  /** null when the company has not placed its office, so the zone is not enforced. */
+  /** Both are null while the zone is not enforced (no office, or its restriction is off): nothing is stored then. */
+  fix: LocationFix | null;
   distanceMeters: number | null;
 }
 
 export function checkLocation(input: CheckInInput, office: OfficeZone | null): LocationCheck {
-  if (!office) return { distanceMeters: null };
-  if (input.accuracyMeters > MAX_LOCATION_ACCURACY_METERS)
+  if (!office) return { fix: null, distanceMeters: null };
+  const { data: fix } = locationFixSchema.safeParse(input);
+  if (!fix || fix.accuracyMeters > MAX_LOCATION_ACCURACY_METERS)
     throw new ApiException('LOCATION_INACCURATE');
-  const distance = distanceMeters(input, office);
+  const distance = distanceMeters(fix, office);
   if (distance > office.radiusMeters) throw new ApiException('OUTSIDE_OFFICE_ZONE');
-  return { distanceMeters: distance };
+  return { fix, distanceMeters: distance };
 }

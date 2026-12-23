@@ -32,6 +32,7 @@ const WORKPLACE_SELECT = {
   officeLatitude: true,
   officeLongitude: true,
   geofenceRadiusMeters: true,
+  officeRestricted: true,
 } as const;
 
 async function readWorkplace(db: TenantTransaction): Promise<WorkplaceSettings> {
@@ -43,6 +44,7 @@ async function readWorkplace(db: TenantTransaction): Promise<WorkplaceSettings> 
     workEnd: company.workEnd,
     gracePeriodMinutes: company.gracePeriodMinutes,
     address: { ar: company.addressAr ?? '', en: company.addressEn ?? '' },
+    officeRestricted: company.officeRestricted,
     office:
       latitude && longitude
         ? { latitude: latitude.toNumber(), longitude: longitude.toNumber() }
@@ -110,6 +112,7 @@ export class CompanySettingsService {
         officeLatitude: next.office?.latitude ?? null,
         officeLongitude: next.office?.longitude ?? null,
         geofenceRadiusMeters: next.radiusMeters,
+        officeRestricted: next.officeRestricted,
       },
     });
     await this.audit(tx, actor, 'company.workplace_updated', before, next);

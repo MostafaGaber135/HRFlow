@@ -20,9 +20,14 @@ export const geoPointSchema = z.object({
 });
 export type GeoPoint = z.infer<typeof geoPointSchema>;
 
-/** What the browser reports at check-in. The server re-checks the distance and never takes a time from it. */
-export const checkInInputSchema = geoPointSchema.extend({
+/** Where the browser says the person is; needed only while check-in is limited to the office. */
+export const locationFixSchema = geoPointSchema.extend({
   accuracyMeters: z.number().positive().max(100_000),
+});
+export type LocationFix = z.infer<typeof locationFixSchema>;
+
+/** What the browser reports at check-in. The server re-checks the distance and never takes a time from it. */
+export const checkInInputSchema = locationFixSchema.partial().extend({
   /** The person knows today is a day off; without it the server refuses such a check-in (DAY_OFF_CONFIRMATION). */
   confirmDayOff: z.boolean().default(false),
 });
@@ -85,7 +90,7 @@ export const todayAttendanceSchema = z.object({
   dailyTargetMinutes: z.number().int().positive(),
   /** Why today is not a working day; checking in then needs a confirmation. */
   dayOff: z.enum(['weekend', 'holiday']).nullable(),
-  /** null when the company has not placed its office yet: check-in is then not limited by location. */
+  /** null when the office is not placed or its restriction is off: check-in is then not limited by location. */
   office: officeZoneSchema.nullable(),
   record: attendanceRecordSchema.nullable(),
 });

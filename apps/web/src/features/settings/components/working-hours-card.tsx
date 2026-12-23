@@ -12,6 +12,12 @@ import { cn } from '@/lib/cn';
 import type { SettingsForm } from '../hooks/use-settings-form';
 import { SettingsCard } from './settings-card';
 
+/** In order, so a day switched off and on again is not a change. */
+const withDay = (days: readonly number[], weekday: number, on: boolean) =>
+  on
+    ? [...days, weekday].sort((first, second) => first - second)
+    : days.filter((chosen) => chosen !== weekday);
+
 function WorkingDays({ form }: { form: SettingsForm }) {
   const { t } = useTranslation('settings');
   const { locale } = useLocale();
@@ -29,9 +35,7 @@ function WorkingDays({ form }: { form: SettingsForm }) {
                 key={name}
                 pressed={value.includes(weekday)}
                 onPressedChange={(pressed) => {
-                  onChange(
-                    pressed ? [...value, weekday] : value.filter((chosen) => chosen !== weekday),
-                  );
+                  onChange(withDay(value, weekday, pressed));
                 }}
               >
                 {name}

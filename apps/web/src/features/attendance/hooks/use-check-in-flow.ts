@@ -1,6 +1,6 @@
 // Ties Home's check-in card together: what the button shows and does, the hint under it, the
 // confirmations (a day off, an early check-out) and the toasts. The browser location is only sent; the server decides inside/outside.
-import { type TodayAttendance, workedMinutes } from '@hrflow/shared';
+import { type LocationFix, type TodayAttendance, workedMinutes } from '@hrflow/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -11,7 +11,7 @@ import { formatDuration } from '@/lib/calendar-format';
 import { formatTime } from '@/lib/format';
 import { useCheckIn, useCheckOut } from '../api/attendance-api';
 import { dayState, isBeforeWorkEnd } from './home-display';
-import { useOfficeLocation, type LocationFix, type OfficeLocation } from './use-office-location';
+import { useOfficeLocation, type OfficeLocation } from './use-office-location';
 
 const KNOWN_ERRORS = [
   'OUTSIDE_OFFICE_ZONE',
@@ -30,15 +30,14 @@ function knownError(error: Error): KnownError | 'GENERIC' {
 
 type HintKey = 'locationDenied' | 'locationUnavailable' | 'moveCloser';
 
-function canCheckIn(today: TodayAttendance, location: OfficeLocation): boolean {
-  if (location.state !== 'located') return false;
-  return today.office === null || location.inside;
+function canCheckIn(location: OfficeLocation): boolean {
+  return location.state === 'notNeeded' || (location.state === 'located' && location.inside);
 }
 
-function hintKey(today: TodayAttendance, location: OfficeLocation): HintKey | undefined {
+function hintKey(location: OfficeLocation): HintKey | undefined {
   if (location.state === 'denied') return 'locationDenied';
   if (location.state === 'unavailable') return 'locationUnavailable';
-  if (location.state === 'located' && today.office && !location.inside) return 'moveCloser';
+  if (location.state === 'located' && !location.inside) return 'moveCloser';
   return undefined;
 }
 
@@ -83,7 +82,7 @@ function useCheckInActions(today: TodayAttendance, ask: (question: AttendanceQue
   };
   return {
     busy: checkIn.isPending || checkOut.isPending,
-    checkIn: (fix: LocationFix, confirmDayOff: boolean) => {
+    checkIn: (fix: LocationFix | undefined, confirmDayOff: boolean) => {
       checkIn.mutate({ ...fix, confirmDayOff }, { onSuccess: toasts.checkedIn, onError });
     },
     checkOut: (confirmEarly: boolean) => {
@@ -97,7 +96,7 @@ function useConfirmedAttendance(today: TodayAttendance, location: OfficeLocation
   const [question, setQuestion] = useState<AttendanceQuestion>();
   const actions = useCheckInActions(today, setQuestion);
   const checkIn = (confirmDayOff: boolean) => {
-    if (location.state === 'located') actions.checkIn(location.fix, confirmDayOff);
+    actions.checkIn(location.state === 'located' ? location.fix : undefined, confirmDayOff);
   };
   const onClick = () => {
     if (dayState(today.record) !== 'out')
@@ -131,8 +130,8 @@ export function useCheckInFlow(today: TodayAttendance, now: Date | undefined) {
     worked,
     checkInAt,
     checkOutAt,
-    hint: state === 'out' ? hintKey(today, location) : undefined,
-    button: { ...buttonFor(state, canCheckIn(today, location), t), busy, onClick },
+    hint: state === 'out' ? hintKey(location) : undefined,
+    button: { ...buttonFor(state, canCheckIn(location), t), busy, onClick },
     confirm,
   };
 }

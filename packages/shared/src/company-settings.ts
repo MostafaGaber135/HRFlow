@@ -28,6 +28,8 @@ const workplaceShape = z.object({
   workEnd: clockTimeSchema,
   gracePeriodMinutes: z.number().int().min(0).max(MAX_GRACE_PERIOD_MINUTES),
   address: z.object({ ar: addressSchema, en: addressSchema }),
+  /** Off: people check in from anywhere, and their location is neither asked for nor stored. */
+  officeRestricted: z.boolean(),
   /** Null until the office is placed; check-in is then not limited by location. */
   office: geoPointSchema.nullable(),
   radiusMeters: z
