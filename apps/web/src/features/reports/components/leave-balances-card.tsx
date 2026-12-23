@@ -3,7 +3,6 @@
 // only" switch and an Excel download (rp.export). Figures are based on Law 14/2025 and pending legal review.
 import { NO_DEPARTMENT, type LeaveBalanceReport, type LeaveBalanceReportRow } from '@hrflow/shared';
 import { ArrowDownToLine, CalendarCheck } from 'lucide-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { DayCount } from '@/components/hr/day-count';
@@ -124,7 +123,7 @@ function BalanceFilters({
   const { t } = useTranslation('reports');
   const canExport = useCanOpenReport('leaveBalancesExport');
   return (
-    <div className="flex flex-wrap items-end gap-3 px-5 pb-3.5 max-phone:px-4">
+    <div className="flex flex-wrap items-end gap-3 px-5 py-3.5 max-phone:px-4">
       <DepartmentFilter filters={filters} departments={departments} onChange={onChange} />
       <label className="flex h-10 items-center gap-2 text-body-sm">
         <Switch
@@ -215,7 +214,8 @@ function BalanceSummary({ report }: { report: LeaveBalanceReport }) {
   const { totals, settleWithinYears } = report;
   return (
     <p className="px-5 pb-3.5 text-caption text-ink-muted max-phone:px-4">
-      {t('balanceTotals', { count: totals.people, days: totals.availableDays })}{' '}
+      {t('balanceTotals', { count: totals.people, days: totals.availableDays })}
+      {' · '}
       {t('balanceToSettle', {
         count: totals.toSettlePeople,
         days: totals.toSettleDays,
@@ -251,12 +251,18 @@ function BalanceBody({
   );
 }
 
-export function LeaveBalancesCard() {
+export const ALL_BALANCES: LeaveBalanceFilters = {
+  departmentId: ALL_DEPARTMENTS,
+  toSettleOnly: false,
+};
+
+interface LeaveBalancesCardProps {
+  filters: LeaveBalanceFilters;
+  onChange: (filters: LeaveBalanceFilters) => void;
+}
+
+export function LeaveBalancesCard({ filters, onChange }: LeaveBalancesCardProps) {
   const { t } = useTranslation('reports');
-  const [filters, setFilters] = useState<LeaveBalanceFilters>({
-    departmentId: ALL_DEPARTMENTS,
-    toSettleOnly: false,
-  });
   const report = useLeaveBalanceReport(filters);
   return (
     <Card>
@@ -271,7 +277,7 @@ export function LeaveBalancesCard() {
         departments={report.data?.departments ?? []}
         year={report.data?.year}
         onChange={(change) => {
-          setFilters((current) => ({ ...current, ...change }));
+          onChange({ ...filters, ...change });
         }}
       />
       <BalanceBody query={report} filters={filters} />

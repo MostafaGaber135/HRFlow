@@ -19,11 +19,17 @@ const PASSWORD_PAGES: readonly ScreenCase[] = [
   { screen: 'NotFound', path: '/no-such-page' },
 ];
 
+const openTab = (index: number) => async (page: Page) => {
+  await page.getByRole('tab').nth(index).click();
+};
+
 /** Screens added after the design, with no reference picture to compare against. */
 const LATER_PAGES: readonly ScreenCase[] = [
   { screen: 'MyBalances', path: '/leave/balances', role: 'employee' },
   { screen: 'ActivityLog', path: '/admin/audit', role: 'admin' },
   { screen: 'ManagerReports', path: '/reports', role: 'manager' },
+  { screen: 'ReportsBalances', path: '/reports', role: 'admin', fill: openTab(1) },
+  { screen: 'ReportsHolidays', path: '/reports', role: 'admin', fill: openTab(2) },
 ];
 
 /** The account button is named after the person; the initials drawn on it are a picture, not a text label. */

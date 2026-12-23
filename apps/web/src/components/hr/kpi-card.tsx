@@ -46,7 +46,9 @@ export function KpiCard({ tone, icon, label, value, caption }: KpiCardProps) {
 
 export function KpiGrid({ children }: { children: ReactNode }) {
   return (
-    <div className="grid grid-cols-4 gap-5 max-wide:grid-cols-2 max-phone:gap-2.5">{children}</div>
+    <div className="grid auto-rows-fr grid-cols-4 gap-5 max-wide:grid-cols-2 max-phone:gap-2.5">
+      {children}
+    </div>
   );
 }
 

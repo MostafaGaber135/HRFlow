@@ -14,12 +14,12 @@ export function LateBars({ rows }: { rows: AttendanceReport['lateByDepartment'] 
       {rows.map(({ department, count }) => (
         <li
           key={department?.id ?? 'none'}
-          className="grid grid-cols-[120px_1fr_28px] items-center gap-2.5 text-ui-sm max-phone:grid-cols-[80px_1fr_24px]"
+          className="grid grid-cols-[180px_1fr_28px] items-center gap-2.5 text-ui-sm max-phone:grid-cols-[80px_1fr_24px]"
         >
           <span>{department?.name[locale] ?? t('noDepartment')}</span>
           <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-muted">
             <i
-              className="block h-full rounded-full bg-warning"
+              className="block h-full rounded-full bg-primary"
               style={{ width: `${String(Math.round((count / highest) * FULL_WIDTH_PERCENT))}%` }}
             />
           </span>

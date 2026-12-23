@@ -158,7 +158,7 @@ export function AttendanceCalendar({ month, data, onMonthChange }: AttendanceCal
   const { t } = useTranslation('attendance');
   const days = data?.month === month ? data.days : [];
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader>
         <CardTitle className="text-card-title">{t('monthlyAttendance')}</CardTitle>
         <MonthNav month={month} onMonthChange={onMonthChange} />

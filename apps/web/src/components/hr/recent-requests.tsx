@@ -46,7 +46,7 @@ function RequestRow({ request }: { request: RecentRequest }) {
 export function RecentRequests({ requests }: { requests: readonly RecentRequest[] }) {
   const { t } = useTranslation('attendance');
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader>
         <CardTitle className="text-card-title">{t('recentRequests')}</CardTitle>
         <Link

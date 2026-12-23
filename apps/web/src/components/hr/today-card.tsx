@@ -42,7 +42,7 @@ function Row({ label, value }: { label: string; value: string }) {
 export function TodayCard(props: TodayCardProps) {
   const { t } = useTranslation('attendance');
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader>
         <CardTitle className="text-card-title">{t('todayTitle')}</CardTitle>
         {props.badge}

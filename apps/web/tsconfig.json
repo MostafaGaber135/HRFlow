@@ -16,6 +16,7 @@
     "vite.config.ts",
     "vitest.setup.ts",
     "flags-plugin.ts",
+    "pdfjs-plugin.ts",
     "playwright.config.ts",
     "playwright.real.config.ts",
     "security-headers.ts",

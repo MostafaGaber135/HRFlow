@@ -46,7 +46,7 @@ export function useSidebar() {
 export function SidebarBrand({ name, subtitle, className }: SidebarBrandProps) {
   const { collapsed } = useContext(SidebarContext);
   return (
-    <div className={cn('flex items-center gap-2.5 px-2 pt-1 pb-3', className)}>
+    <div className={cn('flex items-center gap-2.5 px-2 pt-1 pb-4 short:pb-3', className)}>
       <BrandMark />
       {collapsed ? null : (
         <div className="grid min-w-0 leading-[1.2]">
@@ -90,7 +90,11 @@ export function SidebarUser({ name, roleName, seed }: SidebarUserProps) {
 export function NavLabel({ children }: { children: ReactNode }) {
   const { collapsed } = useContext(SidebarContext);
   if (collapsed) return null;
-  return <div className="px-3 pt-3 pb-1 text-caption font-semibold text-ink-muted">{children}</div>;
+  return (
+    <div className="px-3 pt-4 pb-1.5 short:pt-3 short:pb-1 text-caption font-semibold text-ink-muted">
+      {children}
+    </div>
+  );
 }
 
 interface NavItemProps {

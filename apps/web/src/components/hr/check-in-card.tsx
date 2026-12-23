@@ -44,7 +44,7 @@ export function CheckInCard({
 }: CheckInCardProps) {
   const { t } = useTranslation('attendance');
   return (
-    <Card className="grid min-h-61.5 grid-cols-[1fr_auto] items-center gap-6 p-7 max-phone:min-h-0 max-phone:grid-cols-1 max-phone:justify-items-center max-phone:gap-4 max-phone:p-5 max-phone:text-center">
+    <Card className="grid h-full min-h-61.5 grid-cols-[1fr_auto] items-center gap-6 p-7 max-phone:min-h-0 max-phone:grid-cols-1 max-phone:justify-items-center max-phone:gap-4 max-phone:p-5 max-phone:text-center">
       <div className="self-start max-phone:grid max-phone:justify-items-center max-phone:self-auto">
         <div className="text-body-sm font-semibold text-ink-muted">{t('timeNow')}</div>
         <BigClock clock={clock} />

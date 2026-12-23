@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { designReferencePlugin } from './design-reference-plugin.ts';
 import { flagsPlugin } from './flags-plugin.ts';
+import { pdfjsPlugin } from './pdfjs-plugin.ts';
 import { splashPlugin } from './splash-plugin.ts';
 import { securityHeaders } from './security-headers.ts';
 
@@ -35,6 +36,7 @@ export default defineConfig({
     designReferencePlugin(DESIGN_ROOT),
     splashPlugin(),
     flagsPlugin(),
+    pdfjsPlugin(),
   ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
