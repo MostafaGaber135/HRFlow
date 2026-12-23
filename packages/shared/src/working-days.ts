@@ -1,5 +1,5 @@
-// Counts leave days the way the design does: working weekdays only, public holidays excluded.
-// Use countWorkingDays('2026-12-20', '2026-12-24', calendar) with ISO dates (YYYY-MM-DD).
+// The company's work calendar on ISO dates (YYYY-MM-DD): working weekdays, public holidays excluded. Leave days are
+// counted in leave-days.ts.
 import { z } from 'zod';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
@@ -36,8 +36,4 @@ export function listDatesInRange(from: IsoDate, to: IsoDate): IsoDate[] {
     dates.push(toIsoDate(new Date(time)));
   }
   return dates;
-}
-
-export function countWorkingDays(from: IsoDate, to: IsoDate, calendar: WorkCalendar): number {
-  return listDatesInRange(from, to).filter((date) => isWorkingDay(date, calendar)).length;
 }

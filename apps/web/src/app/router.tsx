@@ -19,6 +19,7 @@ import { THEMES, type Theme } from './providers/theme-provider';
 import {
   createAppLayoutRoute,
   createAuthRoutes,
+  createEditRequestRoute,
   createPageRoute,
   createLegalRoutes,
   createPasswordRoutes,
@@ -47,6 +48,7 @@ const appPageRoutes = [
   createPageRoute(appLayoutRoute, '/leave/new', pages.NewLeavePage),
   createPageRoute(appLayoutRoute, '/requests', pages.MyRequestsPage),
   createRequestRoute(appLayoutRoute, '/requests'),
+  createEditRequestRoute(appLayoutRoute),
   createPageRoute(appLayoutRoute, '/leave/balances', pages.MyBalancesPage),
   createPageRoute(appLayoutRoute, '/dashboard', pages.DashboardPage),
   createPageRoute(appLayoutRoute, '/approvals', pages.ApprovalsPage),

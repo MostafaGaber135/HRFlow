@@ -13,7 +13,14 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useMyRequests, type StatusFilter } from '../api/leave-api';
 import { RequestsTable } from '../components/requests-table';
 
-const FILTERS: readonly StatusFilter[] = ['all', 'pending', 'approved', 'rejected', 'draft'];
+const FILTERS: readonly StatusFilter[] = [
+  'all',
+  'pending',
+  'approved',
+  'rejected',
+  'cancelled',
+  'draft',
+];
 
 function RequestsBody({ query }: { query: ReturnType<typeof useMyRequests> }) {
   const { t } = useTranslation('leave');

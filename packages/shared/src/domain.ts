@@ -20,7 +20,7 @@ export const LEAVE_TYPE_KEYS = [
 export const leaveTypeKeySchema = z.enum(LEAVE_TYPE_KEYS);
 export type LeaveTypeKey = z.infer<typeof leaveTypeKeySchema>;
 
-export const REQUEST_STATUSES = ['draft', 'pending', 'approved', 'rejected'] as const;
+export const REQUEST_STATUSES = ['draft', 'pending', 'approved', 'rejected', 'cancelled'] as const;
 export const requestStatusSchema = z.enum(REQUEST_STATUSES);
 export type RequestStatus = z.infer<typeof requestStatusSchema>;
 

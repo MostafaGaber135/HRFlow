@@ -22,6 +22,8 @@ export * from './leave-rules.js';
 export * from './leave-accounts.js';
 export * from './leave-accumulation.js';
 export * from './leave-catalogue.js';
+export * from './leave-days.js';
+export * from './leave-impact.js';
 export * from './leave-entitlement.js';
 export * from './leave-policy.js';
 export * from './leave-year.js';

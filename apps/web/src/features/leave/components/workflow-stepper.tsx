@@ -1,6 +1,6 @@
-// Workflow of one request in three steps: draft, submitted, then the decision (waiting, approved or rejected).
+// Workflow of one request in three steps: draft, submitted, then the decision (waiting, approved, rejected or withdrawn).
 import type { LeaveRequestDetail } from '@hrflow/shared';
-import { Check, Clock, X, type LucideIcon } from 'lucide-react';
+import { Check, Clock, Undo2, X, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Icon } from '@/components/ui/icon';
@@ -13,6 +13,7 @@ const DOT_CLASS = {
   approved: 'border-success bg-success text-success-fg',
   rejected: 'border-danger bg-danger text-danger-fg',
   current: 'border-warning bg-surface text-warning shadow-[0_0_0_4px_var(--warning-soft)]',
+  cancelled: 'border-border-strong bg-muted text-ink-muted',
   todo: 'border-border-strong bg-surface text-ink-muted',
 } as const;
 /** The line from the previous step's dot; grey only before a step that has not been reached. */
@@ -31,6 +32,7 @@ function useSteps(request: LeaveRequestDetail): Step[] {
   const { locale } = useLocale();
   const at = (instant: string) => formatShortDateTime(new Date(instant), locale);
   const { status, submittedAt, decision, approver } = request;
+  const withdrawnAt = request.history.find(({ event }) => event === 'withdrawn')?.at;
   const decidedAt = decision ? at(decision.at) : '';
   const reviewer = useApproverName()(approver);
   const last: Record<typeof status, Step> = {
@@ -43,6 +45,12 @@ function useSteps(request: LeaveRequestDetail): Step[] {
     },
     approved: { title: t('stepApproved'), note: decidedAt, state: 'approved', icon: Check },
     rejected: { title: t('stepRejected'), note: decidedAt, state: 'rejected', icon: X },
+    cancelled: {
+      title: t('stepCancelled'),
+      note: withdrawnAt ? at(withdrawnAt) : '',
+      state: 'cancelled',
+      icon: Undo2,
+    },
   };
   return [
     { title: t('stepDraft'), note: at(request.createdAt), state: 'done', icon: Check },

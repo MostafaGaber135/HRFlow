@@ -28,6 +28,8 @@ enum RequestStatus {
   pending
   approved
   rejected
+  /// Withdrawn by its owner before a decision.
+  cancelled
 }
 
 enum NotificationTone {
@@ -101,23 +103,24 @@ model Company {
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 
-  departments      Department[]
-  users            User[]
-  roles            Role[]
-  rolePermissions  RolePermission[]
-  attendance       Attendance[]
-  leaveTypes       LeaveType[]
-  leaveBalances    LeaveBalance[]
-  leaveRequests    LeaveRequest[]
-  comments         RequestComment[]
-  auditLogs        AuditLog[]
-  notifications    Notification[]
-  holidays         Holiday[]
-  leaveAdjustments LeaveAdjustment[]
-  refreshTokens    RefreshToken[]
-  passwordTokens   PasswordToken[]
-  knownDevices     KnownDevice[]
-  signInAlerts     SignInAlert[]
+  departments       Department[]
+  users             User[]
+  roles             Role[]
+  rolePermissions   RolePermission[]
+  attendance        Attendance[]
+  leaveTypes        LeaveType[]
+  leaveBalances     LeaveBalance[]
+  leaveRequests     LeaveRequest[]
+  leaveRequestYears LeaveRequestYear[]
+  comments          RequestComment[]
+  auditLogs         AuditLog[]
+  notifications     Notification[]
+  holidays          Holiday[]
+  leaveAdjustments  LeaveAdjustment[]
+  refreshTokens     RefreshToken[]
+  passwordTokens    PasswordToken[]
+  knownDevices      KnownDevice[]
+  signInAlerts      SignInAlert[]
 }
 
 model Department {
@@ -364,15 +367,31 @@ model LeaveRequest {
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
 
-  company   Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  user      User             @relation("RequestOwner", fields: [userId], references: [id], onDelete: Cascade)
-  leaveType LeaveType        @relation(fields: [leaveTypeId], references: [id], onDelete: NoAction)
-  decidedBy User?            @relation("RequestDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  company   Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User               @relation("RequestOwner", fields: [userId], references: [id], onDelete: Cascade)
+  leaveType LeaveType          @relation(fields: [leaveTypeId], references: [id], onDelete: NoAction)
+  decidedBy User?              @relation("RequestDecider", fields: [decidedById], references: [id], onDelete: SetNull)
   comments  RequestComment[]
+  years     LeaveRequestYear[]
 
   @@unique([companyId, code])
   @@index([companyId, status])
   @@index([companyId, userId, startDate])
+}
+
+/// The days of a request in each leave year it touches; they add up to its workingDays.
+model LeaveRequestYear {
+  id        String @id @default(uuid()) @db.Uuid
+  companyId String @db.Uuid
+  requestId String @db.Uuid
+  year      Int
+  days      Int
+
+  company Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  request LeaveRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, year])
+  @@index([companyId, year])
 }
 
 model RequestComment {

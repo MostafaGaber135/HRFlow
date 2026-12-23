@@ -28,6 +28,7 @@ import {
   loadWarnings,
   loadYearPicture,
 } from './leave-account.js';
+import { loadDayCounter } from './leave-days.js';
 import {
   LEAVE_ACTION_PREFIX,
   LEAVE_ENTITY,
@@ -80,11 +81,13 @@ export class LeaveRequestsService {
       },
       policy: setup.policy,
       joinedOn: person.joinedOn,
+      gender: person.gender,
+      annual: { ...next.account.ledger, years: [...next.account.ledger.years] },
       balances: [current, next].flatMap((picture) =>
         picture.balances.map((balance) => ({ ...balance, year: picture.year })),
       ),
-      usage: current.usage,
-      warnings: await loadWarnings(db, actor.id, setup, current),
+      usage: { ...current.usage, casualDays: [...current.usage.casualDays] },
+      warnings: await loadWarnings(db, actor.id, current),
       toSettle: current.account.account.toSettle,
       approver: toApprover(route),
       attachmentsAllowed: company.attachmentsAllowed,
@@ -123,11 +126,15 @@ export class LeaveRequestsService {
       select: HISTORY_SELECT,
     });
     const own = row.userId === actor.id;
-    const detail = toDetail(row, history, {
+    const undecided = row.status === 'draft' || row.status === 'pending';
+    const stored = toDetail(row, history, {
       canDecide: !own && row.status === 'pending',
       canSubmit: own && row.status === 'draft' && actor.permissions.has('lv.req'),
+      canWithdraw: own && row.status === 'pending' && actor.permissions.has('lv.req'),
     });
-    const undecided = row.status === 'draft' || row.status === 'pending';
+    // Not decided yet: the days as approving it now would count them.
+    const count = undecided ? await loadDayCounter(this.tenant.db) : null;
+    const detail = count ? { ...stored, years: count(stored.type, stored) } : stored;
     const [balanceImpact, route] = await Promise.all([
       loadBalanceImpact(this.tenant.db, row.userId, detail),
       undecided ? loadApproverRoute(this.tenant.db, row.userId) : null,

@@ -2,18 +2,23 @@
 // period costs and which rule of Law 14 of 2025 it breaks (pending legal review). The server repeats every check.
 import {
   LEAVE_CATALOGUE,
+  daysOfYear,
   findLeaveProblem,
   isWorkingDay,
-  leaveDays,
+  leaveImpact,
   leaveYearOf,
   leaveYearRange,
   needsDocument,
+  splitLeaveDays,
+  totalDays,
+  type BalanceImpact,
   type IsoDate,
   type LeaveFormOptions,
   type LeavePeriod,
   type LeaveProblem,
   type LeaveTypeKey,
   type LeaveYearBalance,
+  type LeaveYearDays,
 } from '@hrflow/shared';
 
 /** Both are '' while nothing is picked; `to` equals `from` until a later day is picked. */
@@ -62,13 +67,33 @@ export function canPickDay(day: IsoDate, type: LeaveTypeKey, options: LeaveFormO
   return countsCalendarDays(type) || isWorkingDay(day, options.calendar);
 }
 
+/** The period's days in each leave year it touches; nothing while no period is picked. */
+export function periodParts(
+  type: LeaveTypeKey,
+  period: PickedPeriod,
+  { calendar, policy }: LeaveFormOptions,
+): LeaveYearDays[] {
+  if (!period.from || !period.to) return [];
+  return splitLeaveDays(type, period, calendar, policy.leaveYearStartMonth);
+}
+
 /** Working days, or calendar days for maternity and Hajj leave. */
 export function periodDays(
   type: LeaveTypeKey,
   period: PickedPeriod,
   options: LeaveFormOptions,
 ): number {
-  return period.from && period.to ? leaveDays(type, period, options.calendar) : 0;
+  return totalDays(periodParts(type, period, options));
+}
+
+/** What approving the period would do to each leave year, as the approver will see it. */
+export function periodImpact(
+  type: LeaveTypeKey,
+  period: PickedPeriod,
+  options: LeaveFormOptions,
+): BalanceImpact[] {
+  const parts = periodParts(type, period, options);
+  return leaveImpact(type, parts, options.annual, options.usage.casualDays, options.policy);
 }
 
 /** The limited balance a period is charged to, in the leave year it starts in; undefined for the other types. */
@@ -84,10 +109,9 @@ export function balanceFor(
     : undefined;
 }
 
-/** Casual days already taken or asked for in the leave year the period starts in (the form knows this year's). */
+/** Casual days already taken or asked for in the leave year the period starts in. */
 export function casualUsedFor({ from }: PickedPeriod, options: LeaveFormOptions): number {
-  const thisYear = leaveYear(from || options.today, options) === leaveYear(options.today, options);
-  return thisYear ? options.usage.casualDaysThisYear : 0;
+  return daysOfYear(options.usage.casualDays, leaveYear(from || options.today, options));
 }
 
 /** Whether a file can be attached at all, and whether this type cannot be sent without one. */
@@ -99,21 +123,12 @@ export function documentRule(
   return { allowed: options.attachmentsAllowed || required, required };
 }
 
-/**
- * The first rule the request breaks, as the server would answer. Gender is not sent to the browser, so the
- * maternity check for it is left to the server; casual days of a later leave year are counted there too.
- */
+/** The first rule the request breaks, worked out exactly as the server does. */
 export function periodProblem(
   type: LeaveTypeKey,
   period: LeavePeriod,
-  options: LeaveFormOptions,
+  { today, calendar, policy, joinedOn, gender, annual, usage }: LeaveFormOptions,
 ): LeaveProblem | null {
-  return findLeaveProblem(type, period, {
-    today: options.today,
-    calendar: options.calendar,
-    policy: options.policy,
-    person: { joinedOn: options.joinedOn, gender: null },
-    annualAvailable: balanceFor('annual', period, options)?.remainingDays ?? 0,
-    usage: { ...options.usage, casualDaysThisYear: casualUsedFor(period, options) },
-  });
+  const person = { joinedOn, gender };
+  return findLeaveProblem(type, period, { today, calendar, policy, person, annual, usage });
 }

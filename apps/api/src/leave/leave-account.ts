@@ -1,6 +1,6 @@
 // A person's leave as the rules see it (Law 14 of 2025, pending legal review): the annual account across leave
 // years, what each type has used, and the Art. 125 reminders. Annual and casual leave are charged to the annual
-// LeaveBalance row of the leave year they start in; other types are counted from the requests themselves.
+// LeaveBalance row of the leave year each day falls in; other types are counted from the requests themselves.
 import {
   annualEntitlement,
   genderSchema,
@@ -9,23 +9,26 @@ import {
   leaveAccount,
   leaveWarnings,
   leaveYearOf,
-  leaveYearRange,
   normalizeLeavePolicy,
+  daysOfYear,
+  ledgerCovers,
+  totalDays,
   type AnnualEntitlement,
+  type AnnualLedger,
   type EntitlementPerson,
   type Gender,
-  type IsoDate,
   type LeaveAccount,
   type LeaveBalanceSummary,
   type LeavePolicy,
   type LeaveTypeKey,
   type LeaveUsage,
   type LeaveWarning,
+  type LeaveYearDays,
 } from '@hrflow/shared';
 import { ApiException } from '../common/api-exception.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import type { TenantTransaction } from '../tenancy/tenant-prisma.service.js';
-import { asDbDate, toIsoDate } from '../attendance/day-status.js';
+import { toIsoDate } from '../attendance/day-status.js';
 
 /** The annual balance row is where annual and casual days are charged. */
 const ANNUAL = 'annual';
@@ -89,6 +92,8 @@ export interface AnnualYear {
 export interface AnnualAccount {
   account: LeaveAccount;
   years: AnnualYear[];
+  /** The same years as the shared rules read them. */
+  ledger: AnnualLedger;
 }
 
 /** What a leave year adds: the entitlement (never below the year's balance before the switch), plus HR's changes. */
@@ -98,15 +103,32 @@ function creditOf(entry: AnnualYear): number {
   );
 }
 
-/** The annual account as of leave year `year`, from the account's first year on. */
+function ledgerOf(
+  years: readonly AnnualYear[],
+  setup: LeaveSetup,
+  firstYear: number,
+): AnnualLedger {
+  return {
+    years: years.map((entry) => ({
+      year: entry.year,
+      credit: creditOf(entry),
+      used: entry.usedDays,
+    })),
+    firstYear,
+    settleWithinYears: setup.policy.settleWithinYears,
+  };
+}
+
+/** The annual account as of leave year `year`, from the account's first year on (or `earliest`, when that is older). */
 export async function loadAnnualAccount(
   db: TenantTransaction,
   userId: string,
   setup: LeaveSetup,
   person: LeavePerson,
   year: number,
+  earliest = year,
 ): Promise<AnnualAccount> {
-  const from = Math.min(setup.startYear, year);
+  const from = Math.min(setup.startYear, earliest);
   const where = { userId, year: { gte: from, lte: year } };
   const [rows, adjustments] = await Promise.all([
     db.leaveBalance.findMany({
@@ -127,79 +149,87 @@ export async function loadAnnualAccount(
       usedDays: row?.usedDays ?? 0,
     });
   }
-  const account = leaveAccount(
-    years.map((entry) => ({ year: entry.year, credit: creditOf(entry), used: entry.usedDays })),
-    year,
-    setup.policy.settleWithinYears,
-    from,
-  );
-  return { account, years };
+  const ledger = ledgerOf(years, setup, from);
+  const account = leaveAccount(ledger.years, year, ledger.settleWithinYears, from);
+  return { account, years, ledger };
 }
 
 /**
- * Charges approved annual or casual days to the annual row of the leave year `from` falls in. The caller holds the
+ * Charges approved annual or casual days to the annual row of each leave year they fall in. The caller holds the
  * person's row lock, so two approvals can never spend the same days.
  */
 export async function chargeAnnual(
   tx: TenantTransaction,
   userId: string,
-  from: IsoDate,
-  days: number,
+  parts: readonly LeaveYearDays[],
 ): Promise<void> {
+  if (parts.length === 0) return;
   const setup = await loadLeaveSetup(tx);
   const person = await loadLeavePerson(tx, userId);
-  const year = leaveYearOf(from, setup.policy.leaveYearStartMonth);
-  const { account } = await loadAnnualAccount(tx, userId, setup, person, year);
-  if (days > account.available) throw new ApiException('INSUFFICIENT_BALANCE');
+  const last = Math.max(...parts.map(({ year }) => year));
+  const first = Math.min(...parts.map(({ year }) => year));
+  // One year further, so days a later year already holds are not spent twice.
+  const { ledger } = await loadAnnualAccount(tx, userId, setup, person, last + 1, first);
+  if (!ledgerCovers(ledger, parts)) throw new ApiException('INSUFFICIENT_BALANCE');
+  await addUsedDays(tx, userId, parts);
+}
+
+/** Adds to (or, with negative days, gives back to) the annual balance of each leave year. */
+export async function addUsedDays(
+  tx: TenantTransaction,
+  userId: string,
+  parts: readonly LeaveYearDays[],
+): Promise<void> {
   const leaveType = await tx.leaveType.findFirstOrThrow({
     where: { key: ANNUAL },
     select: { id: true },
   });
-  const key = { userId, leaveTypeId: leaveType.id, year };
-  await tx.leaveBalance.upsert({
-    where: { userId_leaveTypeId_year: key },
-    create: { companyId: requireCompanyId(), ...key, allowanceDays: 0, usedDays: days },
-    update: { usedDays: { increment: days } },
-  });
+  for (const { year, days } of parts) {
+    const key = { userId, leaveTypeId: leaveType.id, year };
+    await tx.leaveBalance.upsert({
+      where: { userId_leaveTypeId_year: key },
+      create: { companyId: requireCompanyId(), ...key, allowanceDays: 0, usedDays: days },
+      update: { usedDays: { increment: days } },
+    });
+  }
 }
 
-interface TypeDays {
+interface TypeDays extends LeaveYearDays {
   key: string;
-  workingDays: number;
+  /** The whole request, whichever leave years it touches. */
+  requestDays: number;
 }
 
-/** Pending and approved requests of each type starting in the leave year. */
-async function daysInYear(
+/** The days of the person's requests by type and leave year; one leave year, or all of them. */
+async function requestDays(
   db: TenantTransaction,
   userId: string,
-  setup: LeaveSetup,
-  year: number,
   statuses: readonly ('pending' | 'approved')[],
+  year?: number,
 ): Promise<TypeDays[]> {
-  const range = leaveYearRange(year, setup.policy.leaveYearStartMonth);
-  const rows = await db.leaveRequest.findMany({
-    where: {
-      userId,
-      status: { in: [...statuses] },
-      startDate: { gte: asDbDate(range.start), lte: asDbDate(range.end) },
+  const rows = await db.leaveRequestYear.findMany({
+    where: { request: { userId, status: { in: [...statuses] } }, ...(year ? { year } : {}) },
+    select: {
+      year: true,
+      days: true,
+      request: { select: { workingDays: true, leaveType: { select: { key: true } } } },
     },
-    select: { workingDays: true, leaveType: { select: { key: true } } },
   });
-  return rows.map((row) => ({ key: row.leaveType.key, workingDays: row.workingDays }));
+  return rows.map(({ year: leaveYear, days, request }) => ({
+    key: request.leaveType.key,
+    year: leaveYear,
+    days,
+    requestDays: request.workingDays,
+  }));
 }
 
-const sumOf = (rows: TypeDays[], key: string) =>
-  rows.filter((row) => row.key === key).reduce((total, row) => total + row.workingDays, 0);
+const sumOf = (rows: readonly TypeDays[], key: string) =>
+  totalDays(rows.filter((row) => row.key === key));
 
 /** What the "at most N times" and the casual-per-year rules count; pending requests count too. */
-export async function loadUsage(
-  db: TenantTransaction,
-  userId: string,
-  setup: LeaveSetup,
-  year: number,
-): Promise<LeaveUsage> {
-  const [inYear, times] = await Promise.all([
-    daysInYear(db, userId, setup, year, HOLDING),
+export async function loadUsage(db: TenantTransaction, userId: string): Promise<LeaveUsage> {
+  const [held, times] = await Promise.all([
+    requestDays(db, userId, HOLDING),
     db.leaveRequest.groupBy({
       by: ['leaveTypeId'],
       where: {
@@ -218,8 +248,11 @@ export async function loadUsage(
     const type = types.find((candidate) => candidate.key === key);
     return times.find((entry) => entry.leaveTypeId === type?.id)?._count._all ?? 0;
   };
+  const casual = held.filter((row) => row.key === 'casual');
   return {
-    casualDaysThisYear: sumOf(inYear, 'casual'),
+    casualDays: [...new Set(casual.map((row) => row.year))]
+      .sort((a, b) => a - b)
+      .map((year) => ({ year, days: daysOfYear(casual, year) })),
     childbirthTimes: timesOf('childbirth'),
     hajjTimes: timesOf('hajj'),
     maternityTimes: timesOf('maternity'),
@@ -243,12 +276,12 @@ export async function loadYearPicture(
 ): Promise<YearPicture> {
   const [account, usage, approved] = await Promise.all([
     loadAnnualAccount(db, userId, setup, person, year),
-    loadUsage(db, userId, setup, year),
-    daysInYear(db, userId, setup, year, ['approved']),
+    loadUsage(db, userId),
+    requestDays(db, userId, ['approved'], year),
   ]);
   const usedAnnual = account.years.at(-1)?.usedDays ?? 0;
   const available = account.account.available;
-  const casualLeft = setup.policy.casual.maxDaysPerYear - usage.casualDaysThisYear;
+  const casualLeft = setup.policy.casual.maxDaysPerYear - daysOfYear(usage.casualDays, year);
   const balanceOf = (type: LeaveTypeKey): LeaveBalanceSummary => {
     if (type === ANNUAL)
       return {
@@ -278,25 +311,13 @@ export function currentLeaveYear(setup: LeaveSetup, today: string): number {
 export async function loadWarnings(
   db: TenantTransaction,
   userId: string,
-  setup: LeaveSetup,
   picture: YearPicture,
 ): Promise<LeaveWarning[]> {
-  const range = leaveYearRange(picture.year, setup.policy.leaveYearStartMonth);
-  const approved = await db.leaveRequest.findMany({
-    where: {
-      userId,
-      status: 'approved',
-      leaveType: { key: { in: [ANNUAL, 'casual'] } },
-      startDate: { gte: asDbDate(range.start), lte: asDbDate(range.end) },
-    },
-    select: { workingDays: true, leaveType: { select: { key: true } } },
-  });
+  const approved = await requestDays(db, userId, ['approved'], picture.year);
+  const annual = approved.filter((row) => row.key === ANNUAL);
   return leaveWarnings({
-    takenDays: approved.reduce((total, row) => total + row.workingDays, 0),
-    longestBlock: Math.max(
-      0,
-      ...approved.filter((row) => row.leaveType.key === ANNUAL).map((row) => row.workingDays),
-    ),
+    takenDays: sumOf(approved, ANNUAL) + sumOf(approved, 'casual'),
+    longestBlock: Math.max(0, ...annual.map((row) => row.requestDays)),
     entitlementDays: picture.account.years.at(-1)?.entitlement.days ?? 0,
     toSettle: picture.account.account.toSettle,
   });

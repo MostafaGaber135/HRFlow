@@ -14,6 +14,7 @@ export const NOTIFICATION_KEYS = [
   'leave.approved',
   'leave.rejected',
   'leave.commented',
+  'leave.withdrawn',
   'employees.joined',
   /** Before Law 14 of 2025: one leave type's yearly days changed. Kept so old notices still read. */
   'policy.leaveUpdated',

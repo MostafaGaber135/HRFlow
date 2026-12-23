@@ -47,6 +47,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, HttpStatus> = {
   HAJJ_LIMIT: HttpStatus.UNPROCESSABLE_ENTITY,
   HAJJ_TOO_LONG: HttpStatus.UNPROCESSABLE_ENTITY,
   MATERNITY_NOT_ELIGIBLE: HttpStatus.UNPROCESSABLE_ENTITY,
+  MATERNITY_GENDER_MISSING: HttpStatus.UNPROCESSABLE_ENTITY,
   MATERNITY_LIMIT: HttpStatus.UNPROCESSABLE_ENTITY,
   MATERNITY_TOO_LONG: HttpStatus.UNPROCESSABLE_ENTITY,
   LEAVE_OVERLAP: HttpStatus.CONFLICT,
@@ -102,6 +103,8 @@ const MESSAGE_BY_CODE: Record<ApiErrorCode, string> = {
     'Annual and casual leave start after the months of service the policy sets (Art. 124).',
   HAJJ_LIMIT: 'Hajj leave is granted once during the service.',
   HAJJ_TOO_LONG: 'This is longer than Hajj leave allows.',
+  MATERNITY_GENDER_MISSING:
+    'Maternity leave needs your gender on file. Ask HR to record it, then try again.',
   MATERNITY_NOT_ELIGIBLE:
     'Maternity leave is not available on this record. Ask HR if this is wrong.',
   MATERNITY_LIMIT: 'Maternity leave has already been taken the most times allowed.',

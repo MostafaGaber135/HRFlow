@@ -1,4 +1,4 @@
-// A leave request's status as a badge: draft grey, pending amber, approved teal, rejected red.
+// A leave request's status as a badge: draft grey, pending amber, approved teal, rejected red, withdrawn grey.
 import type { RequestStatus } from '@hrflow/shared';
 import { useTranslation } from 'react-i18next';
 import { REQUEST_STATUS_TONE } from '@/components/hr/recent-requests';

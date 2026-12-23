@@ -1,7 +1,15 @@
-// Creating and submitting leave requests. Every rule is checked inside one transaction that first locks the
+// Creating, editing and submitting leave requests. Every rule is checked inside one transaction that first locks the
 // person's row; days and balances are worked out here and never taken from the browser.
 import { Injectable } from '@nestjs/common';
-import { leaveTypeKeySchema, type LeaveRequestInput, type LeaveTypeKey } from '@hrflow/shared';
+import {
+  leaveTypeKeySchema,
+  MIN_LEAVE_REASON_LENGTH,
+  totalDays,
+  type LeaveDraftInput,
+  type LeaveRequestInput,
+  type LeaveTypeKey,
+  type LeaveYearDays,
+} from '@hrflow/shared';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
@@ -21,6 +29,8 @@ import {
   lockPerson,
 } from './leave-checks.js';
 import { loadApproverRoute } from './leave-approver.js';
+import { saveLeaveDays } from './leave-days.js';
+import { findOwnDraft } from './leave-drafts.js';
 import { notifyAboutLeave, recordLeaveEvents, type LeaveEventEntry } from './leave-events.js';
 import { toIsoDate } from './leave-mapper.js';
 import { approveAutomatically } from './leave-routing.js';
@@ -33,24 +43,29 @@ interface AttachmentColumns {
   attachmentSizeBytes: number;
 }
 
-interface NewRequest {
+/** What the form says, checked and counted. */
+interface CheckedInput {
   input: LeaveRequestInput;
   leaveTypeId: string;
-  workingDays: number;
-  attachment: AttachmentColumns | undefined;
-  now: Date;
+  parts: LeaveYearDays[];
 }
 
-const DRAFT_SELECT = {
-  code: true,
-  status: true,
-  startDate: true,
-  endDate: true,
-  attachmentStorageKey: true,
-  leaveType: { select: { key: true } },
-} as const;
+const NO_ATTACHMENT = {
+  attachmentStorageKey: null,
+  attachmentOriginalName: null,
+  attachmentMimeType: null,
+  attachmentSizeBytes: null,
+};
+
+const formColumns = ({ input, leaveTypeId }: CheckedInput) => ({
+  leaveTypeId,
+  startDate: asDbDate(input.from),
+  endDate: asDbDate(input.to),
+  reason: input.reason,
+});
 
 const CREATED: LeaveEventEntry = { event: 'created', after: 'draft' };
+const EDITED: LeaveEventEntry = { event: 'edited', before: 'draft', after: 'draft' };
 const SUBMITTED: LeaveEventEntry = { event: 'submitted', before: 'draft', after: 'pending' };
 
 @Injectable()
@@ -81,29 +96,40 @@ export class LeaveSubmissionService {
     }
   }
 
-  /** Sends a saved draft. Its dates and balance are checked again: both may have changed since it was saved. */
+  /** Saves a draft's form again, and sends it when asked to. A replaced or removed file leaves the disk last. */
+  async updateDraft(
+    actor: AuthenticatedUser,
+    id: string,
+    input: LeaveDraftInput,
+    file: UploadedAttachment | undefined,
+  ): Promise<void> {
+    const attachment = file ? await this.store(file) : undefined;
+    try {
+      const { mails, unused } = await this.tenant.db.$transaction((tx) =>
+        this.edit(tx, actor, id, input, attachment),
+      );
+      if (unused) await this.storage.remove(unused);
+      await this.mails.addQuietly(mails);
+    } catch (error) {
+      if (attachment) await this.storage.remove(attachment.attachmentStorageKey);
+      throw error;
+    }
+  }
+
+  /** Sends a saved draft. Everything is checked again: dates, balance and calendar may have changed since. */
   async submitDraft(actor: AuthenticatedUser, id: string): Promise<void> {
     const now = this.clock.now();
     const mails = await this.tenant.db.$transaction(async (tx) => {
-      await lockCompany(tx);
-      await lockPerson(tx, actor.id);
-      const draft = await tx.leaveRequest.findFirst({
-        where: { id, userId: actor.id },
-        select: DRAFT_SELECT,
-      });
-      if (!draft) throw new ApiException('NOT_FOUND');
-      if (draft.status !== 'draft') throw new ApiException('REQUEST_STATE_CHANGED');
+      const draft = await this.lockDraft(tx, actor.id, id);
       const type = leaveTypeKeySchema.parse(draft.leaveType.key);
       const period = { from: toIsoDate(draft.startDate), to: toIsoDate(draft.endDate) };
-      const workingDays = await checkRequest(tx, actor.id, type, period, now);
+      if (draft.reason.length < MIN_LEAVE_REASON_LENGTH)
+        throw new ApiException('VALIDATION_FAILED', { reason: 'too_small' });
+      const parts = await checkRequest(tx, actor.id, type, period, now);
       await checkOverlap(tx, actor.id, period);
       checkDocument(type, draft.attachmentStorageKey !== null);
-      await tx.leaveRequest.updateMany({
-        where: { id, status: 'draft' },
-        data: { status: 'pending', submittedAt: now, workingDays },
-      });
-      await recordLeaveEvents(tx, actor.id, id, now, [SUBMITTED]);
-      return this.route(tx, actor, id, draft.code, draft.leaveType.key, now);
+      await saveLeaveDays(tx, id, parts);
+      return this.send(tx, actor, { id, code: draft.code, type }, now);
     });
     await this.mails.addQuietly(mails);
   }
@@ -117,47 +143,80 @@ export class LeaveSubmissionService {
     const now = this.clock.now();
     await lockCompany(tx);
     await lockPerson(tx, actor.id);
-    const leaveType = await tx.leaveType.findFirst({
-      where: { key: input.type },
-      select: { id: true },
-    });
-    if (!leaveType) throw new ApiException('NOT_FOUND');
-    const workingDays = await checkRequest(tx, actor.id, input.type, input, now);
-    const submit = input.intent === 'submit';
-    if (submit) {
-      await checkOverlap(tx, actor.id, input);
-      checkDocument(input.type, attachment !== undefined);
-    }
-    const request = { input, leaveTypeId: leaveType.id, workingDays, attachment, now };
-    const { id, code } = await this.createRow(tx, actor, request);
-    await recordLeaveEvents(tx, actor.id, id, now, submit ? [CREATED, SUBMITTED] : [CREATED]);
-    const mails = submit ? await this.route(tx, actor, id, code, input.type, now) : [];
-    return { id, mails };
-  }
-
-  private async createRow(
-    tx: TenantTransaction,
-    actor: AuthenticatedUser,
-    { input, leaveTypeId, workingDays, attachment, now }: NewRequest,
-  ) {
-    const submit = input.intent === 'submit';
-    return tx.leaveRequest.create({
+    const checked = await this.check(tx, actor.id, input, attachment !== undefined, now);
+    const { id, code } = await tx.leaveRequest.create({
       data: {
         companyId: requireCompanyId(),
         code: await this.nextCode(tx, input.type, attachment !== undefined),
         userId: actor.id,
-        leaveTypeId,
-        startDate: asDbDate(input.from),
-        endDate: asDbDate(input.to),
-        workingDays,
-        reason: input.reason,
-        status: submit ? 'pending' : 'draft',
-        submittedAt: submit ? now : null,
+        ...formColumns(checked),
+        workingDays: totalDays(checked.parts),
+        status: 'draft',
         createdAt: now,
         ...attachment,
       },
       select: { id: true, code: true },
     });
+    await saveLeaveDays(tx, id, checked.parts);
+    await recordLeaveEvents(tx, actor.id, id, now, [CREATED]);
+    const request = { id, code, type: input.type };
+    return { id, mails: input.intent === 'submit' ? await this.send(tx, actor, request, now) : [] };
+  }
+
+  private async edit(
+    tx: TenantTransaction,
+    actor: AuthenticatedUser,
+    id: string,
+    input: LeaveDraftInput,
+    attachment: AttachmentColumns | undefined,
+  ): Promise<{ mails: MailTask[]; unused: string | null }> {
+    const now = this.clock.now();
+    const draft = await this.lockDraft(tx, actor.id, id);
+    const { attachmentsAllowed } = await tx.company.findFirstOrThrow({
+      select: { attachmentsAllowed: true },
+    });
+    const allowed = fileAllowed(input.type, attachmentsAllowed);
+    if (attachment && !allowed) throw new ApiException('ATTACHMENT_INVALID');
+    // The saved file goes when it is replaced or removed, or when the new type takes none.
+    const keeps = !attachment && allowed && input.savedFile === 'keep';
+    const hasFile = attachment !== undefined || (keeps && draft.attachmentStorageKey !== null);
+    const checked = await this.check(tx, actor.id, input, hasFile, now);
+    await tx.leaveRequest.updateMany({
+      where: { id, status: 'draft' },
+      data: { ...formColumns(checked), ...(keeps ? {} : (attachment ?? NO_ATTACHMENT)) },
+    });
+    await saveLeaveDays(tx, id, checked.parts);
+    await recordLeaveEvents(tx, actor.id, id, now, [EDITED]);
+    const request = { id, code: draft.code, type: input.type };
+    return {
+      mails: input.intent === 'submit' ? await this.send(tx, actor, request, now) : [],
+      unused: keeps ? null : draft.attachmentStorageKey,
+    };
+  }
+
+  /** The same rules for a draft and a sent request; only the document may still be missing on a draft. */
+  private async check(
+    tx: TenantTransaction,
+    userId: string,
+    input: LeaveRequestInput,
+    hasFile: boolean,
+    now: Date,
+  ): Promise<CheckedInput> {
+    const leaveType = await tx.leaveType.findFirst({
+      where: { key: input.type },
+      select: { id: true },
+    });
+    if (!leaveType) throw new ApiException('NOT_FOUND');
+    const parts = await checkRequest(tx, userId, input.type, input, now);
+    await checkOverlap(tx, userId, input);
+    if (input.intent === 'submit') checkDocument(input.type, hasFile);
+    return { input, leaveTypeId: leaveType.id, parts };
+  }
+
+  private async lockDraft(tx: TenantTransaction, userId: string, id: string) {
+    await lockCompany(tx);
+    await lockPerson(tx, userId);
+    return findOwnDraft(tx, userId, id);
   }
 
   /** Takes the company's next number; the row lock keeps codes unique when requests arrive together. */
@@ -186,27 +245,32 @@ export class LeaveSubmissionService {
     };
   }
 
-  /** Tells whoever decides it, or approves it here when nobody else can. */
-  private async route(
+  /** Draft to pending: tells whoever decides it, or approves it here when nobody else can. */
+  private async send(
     tx: TenantTransaction,
     actor: AuthenticatedUser,
-    requestId: string,
-    requestCode: string,
-    leaveType: string,
-    at: Date,
+    { id, code, type }: { id: string; code: string; type: LeaveTypeKey },
+    /** The entries written before this one in the same action come first in the history. */
+    now: Date,
   ): Promise<MailTask[]> {
+    const at = new Date(now.getTime() + 1);
+    await tx.leaveRequest.updateMany({
+      where: { id, status: 'draft' },
+      data: { status: 'pending', submittedAt: now },
+    });
+    await recordLeaveEvents(tx, actor.id, id, at, [SUBMITTED]);
     const { ids } = await loadApproverRoute(tx, actor.id);
     if (ids.length === 0) {
-      await approveAutomatically(tx, requestId, at);
+      await approveAutomatically(tx, id, new Date(at.getTime() + 1));
       return [];
     }
     return notifyAboutLeave(tx, {
       recipientIds: ids,
       messageKey: 'leave.submitted',
-      params: { actorId: actor.id, leaveType, requestCode },
+      params: { actorId: actor.id, leaveType: type, requestCode: code },
       tone: 'warning',
-      requestId,
-      at,
+      requestId: id,
+      at: now,
     });
   }
 }

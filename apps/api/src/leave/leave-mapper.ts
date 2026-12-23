@@ -23,6 +23,7 @@ export const SUMMARY_SELECT = {
   workingDays: true,
   status: true,
   createdAt: true,
+  submittedAt: true,
   attachmentOriginalName: true,
   attachmentStorageKey: true,
   leaveType: { select: { key: true } },
@@ -37,7 +38,7 @@ export const APPROVAL_SELECT = {
 export const DETAIL_SELECT = {
   ...APPROVAL_SELECT,
   userId: true,
-  submittedAt: true,
+  years: { select: { year: true, days: true }, orderBy: { year: 'asc' } },
   decidedAt: true,
   decidedBy: { select: PERSON_SELECT },
   user: {
@@ -90,6 +91,7 @@ export function toSummary(row: SummaryRow): LeaveRequestSummary {
     days: row.workingDays,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
+    submittedAt: row.submittedAt?.toISOString() ?? null,
     attachment: row.attachmentOriginalName
       ? { name: row.attachmentOriginalName, downloadable: row.attachmentStorageKey !== null }
       : null,
@@ -139,7 +141,7 @@ export function toDetail(
     employee: toEmployee(row.user),
     lineManager: row.user.manager ? toPerson(row.user.manager) : null,
     reason: row.reason,
-    submittedAt: row.submittedAt?.toISOString() ?? null,
+    years: row.years,
     decision: row.decidedAt
       ? {
           by: row.decidedBy ? toPerson(row.decidedBy) : null,

@@ -122,7 +122,7 @@ describe('form options', () => {
     expect(balance('casual', 2026)).toMatchObject({ totalDays: 7, remainingDays: 7 });
     expect(balance('sick', 2026)).toMatchObject({ totalDays: null, remainingDays: null });
     expect(body.usage).toEqual({
-      casualDaysThisYear: 0,
+      casualDays: [],
       childbirthTimes: 0,
       hajjTimes: 0,
       maternityTimes: 0,
@@ -155,7 +155,7 @@ describe('creating a request', () => {
   it.each([
     ['past dates', { from: '2026-12-13', to: '2026-12-15' }, 422, 'LEAVE_IN_PAST'],
     ['a weekend only', { from: '2026-12-25', to: '2026-12-26' }, 422, 'NO_WORKING_DAYS'],
-    ['more than the balance', { to: '2027-01-31' }, 422, 'INSUFFICIENT_BALANCE'],
+    ['more than the balance', { to: '2027-02-28' }, 422, 'INSUFFICIENT_BALANCE'],
     ['casual over two days', { type: 'casual', to: '2026-12-22' }, 422, 'CASUAL_TOO_LONG'],
     ['sick leave without a report', { type: 'sick' }, 422, 'ATTACHMENT_REQUIRED'],
     ['exam leave without ten days notice', { type: 'exam' }, 422, 'EXAM_NOTICE'],
@@ -237,8 +237,10 @@ describe('creating a request', () => {
     expect(await usedDays(ahmed, 'casual')).toBe(6);
   });
 
-  it('gives a mother maternity leave once the birth date is known, and never to a man', async () => {
+  it('BUG-E1 gives maternity leave only to someone recorded as female, never by default', async () => {
     const mona = await employee();
+    const unknown = await create(mona, { type: 'maternity', to: '2027-03-31', intent: 'draft' });
+    expect(unknown.body).toMatchObject({ code: 'MATERNITY_GENDER_MISSING' });
     await testApp.prisma.user.update({ where: { id: mona.id }, data: { gender: 'male' } });
     const refused = await create(mona, { type: 'maternity', to: '2027-03-31' })
       .attach('attachment', PDF, 'certificate.pdf')
@@ -251,7 +253,9 @@ describe('creating a request', () => {
         .expect(201)
     ).body as LeaveRequestDetail;
     expect(request.days).toBe(121);
-    const tooLong = await create(await employee(), { type: 'maternity', to: '2027-04-21' })
+    const hana = await employee();
+    await testApp.prisma.user.update({ where: { id: hana.id }, data: { gender: 'female' } });
+    const tooLong = await create(hana, { type: 'maternity', to: '2027-04-21' })
       .attach('attachment', PDF, 'certificate.pdf')
       .expect(422);
     expect(tooLong.body).toMatchObject({ code: 'MATERNITY_TOO_LONG' });
@@ -275,7 +279,7 @@ describe('creating a request', () => {
 describe('drafts', () => {
   it('stay private to their owner until submitted, then can be submitted only once', async () => {
     const ahmed = await employee();
-    const draft = await created(ahmed, { intent: 'draft', reason: '' });
+    const draft = await created(ahmed, { intent: 'draft' });
     expect(draft).toMatchObject({ status: 'draft', viewer: { canSubmit: true } });
     await get(manager, `/requests/${draft.id}`).expect(404);
     await post(manager, `/approvals/${draft.id}/approve`).expect(404);

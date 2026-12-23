@@ -19,10 +19,10 @@ const accepts = (change: object) =>
   leaveRequestInputSchema.safeParse({ ...input, ...change }).success;
 
 describe('leave request input', () => {
-  it('needs a reason to submit but not to save a draft', () => {
+  it('needs a reason, on a draft too', () => {
     expect(accepts({})).toBe(true);
     expect(accepts({ reason: '  a ' })).toBe(false);
-    expect(accepts({ reason: '', intent: 'draft' })).toBe(true);
+    expect(accepts({ reason: '', intent: 'draft' })).toBe(false);
   });
   it('reports a missing reason next to missing dates, so the form shows both at once', () => {
     const result = leaveRequestInputSchema.safeParse({ ...input, from: '', to: '', reason: '' });

@@ -7,6 +7,8 @@ import {
   canPickDay,
   documentRule,
   periodDays,
+  periodImpact,
+  periodParts,
   periodProblem,
   pickDay,
 } from './leave-period';
@@ -18,12 +20,26 @@ const options: LeaveFormOptions = {
   calendar: { workingWeekdays: [0, 1, 2, 3, 4], holidays: ['2027-01-07'] },
   policy: DEFAULT_LEAVE_POLICY,
   joinedOn: '2020-01-01',
+  gender: null,
+  annual: {
+    years: [
+      { year: 2026, credit: 21, used: 7 },
+      { year: 2027, credit: 21, used: 14 },
+    ],
+    firstYear: 2026,
+    settleWithinYears: 3,
+  },
   balances: [
     annual(2026, 14),
     annual(2027, 21),
     { type: 'sick', year: 2026, totalDays: null, usedDays: 0, remainingDays: null },
   ],
-  usage: { casualDaysThisYear: 6, childbirthTimes: 0, hajjTimes: 0, maternityTimes: 0 },
+  usage: {
+    casualDays: [{ year: 2026, days: 6 }],
+    childbirthTimes: 0,
+    hajjTimes: 0,
+    maternityTimes: 0,
+  },
   warnings: [],
   toSettle: 0,
   approver: { kind: 'admins', person: null },
@@ -68,9 +84,24 @@ describe('period', () => {
   });
 });
 
+describe('a period across two leave years', () => {
+  it('takes each day from its own year', () => {
+    // Tue 29 to Thu 31 Dec 2026, then Sun 3 and Mon 4 Jan 2027.
+    const period = { from: '2026-12-29', to: '2027-01-04' };
+    expect(periodParts('annual', period, options)).toEqual([
+      { year: 2026, days: 3 },
+      { year: 2027, days: 2 },
+    ]);
+    expect(periodImpact('annual', period, options)).toEqual([
+      { year: 2026, before: 14, after: 11, casual: null },
+      { year: 2027, before: 18, after: 16, casual: null },
+    ]);
+  });
+});
+
 describe('rules before sending', () => {
   it.each([
-    ['annual', '2026-12-15', '2027-01-05', 'INSUFFICIENT_BALANCE'],
+    ['annual', '2026-12-15', '2027-01-31', 'INSUFFICIENT_BALANCE'],
     ['casual', '2026-12-15', '2026-12-17', 'CASUAL_TOO_LONG'],
     ['casual', '2026-12-15', '2026-12-16', 'CASUAL_YEAR_LIMIT'],
     ['casual', '2027-01-03', '2027-01-04', null],
@@ -78,6 +109,7 @@ describe('rules before sending', () => {
     ['childbirth', '2026-12-15', '2026-12-16', 'CHILDBIRTH_TOO_LONG'],
     ['sick', '2026-12-13', '2026-12-15', 'LEAVE_IN_PAST'],
     ['hajj', '2027-01-01', '2027-02-15', 'HAJJ_TOO_LONG'],
+    ['maternity', '2027-01-01', '2027-02-15', 'MATERNITY_GENDER_MISSING'],
   ] as const)('%s from %s to %s: %s', (type, from, to, problem) => {
     expect(periodProblem(type, { from, to }, options)).toBe(problem);
   });
@@ -97,7 +129,7 @@ describe('casualUsedFor', () => {
     expect(casualUsedFor({ from: '2027-01-03', to: '2027-01-03' }, options)).toBe(0);
   });
   it('refuses casual leave once this year’s days are used, but not in the next year', () => {
-    const full = { ...options, usage: { ...options.usage, casualDaysThisYear: 7 } };
+    const full = { ...options, usage: { ...options.usage, casualDays: [{ year: 2026, days: 7 }] } };
     expect(periodProblem('casual', { from: '2026-12-20', to: '2026-12-20' }, full)).toBe(
       'CASUAL_YEAR_LIMIT',
     );

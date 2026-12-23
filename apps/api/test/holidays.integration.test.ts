@@ -377,15 +377,12 @@ describe('balances and decisions', () => {
         201,
       )
     ).body as LeaveRequestDetail;
-    const expected = {
-      before: 15,
-      after: 13,
-      casual: { usedBefore: 0, usedAfter: 2, maxDaysPerYear: 7 },
-    };
+    const casual = { usedBefore: 0, usedAfter: 2, maxDaysPerYear: 7 };
+    const expected = [{ year: 2026, before: 15, after: 13, casual }];
     expect((await leaveDetail(employee, request.id)).balanceImpact).toEqual(expected);
     expect((await leaveDetail(manager, request.id)).balanceImpact).toEqual(expected);
     await approve(manager, request.id);
-    expect((await leaveDetail(manager, request.id)).balanceImpact).toBeNull();
+    expect((await leaveDetail(manager, request.id)).balanceImpact).toEqual([]);
     const balances = (await overview(employee)).balances;
     expect(balances.find((row) => row.type === 'annual')).toMatchObject({ remainingDays: 13 });
     expect(balances.find((row) => row.type === 'casual')).toMatchObject({
@@ -402,7 +399,7 @@ describe('balances and decisions', () => {
         201,
       )
     ).body as LeaveRequestDetail;
-    expect(request.balanceImpact).toBeNull();
+    expect(request.balanceImpact).toEqual([]);
   });
 });
 

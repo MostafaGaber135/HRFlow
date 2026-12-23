@@ -41,7 +41,8 @@ export async function recordLeaveEvents(
 
 interface LeaveNotification {
   recipientIds: readonly string[];
-  messageKey: 'leave.submitted' | 'leave.approved' | 'leave.rejected' | 'leave.commented';
+  messageKey:
+    'leave.submitted' | 'leave.approved' | 'leave.rejected' | 'leave.commented' | 'leave.withdrawn';
   params: Record<string, string>;
   tone: NotificationTone;
   requestId: string;

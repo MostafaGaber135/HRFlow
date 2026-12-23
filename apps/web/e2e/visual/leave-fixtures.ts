@@ -4,7 +4,7 @@ import {
   DEFAULT_DEPARTMENTS,
   DEFAULT_LEAVE_POLICY,
   DEFAULT_TIME_ZONE,
-  countWorkingDays,
+  countLeaveDays,
   zonedTimeToUtc,
   type LeaveFormOptions,
   type LeaveRequestDetail,
@@ -73,8 +73,9 @@ function summaryOf(request: Sample) {
     from,
     to,
     status,
-    days: countWorkingDays(from, to, LEAVE_CALENDAR),
+    days: countLeaveDays(type, { from, to }, LEAVE_CALENDAR),
     createdAt: eventAt(request, 'created') ?? '',
+    submittedAt: eventAt(request, 'submitted') ?? null,
     attachment: request.attachmentName
       ? { name: request.attachmentName, downloadable: true }
       : null,
@@ -111,12 +112,12 @@ export function requestDetail(
   const request = LEAVE_REQUESTS.find((candidate) => sampleRequestId(candidate.code) === id);
   if (!request) return undefined;
   const decidedAt = eventAt(request, 'approved', 'rejected');
+  const summary = summaryOf(request);
   return {
-    ...summaryOf(request),
+    ...summary,
     employee: personOf(request.employeeKey),
     lineManager: actorOf(MANAGER),
     reason: request.reason[locale],
-    submittedAt: eventAt(request, 'submitted') ?? null,
     decision: decidedAt ? { by: actorOf(MANAGER), at: decidedAt, automatic: false } : null,
     approver: decidedAt ? null : MANAGER_APPROVES,
     comments: request.comments.map((comment, index) => ({
@@ -136,8 +137,10 @@ export function requestDetail(
     viewer: {
       canDecide: role !== 'employee' && request.status === 'pending',
       canSubmit: role === 'employee' && request.status === 'draft',
+      canWithdraw: role === 'employee' && request.status === 'pending',
     },
-    balanceImpact: null,
+    years: [{ year: YEARS[0], days: summary.days }],
+    balanceImpact: [],
   };
 }
 
@@ -153,6 +156,15 @@ export const AHMED_FORM_OPTIONS: LeaveFormOptions = {
   calendar: LEAVE_CALENDAR,
   policy: DEFAULT_LEAVE_POLICY,
   joinedOn: EMPLOYEES.find((employee) => employee.key === AHMED)?.joinedOn ?? DEMO_TODAY,
+  gender: 'male',
+  annual: {
+    years: [
+      { year: YEARS[0], credit: ANNUAL_DAYS, used: ANNUAL_DAYS - LEFT_THIS_YEAR },
+      { year: YEARS[1], credit: ANNUAL_DAYS, used: 0 },
+    ],
+    firstYear: YEARS[0],
+    settleWithinYears: DEFAULT_LEAVE_POLICY.settleWithinYears,
+  },
   balances: [
     ...THIS_YEAR.map((balance) => ({ ...balance, year: YEARS[0] })),
     ...sampleBalances(ANNUAL_DAYS + LEFT_THIS_YEAR, {}).map((balance) => ({
@@ -161,7 +173,7 @@ export const AHMED_FORM_OPTIONS: LeaveFormOptions = {
     })),
   ],
   usage: {
-    casualDaysThisYear: AHMED_USED.casual ?? 0,
+    casualDays: [{ year: YEARS[0], days: AHMED_USED.casual ?? 0 }],
     childbirthTimes: 0,
     hajjTimes: 0,
     maternityTimes: 0,

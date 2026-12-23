@@ -41,9 +41,9 @@ describe('leave account', () => {
     expect(account.toSettle).toBe(0);
   });
 
-  it('shows days taken beyond everything credited, and never a negative balance', () => {
+  it('shows days taken beyond everything credited, as a negative balance (BUG-K1)', () => {
     const account = leaveAccount(years([2026, 5, 8]), 2026, 3, 2026);
-    expect(account).toMatchObject({ available: 0, overdrawn: 3 });
+    expect(account).toMatchObject({ available: -3, overdrawn: 3 });
   });
 
   it('ignores years before the switch and after the current year', () => {

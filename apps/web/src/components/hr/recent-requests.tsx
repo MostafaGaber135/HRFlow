@@ -15,6 +15,7 @@ export const REQUEST_STATUS_TONE: Record<RequestStatus, BadgeTone> = {
   pending: 'warning',
   approved: 'success',
   rejected: 'danger',
+  cancelled: 'neutral',
 };
 
 function RequestRow({ request }: { request: RecentRequest }) {

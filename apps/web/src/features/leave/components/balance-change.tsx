@@ -3,8 +3,10 @@
 import type { BalanceImpact } from '@hrflow/shared';
 import { ArrowRight, Info } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLocale } from '@/app/providers/locale-provider';
 import { Icon } from '@/components/ui/icon';
 import { Note } from '@/components/ui/note';
+import { formatDays } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
 
 interface BalanceChangeProps {
@@ -46,21 +48,40 @@ export function CasualNote() {
   );
 }
 
-/** What approving a request does, as the server worked it out (annual and casual requests not yet decided). */
-export function ImpactLines({ impact }: { impact: BalanceImpact }) {
+interface ImpactLinesProps {
+  impact: readonly BalanceImpact[];
+}
+
+/** What approving a request does, by leave year; the years are named only when there is more than one. */
+export function ImpactLines({ impact }: ImpactLinesProps) {
   const { t } = useTranslation('leave');
+  const { locale } = useLocale();
+  const split = impact.length > 1;
   return (
     <div className="grid">
-      {impact.casual ? (
-        <BalanceChange
-          label={t('change.casualThisYear')}
-          before={impact.casual.usedBefore}
-          after={impact.casual.usedAfter}
-          of={impact.casual.maxDaysPerYear}
-        />
-      ) : null}
-      <BalanceChange label={t('change.annual')} before={impact.before} after={impact.after} />
-      {impact.casual ? <CasualNote /> : null}
+      {impact.map(({ year, before, after, casual }) => (
+        <div
+          key={year}
+          className={cn(split && 'border-b border-border py-2 last-of-type:border-b-0')}
+        >
+          {split ? (
+            <div className="flex justify-between gap-3 text-caption text-ink-muted">
+              <span>{t('change.leaveYear', { year })}</span>
+              <span>{formatDays(before - after, locale)}</span>
+            </div>
+          ) : null}
+          {casual ? (
+            <BalanceChange
+              label={t(split ? 'change.casualUsed' : 'change.casualThisYear')}
+              before={casual.usedBefore}
+              after={casual.usedAfter}
+              of={casual.maxDaysPerYear}
+            />
+          ) : null}
+          <BalanceChange label={t('change.annual')} before={before} after={after} />
+        </div>
+      ))}
+      {impact.some(({ casual }) => casual) ? <CasualNote /> : null}
     </div>
   );
 }

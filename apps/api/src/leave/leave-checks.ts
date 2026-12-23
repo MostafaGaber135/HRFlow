@@ -4,11 +4,12 @@
 import {
   findLeaveProblem,
   isoDateInTimeZone,
-  leaveDays,
   leaveYearOf,
   needsDocument,
+  splitLeaveDays,
   type LeavePeriod,
   type LeaveTypeKey,
+  type LeaveYearDays,
 } from '@hrflow/shared';
 import { loadAttendancePolicy } from '../attendance/attendance-policy.js';
 import { asDbDate } from '../attendance/day-status.js';
@@ -29,37 +30,33 @@ export async function lockPerson(tx: TenantTransaction, userId: string): Promise
   await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`;
 }
 
-/** Returns the days the request takes, or throws the first rule it breaks. */
+/** Returns the days the request takes in each leave year, or throws the first rule it breaks. */
 export async function checkRequest(
   tx: TenantTransaction,
   userId: string,
   type: LeaveTypeKey,
   period: LeavePeriod,
   now: Date,
-): Promise<number> {
-  const [calendarPolicy, setup, person] = await Promise.all([
+): Promise<LeaveYearDays[]> {
+  const [{ calendar, timeZone }, setup, person, usage] = await Promise.all([
     loadAttendancePolicy(tx),
     loadLeaveSetup(tx),
     loadLeavePerson(tx, userId),
+    loadUsage(tx, userId),
   ]);
-  const today = isoDateInTimeZone(now, calendarPolicy.timeZone);
-  const year = leaveYearOf(period.from, setup.policy.leaveYearStartMonth);
-  if (year > currentLeaveYear(setup, today) + 1)
+  const { policy } = setup;
+  const today = isoDateInTimeZone(now, timeZone);
+  // Nothing beyond the end of the next leave year, as on the form's calendar.
+  const last = currentLeaveYear(setup, today) + 1;
+  if (leaveYearOf(period.from, policy.leaveYearStartMonth) > last)
     throw new ApiException('VALIDATION_FAILED', { from: 'too_big' });
-  const [{ account }, usage] = await Promise.all([
-    loadAnnualAccount(tx, userId, setup, person, year),
-    loadUsage(tx, userId, setup, year),
-  ]);
-  const problem = findLeaveProblem(type, period, {
-    today,
-    calendar: calendarPolicy.calendar,
-    policy: setup.policy,
-    person,
-    annualAvailable: account.available,
-    usage,
-  });
+  if (leaveYearOf(period.to, policy.leaveYearStartMonth) > last)
+    throw new ApiException('VALIDATION_FAILED', { to: 'too_big' });
+  const { ledger: annual } = await loadAnnualAccount(tx, userId, setup, person, last);
+  const context = { today, calendar, policy, person, annual, usage };
+  const problem = findLeaveProblem(type, period, context);
   if (problem) throw new ApiException(problem);
-  return leaveDays(type, period, calendarPolicy.calendar);
+  return splitLeaveDays(type, period, calendar, policy.leaveYearStartMonth);
 }
 
 /** Pending and approved requests hold their days; drafts and rejected ones do not. */
