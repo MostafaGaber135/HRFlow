@@ -89,7 +89,7 @@ function AcceptTerms({ state }: { state: SignUpFormState }) {
   const errorId = useId();
   return (
     <div className="grid gap-(--auth-terms-gap)">
-      <label htmlFor={checkboxId} className="flex items-center gap-2.5">
+      <label htmlFor={checkboxId} className="flex items-center gap-2.5 coarse:min-h-11">
         <Controller
           control={state.form.control}
           name="acceptTerms"

@@ -23,7 +23,7 @@ export const listPanelClassName =
   'z-70 overflow-hidden rounded-lg border border-border bg-surface text-ink shadow-md outline-none';
 /** One row of an open list; `data-highlighted` is the keyboard or pointer position. */
 export const listItemClassName = cn(
-  'relative flex min-h-9 cursor-pointer items-center gap-2 rounded-md ps-2.5 pe-8 text-start text-body-sm text-ink',
+  'relative flex min-h-9 coarse:min-h-11 cursor-pointer items-center gap-2 rounded-md ps-2.5 pe-8 text-start text-body-sm text-ink',
   'outline-none select-none data-highlighted:bg-muted data-disabled:cursor-not-allowed data-disabled:opacity-50',
   'aria-selected:font-medium',
 );
@@ -56,7 +56,7 @@ function SelectTrigger({ props }: { props: SelectProps }) {
       aria-required={props['aria-required']}
       className={cn(
         controlClassName,
-        'group flex h-10 cursor-pointer items-center justify-between gap-2 ps-3 pe-3 text-start',
+        'group flex h-10 coarse:h-11 cursor-pointer items-center justify-between gap-2 ps-3 pe-3 text-start',
         'data-placeholder:text-ink-muted disabled:opacity-70',
         className,
       )}

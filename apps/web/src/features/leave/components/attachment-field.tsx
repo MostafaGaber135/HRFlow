@@ -24,7 +24,7 @@ const DOCUMENT_HINT: Record<
   unpaid: null,
 };
 const ZONE_CLASS =
-  'grid cursor-pointer justify-items-center gap-1 rounded-lg border-[1.5px] border-dashed border-border-strong p-5 text-center text-[13px] leading-[inherit] text-ink-muted hover:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring';
+  'grid cursor-pointer justify-items-center gap-1 rounded-lg border-[1.5px] border-dashed border-border-strong p-5 text-center text-[0.8125rem] leading-[inherit] text-ink-muted hover:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring';
 
 interface AttachmentFieldProps {
   type: LeaveTypeKey;
@@ -40,7 +40,7 @@ function UploadPrompt() {
       <span>
         <b className="text-primary">{t('uploadAction')}</b> {t('uploadOrDrag')}
       </span>
-      <small className="text-[12px]">{t('uploadTypes')}</small>
+      <small className="text-[0.75rem]">{t('uploadTypes')}</small>
     </>
   );
 }
@@ -56,7 +56,7 @@ function ChosenFile({ name, onRemove }: { name: string; onRemove: () => void }) 
       <button
         type="button"
         onClick={onRemove}
-        className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="tap flex-none cursor-pointer border-0 bg-transparent p-0 text-[0.8125rem] font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {t('removeFile')}
       </button>

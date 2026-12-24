@@ -225,20 +225,22 @@ function HolidayText({ holiday }: { holiday: Holiday }) {
   const { locale } = useLocale();
   const shown = useShownNames();
   return (
-    <>
-      <span className="grid w-28 flex-none text-body-sm tabular-nums max-phone:w-22">
+    <span className="flex min-w-0 flex-1 items-center gap-3 max-[26rem]:grid max-[26rem]:gap-0.5">
+      <span className="grid w-28 flex-none text-body-sm tabular-nums max-phone:w-22 max-[26rem]:w-auto">
         <b className="font-semibold">{formatIsoDate(holiday.date, locale, true)}</b>
         <small className="text-caption text-ink-muted">{weekdayName(holiday.date, locale)}</small>
       </span>
       <span className="grid min-w-0 flex-1">
-        <b className="truncate text-ui font-medium">{holiday.name[locale]}</b>
+        <b className="truncate text-ui font-medium max-[26rem]:whitespace-normal">
+          {holiday.name[locale]}
+        </b>
         {shown.both ? (
           <small className="truncate text-caption text-ink-muted">
             {locale === 'ar' ? holiday.name.en : holiday.name.ar}
           </small>
         ) : null}
       </span>
-    </>
+    </span>
   );
 }
 

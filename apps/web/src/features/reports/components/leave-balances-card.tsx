@@ -55,7 +55,7 @@ function DepartmentFilter({ filters, departments, onChange }: FilterProps) {
           {...control}
           searchLabel={t('common:searchDepartments')}
           emptyText={t('common:noMatches')}
-          listClassName="min-w-56"
+          listClassName="min-w-[min(14rem,calc(100vw-16px))]"
           value={filters.departmentId}
           onValueChange={(departmentId) => {
             onChange({ departmentId });
@@ -125,7 +125,7 @@ function BalanceFilters({
   return (
     <div className="flex flex-wrap items-end gap-3 px-5 py-3.5 max-phone:px-4">
       <DepartmentFilter filters={filters} departments={departments} onChange={onChange} />
-      <label className="flex h-10 items-center gap-2 text-body-sm">
+      <label className="flex h-10 coarse:h-11 items-center gap-2 text-body-sm">
         <Switch
           checked={filters.toSettleOnly}
           onCheckedChange={(toSettleOnly) => {

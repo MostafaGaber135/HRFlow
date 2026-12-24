@@ -120,7 +120,7 @@ function PeriodField({
   return (
     <div role="group" aria-label={t('dateRange')} className="grid gap-1.5">
       <span className="text-label">{t('dateRange')}</span>
-      <div className="grid grid-cols-2 gap-4 max-phone:grid-cols-1">
+      <div className="grid gap-4 min-[62.5rem]:grid-cols-[minmax(20rem,1fr)_minmax(0,1fr)]">
         <RangeCalendar
           type={form.type}
           period={period}

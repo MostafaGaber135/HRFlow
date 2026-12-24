@@ -42,7 +42,7 @@ function FilterSelect(props: FilterSelectProps) {
           value={value}
           onValueChange={onChange}
           options={options}
-          listClassName="min-w-56"
+          listClassName="min-w-[min(14rem,calc(100vw-16px))]"
         />
       ) : (
         <Select aria-label={label} value={value} onValueChange={onChange} options={options} />

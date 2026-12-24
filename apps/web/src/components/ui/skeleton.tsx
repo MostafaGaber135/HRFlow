@@ -12,7 +12,7 @@ export function Skeleton({ className, onTable = false }: SkeletonProps) {
     <span
       aria-hidden="true"
       className={cn(
-        'block h-3 animate-skeleton rounded-sm',
+        'block h-3 max-w-full min-w-0 animate-skeleton rounded-sm',
         onTable ? 'bg-border' : 'bg-muted',
         className,
       )}

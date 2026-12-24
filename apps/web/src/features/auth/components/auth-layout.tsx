@@ -10,10 +10,11 @@ import { AuthHero } from './auth-hero';
 
 function AuthTopBar() {
   return (
-    <div className="flex items-center gap-2.5 max-[340px]:gap-1">
+    <div className="flex items-center gap-2.5 max-[21.25rem]:gap-1">
       <div className="flex items-center gap-2.5">
         <BrandMark />
-        <b className="text-brand leading-[1.2]">HRFlow</b>
+        {/* The smallest phones need the row for the language and theme buttons; the logo says it alone there. */}
+        <b className="text-brand leading-[1.2] max-[21.25rem]:sr-only">HRFlow</b>
       </div>
       <div className="min-w-0 flex-1" />
       <LanguageSwitch />
@@ -41,7 +42,7 @@ export function AuthLayout({
   children,
 }: AuthLayoutProps) {
   return (
-    <div className="auth-page grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-surface max-wide:grid-cols-1">
+    <div className="auth-page safe-x safe-top grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-surface max-wide:grid-cols-1">
       <main className="flex min-h-0 flex-col gap-(--auth-stack-gap) bg-bg px-(--auth-pad-x) py-(--auth-pad-y)">
         <AuthTopBar />
         <div className="m-auto w-110 max-w-full rounded-xl border border-border bg-surface p-(--auth-card-pad) shadow-md">

@@ -67,7 +67,7 @@ function DecisionForm({ request }: RequestProps) {
     <CardBody className="grid gap-4">
       {manager && !isSelf(manager.id) ? <WaitingFor approver={request.approver} /> : null}
       {isDemo ? null : <DecisionComment decision={decision} />}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <DecisionButtons decision={decision} size="md" className="flex-1" />
       </div>
     </CardBody>

@@ -280,7 +280,7 @@ function ContactFields({
 function ProfileLink() {
   const { t } = useTranslation('employees');
   return (
-    <Link to="/profile" className="text-caption font-medium text-primary hover:underline">
+    <Link to="/profile" className="tap w-fit text-caption font-medium text-primary hover:underline">
       {t('openProfile')}
     </Link>
   );

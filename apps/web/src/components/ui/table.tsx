@@ -23,7 +23,12 @@ function useOverflow() {
   return { ref, overflowing };
 }
 
-export function TableWrap({ className, ...props }: ComponentProps<'div'>) {
+interface TableWrapProps extends ComponentProps<'div'> {
+  /** For a table with many columns: it needs more room before it is shown as a table. */
+  manyColumns?: boolean;
+}
+
+export function TableWrap({ className, manyColumns = false, ...props }: TableWrapProps) {
   const { ref, overflowing } = useOverflow();
   return (
     <div
@@ -31,6 +36,7 @@ export function TableWrap({ className, ...props }: ComponentProps<'div'>) {
       tabIndex={overflowing ? 0 : undefined}
       className={cn(
         'overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+        manyColumns ? '@container/wide-table' : '@container/table',
         className,
       )}
       {...props}
@@ -95,7 +101,7 @@ export function TableCell({ className, label, card, ...props }: TableCellProps) 
   );
 }
 
-/** A Table that turns into one card per row under 640px (styles in globals.css); give its cells labels.
+/** A Table that turns into one card per row where its box is too narrow for a table (styles in globals.css); give its cells labels.
  *  The parts carry explicit roles: browsers drop table meaning from elements that are no longer shown as a table. */
 export function ResponsiveTable(props: ComponentProps<'table'>) {
   return <Table role="table" data-cards="" {...props} />;
@@ -115,7 +121,7 @@ export function TableSkeletonRow({ columns }: { columns: SkeletonColumn[] }) {
         <TableCell key={index} card={column.withAvatar ? 'title' : undefined}>
           {column.withAvatar ? (
             <span className="flex items-center gap-3">
-              <Skeleton onTable className="size-9 rounded-full" />
+              <Skeleton onTable className="size-9 flex-none rounded-full" />
               <Skeleton onTable className={column.barClassName} />
             </span>
           ) : column.barClassName ? (

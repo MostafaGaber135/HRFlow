@@ -21,7 +21,7 @@ export function Sidebar({ collapsed = false, className, ...props }: SidebarProps
         data-slot="sidebar"
         data-collapsed={collapsed || undefined}
         className={cn(
-          'flex w-sidebar shrink-0 flex-col gap-1 short:gap-0.5 border-e border-border bg-surface px-3 py-4 transition-[width] duration-150',
+          'flex w-sidebar shrink-0 flex-col gap-1 short:gap-0.5 border-e border-border bg-surface px-3 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] squat:pt-2 squat:pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] transition-[width] duration-150',
           collapsed && 'w-sidebar-rail items-center',
           className,
         )}
@@ -46,7 +46,7 @@ export function useSidebar() {
 export function SidebarBrand({ name, subtitle, className }: SidebarBrandProps) {
   const { collapsed } = useContext(SidebarContext);
   return (
-    <div className={cn('flex items-center gap-2.5 px-2 pt-1 pb-4 short:pb-3', className)}>
+    <div className={cn('flex flex-none items-center gap-2.5 px-2 pt-1 pb-4 short:pb-3', className)}>
       <BrandMark />
       {collapsed ? null : (
         <div className="grid min-w-0 leading-[1.2]">
@@ -56,6 +56,21 @@ export function SidebarBrand({ name, subtitle, className }: SidebarBrandProps) {
           ) : null}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The menu itself: it scrolls where the window is too short for it, so the person and Sign out stay in sight. */
+export function SidebarMenu({ children }: { children: ReactNode }) {
+  const { collapsed } = useContext(SidebarContext);
+  return (
+    <div
+      className={cn(
+        '-mx-3 -my-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-1 short:gap-0.5',
+        collapsed && 'items-center',
+      )}
+    >
+      {children}
     </div>
   );
 }
@@ -72,7 +87,7 @@ export function SidebarUser({ name, roleName, seed }: SidebarUserProps) {
   return (
     <div
       data-slot="sidebar-user"
-      className="mt-2 flex items-center gap-2.5 border-t border-border p-3"
+      className="mt-2 flex flex-none items-center gap-2.5 border-t border-border p-3 squat:mt-0 squat:py-1.5"
     >
       <Avatar name={name} seed={seed} />
       {collapsed ? null : (
@@ -113,7 +128,7 @@ interface NavItemProps {
 
 function navItemClassName(active: boolean, collapsed: boolean, className?: string): string {
   return cn(
-    'relative flex h-10 short:h-9 w-full cursor-pointer items-center gap-3 rounded-md border-0 bg-transparent px-3 text-start text-ui font-medium text-ink-muted no-underline',
+    'relative flex h-10 min-h-8 shrink short:h-9 coarse:h-11 coarse:shrink-0 w-full cursor-pointer items-center gap-3 rounded-md border-0 bg-transparent px-3 text-start text-ui font-medium text-ink-muted no-underline',
     'hover:bg-muted hover:text-ink',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
     active &&

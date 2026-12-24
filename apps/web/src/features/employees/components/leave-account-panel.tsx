@@ -73,7 +73,7 @@ function AccountYears({ account }: { account: LeaveAccountView }) {
   const { t } = useTranslation('employees');
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-body-sm">
+      <table className="w-full border-collapse text-body-sm max-[20.5rem]:text-micro">
         <caption className="sr-only">{t('account.title')}</caption>
         <AccountHead />
         <tbody className="tabular-nums">

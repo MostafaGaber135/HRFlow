@@ -14,7 +14,13 @@ export const controlClassName = cn(
 );
 
 export function Input({ className, type = 'text', ...props }: ComponentProps<'input'>) {
-  return <input type={type} className={cn(controlClassName, 'h-10 px-3', className)} {...props} />;
+  return (
+    <input
+      type={type}
+      className={cn(controlClassName, 'h-10 coarse:h-11 px-3', className)}
+      {...props}
+    />
+  );
 }
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {

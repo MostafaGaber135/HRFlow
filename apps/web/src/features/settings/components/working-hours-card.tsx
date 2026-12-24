@@ -88,7 +88,7 @@ export function WorkingHoursCard({ form }: { form: SettingsForm }) {
   return (
     <SettingsCard title={t('workingHours')}>
       <WorkingDays form={form} />
-      <div className="grid grid-cols-3 gap-4 max-phone:grid-cols-1">
+      <div className="grid grid-cols-3 gap-4 max-[56.25rem]:grid-cols-1">
         <TimeField
           form={form}
           name="workplace.workStart"

@@ -86,7 +86,7 @@ function LeaveSection() {
       {canRequest ? (
         <Link
           to="/leave/balances"
-          className="hidden justify-self-end text-ui-sm font-semibold text-primary hover:underline max-phone:block focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="tap hidden justify-self-end text-ui-sm font-semibold text-primary hover:underline max-phone:block focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {t('allBalances')}
         </Link>

@@ -125,6 +125,12 @@ hourly reset. Off by default: [docs/DEMO.md](docs/DEMO.md).
 - `pnpm --filter @hrflow/web test:a11y` audits every screen with axe (WCAG 2.2 A and AA), in both languages and themes
   and at phone width.
 
+- `pnpm --filter @hrflow/web test:responsive` opens every page, dialog, menu and list in both languages at 24 sizes from
+  280x653 to 3840x2160 in Chromium (mouse and touch), Firefox and WebKit: no sideways scrolling, overlaps, unreachable
+  buttons or touch targets under 44 px. It also tries 200% zoom, larger text, very long names and amounts, empty pages,
+  the on-screen keyboard and a notch. Firefox and WebKit look at what opens from a page at six of the sizes. The full
+  set takes about three hours; `test:responsive:quick` is the small set for CI, about two minutes.
+
 ## Deploying
 
 [`docs/DEPLOY.md`](docs/DEPLOY.md) covers the Docker setup and [`docs/SECURITY.md`](docs/SECURITY.md) what is protected

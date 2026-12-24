@@ -102,6 +102,8 @@ jobs:
         run: pnpm --filter @hrflow/web test:flows
       - name: Layout at every supported size
         run: pnpm --filter @hrflow/web test:layout
+      - name: Every page at six screen sizes (the full set is test:responsive)
+        run: pnpm --filter @hrflow/web test:responsive:quick
       - name: Accessibility (axe, every screen, both languages and themes)
         run: pnpm --filter @hrflow/web test:a11y
       - name: End to end (production build, real API, mail through Mailpit)

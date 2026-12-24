@@ -110,9 +110,9 @@ function BalanceSums({ balance, days }: BalanceRowsProps) {
     <>
       <CurrentBalance balance={balance} />
       <RequestedDays days={days} />
-      <div className="mt-1.5 flex justify-between border-t border-border pt-3 pb-1.5 text-[15px]">
+      <div className="mt-1.5 flex justify-between border-t border-border pt-3 pb-1.5 text-[0.9375rem]">
         <span>{t('remainingAfter')}</span>
-        <b dir="ltr" className="text-[24px] leading-7.5">
+        <b dir="ltr" className="text-[1.5rem] leading-7.5">
           {balance.remainingDays - days}
         </b>
       </div>

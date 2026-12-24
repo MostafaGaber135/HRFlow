@@ -53,7 +53,7 @@ export function ToastCard({
   return (
     <div
       className={cn(
-        'flex min-w-toast-min max-w-toast-max items-start gap-3 rounded-lg border border-border bg-surface px-3.5 py-3 text-ui leading-ltr text-ink shadow-lg',
+        'flex min-w-[min(var(--spacing-toast-min),calc(100vw-24px))] max-w-toast-max items-start gap-3 rounded-lg border border-border bg-surface px-3.5 py-3 text-ui leading-ltr text-ink shadow-lg',
         className,
       )}
     >

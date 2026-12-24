@@ -5,8 +5,22 @@
 @import './tokens.css';
 
 /* Laptop windows too short for the full-height menu rows. */
-@custom-variant short (@media (max-height: 780px));
+@custom-variant short (@media (max-height: 48.75rem));
+/* A phone on its side, or a window with the on-screen keyboard open. */
+@custom-variant squat (@media (max-height: 30rem));
+/* Fingers instead of a mouse: controls are at least 44px. */
+@custom-variant coarse (@media (pointer: coarse));
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* A ResponsiveTable whose box is too narrow for its columns; `wide-table` is for the tables with the most of them. */
+@custom-variant cards {
+  @container table (width < 52rem) {
+    @slot;
+  }
+  @container wide-table (width < 61.25rem) {
+    @slot;
+  }
+}
 
 /* Same names as docs/design/implementation.md; `inline` makes utilities read the token variable directly. */
 @theme inline {
@@ -60,37 +74,38 @@
   --spacing: var(--space-1);
 }
 
-/* Type scale from tokens.json (type.groups); src/styles/tokens.test.ts keeps these in sync. */
+/* Type scale from tokens.json (type.groups), in rem so that text follows the size people set in their browser;
+   src/styles/tokens.test.ts keeps these in sync. */
 @theme {
   --text-*: initial;
-  --text-display-lg: 56px;
-  --text-display-lg--line-height: 56px;
+  --text-display-lg: 3.5rem;
+  --text-display-lg--line-height: 3.5rem;
   --text-display-lg--font-weight: 700;
-  --text-display-md: 30px;
-  --text-display-md--line-height: 38px;
+  --text-display-md: 1.875rem;
+  --text-display-md--line-height: 2.375rem;
   --text-display-md--font-weight: 700;
-  --text-title-lg: 24px;
-  --text-title-lg--line-height: 34px;
+  --text-title-lg: 1.5rem;
+  --text-title-lg--line-height: 2.125rem;
   --text-title-lg--font-weight: 700;
-  --text-title-md: 18px;
-  --text-title-md--line-height: 28px;
+  --text-title-md: 1.125rem;
+  --text-title-md--line-height: 1.75rem;
   --text-title-md--font-weight: 700;
   /* HRFlowApp `.h2`: card headings inside the app screens. */
-  --text-card-title: 16px;
-  --text-card-title--line-height: 26px;
+  --text-card-title: 1rem;
+  --text-card-title--line-height: 1.625rem;
   --text-card-title--font-weight: 700;
-  --text-title-sm: 15px;
-  --text-title-sm--line-height: 24px;
+  --text-title-sm: 0.9375rem;
+  --text-title-sm--line-height: 1.5rem;
   --text-title-sm--font-weight: 600;
-  --text-body: 14px;
-  --text-body--line-height: 24px;
-  --text-body-sm: 13px;
-  --text-body-sm--line-height: 20px;
-  --text-label: 13px;
-  --text-label--line-height: 20px;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.5rem;
+  --text-body-sm: 0.8125rem;
+  --text-body-sm--line-height: 1.25rem;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.25rem;
   --text-label--font-weight: 600;
-  --text-caption: 12px;
-  --text-caption--line-height: 18px;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.125rem;
   --text-caption--font-weight: 500;
 
   /* Component metrics that docs/design/components/bundle.css fixes outside the token scale. */
@@ -104,28 +119,29 @@
   --container-page: 1240px;
   /* .wrap.narrow: settings-style screens (roles, company settings). */
   --container-narrow: 1080px;
-  --text-brand: 16px;
-  --text-rail-count: 10px;
+  --text-brand: 1rem;
+  --text-rail-count: 0.625rem;
   /* 14px that keeps the inherited 22px (LTR) / 24px (RTL) line height, like bundle.css controls. */
-  --text-ui: 14px;
-  --leading-ltr: 22px;
+  --text-ui: 0.875rem;
+  --leading-ltr: 1.375rem;
   --radius-segment: 8px;
   /* Auth hero (.hero-in h2, .hero-in p), the phone page title (.h1 under 760px) and 11px nav captions. */
-  --text-hero-title: 32px;
-  --text-hero-title--line-height: 44px;
+  --text-hero-title: 2rem;
+  --text-hero-title--line-height: 2.75rem;
   --text-hero-title--font-weight: 700;
-  --text-hero-body: 16px;
-  --text-hero-body--line-height: 28px;
-  --text-title-phone: 20px;
-  --text-title-phone--line-height: 28px;
+  --text-hero-body: 1rem;
+  --text-hero-body--line-height: 1.75rem;
+  --text-title-phone: 1.25rem;
+  --text-title-phone--line-height: 1.75rem;
   --text-title-phone--font-weight: 700;
-  --text-micro: 11px;
-  --text-micro--line-height: 16px;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1rem;
   /* 13px link buttons (.linkbtn) that keep the inherited line height. */
-  --text-ui-sm: 13px;
-  /* Prototype layout breakpoints (container queries on the app): phone layout and hidden auth hero. */
-  --breakpoint-phone: 760px;
-  --breakpoint-wide: 1100px;
+  --text-ui-sm: 0.8125rem;
+  /* Prototype layout breakpoints (container queries on the app): phone layout and hidden auth hero.
+     In rem, so that larger text gets the layout of a narrower screen instead of being squeezed. */
+  --breakpoint-phone: 47.5rem;
+  --breakpoint-wide: 68.75rem;
 
   --animate-skeleton: skeleton-pulse 1.4s ease-in-out infinite;
   --animate-drawer-in: drawer-in 0.18s ease-out;
@@ -170,16 +186,16 @@
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 22px;
+    font-size: 0.875rem;
+    line-height: 1.375rem;
   }
   /* Arabic needs a 24px body line height so diacritics do not collide. */
   :root[dir='rtl'] body,
   [data-locale-root][dir='rtl'] {
-    line-height: 24px;
+    line-height: 1.5rem;
   }
   [data-locale-root][dir='ltr'] {
-    line-height: 22px;
+    line-height: 1.375rem;
   }
   button,
   input,
@@ -246,6 +262,40 @@ input::-ms-reveal {
   font-variant-numeric: tabular-nums;
 }
 
+/* A small control keeps its look, and a finger gets 44px around it. For elements that are not positioned already. */
+@utility tap {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
+/* iPhones zoom into a field whose text is smaller than 16px, and stay zoomed in. */
+@media (pointer: coarse) {
+  :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea):not(
+    [data-slot='otp-input'] *
+  ) {
+    font-size: max(16px, 1rem);
+  }
+}
+
+/* The screen's notch and rounded corners. */
+@utility safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+@utility safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -256,10 +306,10 @@ input::-ms-reveal {
   }
 }
 
-/* ResponsiveTable (components/ui/table.tsx): under 640px each row becomes a card, so no table scrolls
-   sideways on a phone. Cells show their column name (data-label); the "title" cell spans the card and the
+/* ResponsiveTable (components/ui/table.tsx): where its box is too narrow for the columns (the `cards` variant above) each row becomes a card, so no
+   table scrolls sideways; the box counts, not the screen, since the sidebar takes its share. Cells show their column name (data-label); the "title" cell spans the card and the
    "end" cell (a row menu) sits in its top corner. Row clicks and menus are the same elements as on wide screens. */
-@media (width < 40rem) {
+@variant cards {
   [data-cards] {
     display: block;
   }
@@ -268,13 +318,15 @@ input::-ms-reveal {
   }
   [data-cards] > tbody {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 12px;
   }
   [data-cards] > tbody > tr {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Two values beside each other on most phones, one on the smallest, more on a tablet. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.5rem, 22%)), 1fr));
     gap: 10px 12px;
     padding: 12px 14px;
     border: 1px solid var(--color-border);
@@ -287,6 +339,7 @@ input::-ms-reveal {
     padding: 0;
     border: 0;
     background: transparent;
+    white-space: normal;
     overflow-wrap: anywhere;
   }
   [data-cards] > tbody > tr > td[data-label]::before {

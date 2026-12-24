@@ -8,7 +8,7 @@ export function SettingsCard({ title, children }: { title: string; children: Rea
       <CardHeader>
         <CardTitle className="text-card-title">{title}</CardTitle>
       </CardHeader>
-      <CardBody className="grid gap-4">{children}</CardBody>
+      <CardBody className="grid grid-cols-[minmax(0,1fr)] gap-4">{children}</CardBody>
     </Card>
   );
 }

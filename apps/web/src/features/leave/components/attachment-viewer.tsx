@@ -94,7 +94,7 @@ function ViewerContent({ requestId, name }: { requestId: string; name: string })
   const file = useAttachmentFile(requestId);
   return (
     <>
-      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4 squat:py-1">
         <Dialog.Title dir="auto" className="m-0 truncate text-title-md">
           {name}
         </Dialog.Title>
@@ -107,7 +107,7 @@ function ViewerContent({ requestId, name }: { requestId: string; name: string })
       <div className="min-h-0 flex-1 bg-muted p-3">
         <ViewerBody file={file} name={name} />
       </div>
-      <div className="flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-border px-5 py-3.5">
+      <div className="flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-border px-5 py-3.5 squat:py-1.5">
         <ViewerActions file={file} name={name} />
       </div>
     </>

@@ -19,7 +19,7 @@ import { canPickDay, pickDay, type PickedPeriod } from '../hooks/leave-period';
 
 const MONTH_LENGTH = 7;
 const DAY_CLASS =
-  'h-9 cursor-pointer border-0 bg-transparent p-0 text-body-sm font-semibold text-ink enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-not-allowed disabled:text-ink-muted disabled:opacity-45';
+  'h-9 coarse:h-11 cursor-pointer border-0 bg-transparent p-0 text-body-sm font-semibold text-ink enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-not-allowed disabled:text-ink-muted disabled:opacity-45';
 
 interface RangeCalendarProps {
   type: LeaveTypeKey;
@@ -125,14 +125,14 @@ export function RangeCalendar(props: RangeCalendarProps) {
   const [month, setMonth] = useState(props.options.today.slice(0, MONTH_LENGTH));
   const blanks = new Date(`${month}-01T00:00:00Z`).getUTCDay();
   return (
-    <div className="rounded-lg border border-border p-3">
+    <div className="rounded-lg border border-border p-3 coarse:p-0.5 coarse:max-phone:-mx-4 coarse:pb-3">
       <MonthNav
         month={month}
         onShift={(step) => {
           setMonth((current) => shiftMonth(current, step));
         }}
       />
-      <div className="grid grid-cols-7 gap-0.5">
+      <div className="grid grid-cols-7 gap-0.5 coarse:gap-x-0">
         <WeekdayHeads />
         {Array.from({ length: blanks }, (_, index) => (
           <div key={`blank-${String(index)}`} />

@@ -13,7 +13,7 @@ interface TabsProps<Value extends string> {
 }
 
 const TAB_CLASS =
-  '-mb-px h-10 flex-none cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3 text-body font-semibold text-ink-muted hover:text-ink data-[state=active]:border-primary data-[state=active]:text-primary focus-visible:rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+  '-mb-px h-10 coarse:h-11 flex-none cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3 text-body font-semibold text-ink-muted hover:text-ink data-[state=active]:border-primary data-[state=active]:text-primary focus-visible:rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
 export function Tabs<Value extends string>(props: TabsProps<Value>) {
   const { label, value, tabs, onValueChange, children } = props;

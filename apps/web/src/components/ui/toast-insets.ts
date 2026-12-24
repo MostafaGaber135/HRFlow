@@ -82,7 +82,7 @@ export function useToastInsets(dir: 'ltr' | 'rtl'): ToastInsets {
 export function phoneOffset(insets: ToastInsets) {
   return {
     bottom: insets.bottom - TOAST_GAP_PIXELS + PHONE_GAP_PIXELS,
-    left: PHONE_GAP_PIXELS,
-    right: PHONE_GAP_PIXELS,
+    left: insets.left - TOAST_GAP_PIXELS + PHONE_GAP_PIXELS,
+    right: insets.right - TOAST_GAP_PIXELS + PHONE_GAP_PIXELS,
   };
 }

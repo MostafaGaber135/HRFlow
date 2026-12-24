@@ -44,7 +44,7 @@ function CsvFile({ id, onRead }: { id: string; onRead: (result: HolidayCsvResult
         id={id}
         type="file"
         accept=".csv,text/csv"
-        className="text-body-sm file:me-3 file:cursor-pointer file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-ink"
+        className="w-full min-w-0 text-body-sm coarse:min-h-11 coarse:file:min-h-11 file:me-3 file:cursor-pointer file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-ink"
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (!file) return;

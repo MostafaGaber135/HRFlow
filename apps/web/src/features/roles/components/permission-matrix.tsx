@@ -17,7 +17,9 @@ import type { PermissionDraft } from '../hooks/use-permission-draft';
 
 /** Rows shown while loading: one per permission in the design's first group, plus its group row. */
 const LOADING_ROWS = 4;
-const EDGE_CELL = 'first:ps-5 last:pe-5';
+/** The permission stays in sight where a small phone has to scroll to the last role. */
+const NAME_CELL = 'max-phone:sticky max-phone:start-0 max-phone:z-1';
+const EDGE_CELL = 'first:ps-5 last:pe-5 max-phone:px-1.5 max-phone:first:ps-3 max-phone:last:pe-2';
 
 function GroupRow({ label, span }: { label: string; span: number }) {
   return (
@@ -47,7 +49,7 @@ function PermissionRow({ permission, roles, draft, disabled }: PermissionRowProp
     isPayrollPermission(key) ? role.payrollEditable : !role.locked;
   return (
     <tr>
-      <TableCell className={EDGE_CELL}>{label}</TableCell>
+      <TableCell className={`${EDGE_CELL} ${NAME_CELL} bg-surface`}>{label}</TableCell>
       {roles.map((role) => (
         <TableCell key={role.id} className={`text-center ${EDGE_CELL}`}>
           <Checkbox
@@ -71,9 +73,14 @@ export function MatrixHeader({ roles }: { roles: readonly RoleSummary[] }) {
   return (
     <thead>
       <tr>
-        <TableHead className={EDGE_CELL}>{t('permission')}</TableHead>
+        <TableHead className={`${EDGE_CELL} ${NAME_CELL} max-phone:whitespace-normal`}>
+          {t('permission')}
+        </TableHead>
         {roles.map((role) => (
-          <TableHead key={role.id} className={`text-center ${EDGE_CELL}`}>
+          <TableHead
+            key={role.id}
+            className={`text-center ${EDGE_CELL} max-phone:whitespace-normal`}
+          >
             {role.name[locale]}
           </TableHead>
         ))}
@@ -105,7 +112,7 @@ export function PermissionMatrix({ roles, draft, saving }: PermissionMatrixProps
   const { t } = useTranslation('roles');
   return (
     <>
-      <TableWrap>
+      <TableWrap data-matrix="">
         {/* Rows keep the page's line height (24px Arabic, 22px English), as the prototype's table does. */}
         <Table className="leading-[inherit]">
           <MatrixHeader roles={roles} />

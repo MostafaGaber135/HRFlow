@@ -19,11 +19,12 @@
   --auth-button-h: 48px;
   --auth-terms-gap: 6px;
   height: 100dvh;
-  overflow: hidden;
+  /* Everything fits; larger text or a keyboard on the screen may still need to scroll. */
+  overflow-y: auto;
 }
 
 /* Phones (the design's 760px layout): 16px page padding, 20px card padding, 20/28 heading. */
-@media (max-width: 760px) {
+@media (max-width: 47.5rem) {
   .auth-page {
     --auth-pad-x: 16px;
     --auth-pad-y: clamp(10px, calc(10px + var(--auth-h) * 0.02308), 16px);
@@ -36,7 +37,7 @@
 /* Up to 959px tall, an error of the sign-up form sits on its label's row (label at the start, message at the end)
    instead of adding a line under the control, so showing errors never pushes the form out of the viewport. The
    shorter forms have the room, so there every error stays under its field (BUG-A4). */
-@media (max-height: 959px) {
+@media (max-height: 59.9375rem) {
   .auth-page [data-long-form] [data-slot='field'] {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 8px;
@@ -62,7 +63,7 @@
 }
 
 /* Step 2, shorter screens: drop supporting copy (card subtitle, password hint, hero body and sample card). */
-@media (max-height: 799px) {
+@media (max-height: 49.9375rem) {
   .auth-page [data-compact-hide],
   .auth-page [data-slot='field-help'] {
     display: none;
@@ -70,7 +71,7 @@
 }
 
 /* Step 3, short screens: controls go down to the 40px minimum. */
-@media (max-height: 679px) {
+@media (max-height: 42.4375rem) {
   .auth-page {
     --auth-tab-h: 32px;
     --auth-button-h: 40px;
@@ -83,7 +84,7 @@
 }
 
 /* Only the sign-up form needs all of that room; the shorter ones stay comfortable on a short screen. */
-@media (max-height: 799px) {
+@media (max-height: 49.9375rem) {
   .auth-page:not(:has([data-long-form])) {
     --auth-card-pad: 20px;
     --auth-subtitle-gap: 18px;
@@ -94,7 +95,7 @@
 }
 
 /* Narrow and short: the title shares its row with "* Required", so it is a little smaller to stay on one line. */
-@media (max-width: 400px) and (max-height: 679px) {
+@media (max-width: 25rem) and (max-height: 42.4375rem) {
   .auth-page:has([data-long-form]) {
     --auth-title-size: 18px;
     --auth-title-leading: 24px;
@@ -102,7 +103,7 @@
 }
 
 /* The smallest phone (320x640), where texts wrap onto a second line. */
-@media (max-width: 340px) and (max-height: 679px) {
+@media (max-width: 21.25rem) and (max-height: 42.4375rem) {
   .auth-page:has([data-long-form]) {
     --auth-subtitle-gap: 10px;
     --auth-tabs-gap: 10px;
@@ -110,10 +111,10 @@
   }
 }
 
-/* Below the minimum supported height (640px; sign-up with every error showing needs it) the page may scroll
-   rather than clip: hiding the submit button would be worse than a scrollbar on a tiny screen. */
-@media (max-height: 639px) {
+/* Fingers get 44px, whatever the height. */
+@media (pointer: coarse) {
   .auth-page {
-    overflow-y: auto;
+    --auth-tab-h: 44px;
+    --auth-button-h: 48px;
   }
 }

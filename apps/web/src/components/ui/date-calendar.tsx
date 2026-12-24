@@ -18,7 +18,7 @@ const YEARS_AHEAD = 2;
 const DAYS_PER_WEEK = 7;
 const MONTH_LENGTH = 7;
 const DAY_CLASS =
-  'relative h-9 cursor-pointer rounded-segment border-0 bg-transparent p-0 text-body-sm font-medium text-ink tabular-nums enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:text-ink-muted disabled:opacity-45';
+  'relative h-9 coarse:h-11 cursor-pointer rounded-segment border-0 bg-transparent p-0 text-body-sm font-medium text-ink tabular-nums enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:text-ink-muted disabled:opacity-45';
 
 export interface DateCalendarProps {
   value: IsoDate;
@@ -72,11 +72,11 @@ function MonthPicker({ month, onMonth, min, max, today }: MonthPickerProps) {
     </IconButton>
   );
   return (
-    <div className="mb-2 flex items-center gap-1.5">
+    <div className="mb-2 flex items-center gap-1.5 coarse:gap-0.5">
       {step(t('date.previousMonth'), ChevronLeft, -1)}
       <Select
         aria-label={t('date.chooseMonth')}
-        className="h-9 min-w-0 flex-1"
+        className="h-9 coarse:h-11 min-w-0 flex-1"
         value={month.slice(-2)}
         onValueChange={(next) => {
           onMonth(`${month.slice(0, 4)}-${next}`);
@@ -88,7 +88,7 @@ function MonthPicker({ month, onMonth, min, max, today }: MonthPickerProps) {
       />
       <Select
         aria-label={t('date.chooseYear')}
-        className="h-9 w-22 flex-none"
+        className="h-9 coarse:h-11 w-22 flex-none"
         value={month.slice(0, 4)}
         onValueChange={(next) => {
           onMonth(`${next}-${month.slice(-2)}`);
@@ -202,7 +202,7 @@ export function DateCalendar(props: DateCalendarProps) {
     move(next, true);
   };
   return (
-    <div className="w-84 max-w-full p-3">
+    <div className="w-84 max-w-full p-3 coarse:p-1.5 coarse:pb-3">
       <MonthPicker
         month={month}
         min={min}
@@ -212,7 +212,12 @@ export function DateCalendar(props: DateCalendarProps) {
           move(addMonths(`${next}-${focused.slice(-2)}`, 0), false);
         }}
       />
-      <div ref={grid} role="group" className="grid grid-cols-7 gap-0.5" onKeyDown={onKeyDown}>
+      <div
+        ref={grid}
+        role="group"
+        className="grid grid-cols-7 gap-0.5 coarse:gap-x-0"
+        onKeyDown={onKeyDown}
+      >
         <WeekdayHeads />
         {monthDates(month).map((day, index) => (
           <div

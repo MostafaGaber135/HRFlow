@@ -43,7 +43,7 @@ export function KpiCard({ tone, icon, label, value, caption, className }: KpiCar
       </span>
       <div className="min-w-0">
         <div className="text-body-sm font-semibold text-ink-muted">{label}</div>
-        <div className="text-display-md leading-9 tabular-nums">{value}</div>
+        <div className="text-display-md leading-[2.25rem] tabular-nums">{value}</div>
         {caption ? <div className="text-caption font-normal text-ink-muted">{caption}</div> : null}
       </div>
     </Card>
@@ -60,7 +60,7 @@ export function KpiGrid({ children }: { children: ReactNode }) {
 export function KpiMoneyGrid({ children }: { children: ReactNode }) {
   return (
     <div className="@container">
-      <div className={cn(GRID_CLASS, 'grid-cols-2 @min-[1160px]:grid-cols-4')}>{children}</div>
+      <div className={cn(GRID_CLASS, 'grid-cols-2 @min-[72.5rem]:grid-cols-4')}>{children}</div>
     </div>
   );
 }

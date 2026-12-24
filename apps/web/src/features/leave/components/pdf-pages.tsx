@@ -172,7 +172,8 @@ function Pages({ document, name }: { document: PDFDocumentProxy; name: string })
         tabIndex={0}
         className="size-full overflow-auto rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <div className="grid" style={{ gap: PAGE_GAP }}>
+        {/* Room below the last page, so the end of the file scrolls clear of the zoom buttons. */}
+        <div className="grid pb-20" style={{ gap: PAGE_GAP }}>
           {width > 0
             ? Array.from({ length: document.numPages }, (_, index) => (
                 <PdfPage key={index} document={document} number={index + 1} width={width} />

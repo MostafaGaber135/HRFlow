@@ -40,7 +40,10 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           }}
         />
         <div
-          className={cn(position, 'pointer-events-none inset-0 z-60 grid place-items-center p-4')}
+          className={cn(
+            position,
+            'pointer-events-none inset-0 z-60 grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center p-4',
+          )}
         >
           <AlertDialog.Content
             onOpenAutoFocus={(event) => {
@@ -48,7 +51,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
               if (props.preventAutoFocus) event.preventDefault();
             }}
             onCloseAutoFocus={returnFocus.onCloseAutoFocus}
-            className="pointer-events-auto w-modal max-w-full rounded-xl border border-border bg-surface text-ink shadow-lg"
+            className="pointer-events-auto flex max-h-full w-modal max-w-full flex-col rounded-xl border border-border bg-surface text-ink shadow-lg"
           >
             <ConfirmDialogBody {...props} />
           </AlertDialog.Content>
@@ -61,16 +64,18 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
 function ConfirmDialogBody(props: ConfirmDialogProps) {
   return (
     <>
-      <div className="flex items-start gap-3 px-5 pt-5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-soft-fg">
-          <Icon icon={props.icon} directional={props.iconDirectional} />
-        </span>
-        <AlertDialog.Title className="m-0 text-title-md">{props.title}</AlertDialog.Title>
+      <div className="min-h-0 overflow-y-auto">
+        <div className="flex items-start gap-3 px-5 pt-5">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-soft-fg">
+            <Icon icon={props.icon} directional={props.iconDirectional} />
+          </span>
+          <AlertDialog.Title className="m-0 text-title-md">{props.title}</AlertDialog.Title>
+        </div>
+        <AlertDialog.Description className="px-5 pt-2 pb-5 ps-18 text-ui text-ink-muted">
+          {props.description}
+        </AlertDialog.Description>
       </div>
-      <AlertDialog.Description className="px-5 pt-2 pb-5 ps-18 text-ui text-ink-muted">
-        {props.description}
-      </AlertDialog.Description>
-      <div className="flex justify-end gap-2 rounded-b-xl border-t border-border bg-muted px-5 py-3.5">
+      <div className="flex flex-none flex-wrap justify-end gap-2 rounded-b-xl border-t border-border bg-muted px-5 py-3.5 squat:py-2">
         <AlertDialog.Cancel asChild>
           <Button variant="outline">{props.cancelLabel}</Button>
         </AlertDialog.Cancel>

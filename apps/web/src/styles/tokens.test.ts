@@ -20,6 +20,10 @@ interface TokenFile {
 const designTokens = JSON.parse(read('../../../../docs/design/tokens.json')) as TokenFile;
 const globals = read('./globals.css');
 
+/** The design writes 14px; the app writes 0.875rem, which is the same until someone sets a larger text size. */
+const REM_PIXELS = 16;
+const inRem = (pixels: string) => `${String(Number.parseFloat(pixels) / REM_PIXELS)}rem`;
+
 function themeValue(variable: string): string | undefined {
   const match = new RegExp(`${variable}:\\s*([^;]+);`).exec(globals);
   return match?.[1]?.trim();
@@ -33,8 +37,8 @@ describe('design tokens', () => {
   const styles = designTokens.type.groups.flatMap((group) => group.styles);
 
   it.each(styles)('maps type style $name to the Tailwind theme', (style) => {
-    expect(themeValue(`--text-${style.name}`)).toBe(style.fontSize);
-    expect(themeValue(`--text-${style.name}--line-height`)).toBe(style.lineHeight);
+    expect(themeValue(`--text-${style.name}`)).toBe(inRem(style.fontSize));
+    expect(themeValue(`--text-${style.name}--line-height`)).toBe(inRem(style.lineHeight));
     const regularWeight = 400;
     const expectedWeight =
       style.fontWeight === regularWeight ? undefined : String(style.fontWeight);

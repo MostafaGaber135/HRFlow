@@ -9,12 +9,12 @@ const REASON = 'Count badges: smaller, on the icon corner with a ring (asked for
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const PARTS = [
-  { name: 'rail-count', size: DESKTOP, collapsed: true, target: '[data-slot=sidebar] > .contents' },
+  { name: 'rail-count', size: DESKTOP, collapsed: true, target: '[data-slot=sidebar]' },
   {
     name: 'sidebar-count',
     size: DESKTOP,
     collapsed: false,
-    target: '[data-slot=sidebar] > .contents',
+    target: '[data-slot=sidebar]',
   },
   {
     name: 'phone-bar-count',
@@ -51,14 +51,9 @@ for (const part of PARTS)
           .locator(part.target)
           .first()
           .evaluate((node) => {
-            const area = (
-              node.matches('.contents') ? node.parentElement : node
-            )?.getBoundingClientRect();
-            return area
-              ? { x: area.x, y: area.y, width: area.width, height: Math.min(area.height, 330) }
-              : null;
+            const { x, y, width, height } = node.getBoundingClientRect();
+            return { x, y, width, height: Math.min(height, 330) };
           });
-        if (!box) throw new Error('Not visible');
         expectBaseline(key, await page.screenshot({ animations: 'disabled', clip: box }), REASON);
       });
     }

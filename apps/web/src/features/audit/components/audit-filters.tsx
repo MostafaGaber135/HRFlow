@@ -36,7 +36,7 @@ function ActorFilter({ filters, onChange }: FilterProps) {
           {...control}
           searchLabel={t('searchActors')}
           emptyText={t('common:noMatches')}
-          listClassName="min-w-56"
+          listClassName="min-w-[min(14rem,calc(100vw-16px))]"
           value={filters.actor}
           onValueChange={(actor) => {
             onChange({ actor });
@@ -88,7 +88,7 @@ function ActionFilter({ filters, onChange }: FilterProps) {
           {...control}
           searchLabel={t('searchActions')}
           emptyText={t('common:noMatches')}
-          listClassName="min-w-72"
+          listClassName="min-w-[min(18rem,calc(100vw-16px))]"
           value={filters.action}
           onValueChange={(action) => {
             onChange({ action: action as AuditFilters['action'] });
@@ -107,8 +107,8 @@ function ActionFilter({ filters, onChange }: FilterProps) {
 function DateFilters({ filters, onChange }: FilterProps) {
   const { t } = useTranslation('audit');
   return (
-    <div className="flex gap-3 max-phone:contents">
-      <Field label={t('from')} className="w-56 max-phone:w-full">
+    <div className="flex min-w-0 gap-3 max-phone:contents">
+      <Field label={t('from')} className="w-56 min-w-0 max-phone:w-full">
         {(control) => (
           <DateInput
             {...control}
@@ -121,7 +121,7 @@ function DateFilters({ filters, onChange }: FilterProps) {
           />
         )}
       </Field>
-      <Field label={t('to')} className="w-56 max-phone:w-full">
+      <Field label={t('to')} className="w-56 min-w-0 max-phone:w-full">
         {(control) => (
           <DateInput
             {...control}

@@ -18,7 +18,7 @@ export function ToggleChip({ pressed, onPressedChange, children }: ToggleChipPro
         onPressedChange(!pressed);
       }}
       className={cn(
-        'h-8.5 cursor-pointer rounded-full border border-border-strong bg-surface px-3.5 text-ui-sm font-semibold text-ink',
+        'h-8.5 coarse:h-11 cursor-pointer rounded-full border border-border-strong bg-surface px-3.5 text-ui-sm font-semibold text-ink',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         pressed && 'border-primary bg-primary text-primary-fg',
       )}

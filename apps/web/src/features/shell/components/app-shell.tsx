@@ -58,7 +58,7 @@ export function AppShell() {
     <CompanyPictures>
       <UnsavedChangesGuard />
       <SkipLink />
-      <div className="relative flex h-dvh overflow-clip">
+      <div className="safe-x safe-top relative flex h-dvh overflow-clip bg-surface">
         <AppSidebar collapsed={collapsed} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar title={title} onToggleSidebar={toggleCollapsed} />
@@ -66,7 +66,7 @@ export function AppShell() {
           <main
             id="main"
             tabIndex={-1}
-            className="relative min-h-0 flex-1 outline-none overflow-auto px-8 pt-6 pb-10 max-phone:px-3.5 max-phone:pt-4 max-phone:pb-6"
+            className="relative min-h-0 flex-1 overflow-auto bg-bg px-8 outline-none pt-6 pb-10 max-phone:px-3.5 max-phone:pt-4 max-phone:pb-6"
           >
             <div className="mx-auto max-w-page">
               <Outlet />

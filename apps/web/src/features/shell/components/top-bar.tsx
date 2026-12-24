@@ -22,7 +22,7 @@ export function TopBar({ title, onToggleSidebar }: TopBarProps) {
       <IconButton label={t('toggleSidebar')} onClick={onToggleSidebar} className="max-phone:hidden">
         <Icon icon={Menu} />
       </IconButton>
-      <BrandMark className="max-[374px]:hidden phone:hidden" />
+      <BrandMark className="max-[23.375rem]:hidden phone:hidden" />
       <div data-slot="page-title" className="truncate text-title-md max-phone:ms-1">
         {title}
       </div>

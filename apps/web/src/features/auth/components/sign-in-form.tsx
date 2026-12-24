@@ -16,13 +16,13 @@ import type { useSignInForm } from '../hooks/use-sign-in-form';
 type SignInFormState = ReturnType<typeof useSignInForm>;
 
 const LINK_CLASS =
-  'text-label text-primary no-underline hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'tap text-label text-primary no-underline hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function RememberMe({ state }: { state: SignInFormState }) {
   const { t } = useTranslation('auth');
   const checkboxId = useId();
   return (
-    <label htmlFor={checkboxId} className="flex w-fit items-center gap-2.5">
+    <label htmlFor={checkboxId} className="flex w-fit items-center gap-2.5 coarse:min-h-11">
       <Controller
         control={state.form.control}
         name="remember"

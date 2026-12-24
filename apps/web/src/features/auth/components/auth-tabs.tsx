@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 
 const TAB_CLASS =
-  'flex h-(--auth-tab-h) flex-1 items-center justify-center rounded-segment text-body-sm font-semibold text-ink-muted no-underline hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'flex h-(--auth-tab-h) flex-1 items-center justify-center rounded-segment text-center text-body-sm font-semibold text-ink-muted no-underline hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const ACTIVE_CLASS = 'bg-surface text-ink shadow-sm';
 
 export function AuthTabs({ active }: { active: 'sign-in' | 'sign-up' }) {
