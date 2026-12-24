@@ -5,7 +5,7 @@ import type { SessionUser } from '@hrflow/shared';
 import { ApiException } from '../common/api-exception.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { DemoPolicy } from '../demo/demo-policy.js';
-import { knownPermissions } from './known-permissions.js';
+import { permissionsOf } from './known-permissions.js';
 
 @Injectable()
 export class SessionUserReader {
@@ -28,7 +28,7 @@ export class SessionUserReader {
       email: user.email,
       name: { ar: user.nameAr, en: user.nameEn },
       role: { key: user.role.key, name: { ar: user.role.nameAr, en: user.role.nameEn } },
-      permissions: [...knownPermissions(user.role.permissions.map((grant) => grant.permissionKey))],
+      permissions: [...permissionsOf(user)],
       company: { id: user.company.id, name: { ar: user.company.nameAr, en: user.company.nameEn } },
       locale: user.locale,
       ...((await this.demo.isDemoCompany(companyId)) ? { demo: true as const } : {}),

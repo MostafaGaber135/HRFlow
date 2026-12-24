@@ -11,6 +11,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { ProfileModule } from './profile/profile.module.js';
+import { PayrollModule } from './payroll/payroll.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { CompaniesModule } from './companies/companies.module.js';
@@ -39,6 +40,7 @@ import { TenancyModule } from './tenancy/tenancy.module.js';
     LeaveModule,
     NotificationsModule,
     ReportsModule,
+    PayrollModule,
     ProfileModule,
     CompaniesModule,
     AuditModule,

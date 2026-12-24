@@ -8,7 +8,7 @@ import { DemoPolicy } from '../demo/demo-policy.js';
 import { currentRequestContext } from '../tenancy/request-context.js';
 import { AccessTokenService, type AccessClaims } from './access-token.service.js';
 import type { AuthenticatedRequest } from './authenticated-user.js';
-import { knownPermissions } from './known-permissions.js';
+import { permissionsOf } from './known-permissions.js';
 import { IS_PUBLIC } from './public.decorator.js';
 
 const BEARER_PREFIX = 'Bearer ';
@@ -48,6 +48,7 @@ export class AccessTokenGuard implements CanActivate {
         id: true,
         companyId: true,
         passwordChangedAt: true,
+        isOwner: true,
         role: { select: { key: true, permissions: { select: { permissionKey: true } } } },
       },
     });
@@ -59,7 +60,7 @@ export class AccessTokenGuard implements CanActivate {
       id: user.id,
       companyId: user.companyId,
       roleKey: user.role.key,
-      permissions: knownPermissions(user.role.permissions.map((grant) => grant.permissionKey)),
+      permissions: permissionsOf(user),
     };
     const requestContext = currentRequestContext();
     if (!requestContext)

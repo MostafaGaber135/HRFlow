@@ -5,7 +5,7 @@ cannot use. The server decides; the web app only follows. The keys and defaults 
 `packages/shared/src/permissions.ts`.
 
 A Company Admin can change what Employee and Manager may do under **Roles & permissions**. The Company Admin role always
-has every permission and cannot be edited.
+has every permission except payroll and cannot be edited, with one exception: the owner may open payroll to it.
 
 ## Defaults
 
@@ -27,7 +27,10 @@ has every permission and cannot be edited.
 | `co.set`     | Company settings, departments, holidays                      |          |         |      yes      |
 | `audit.view` | Activity log                                                 |          |         |      yes      |
 
-Nobody can hand out, or manage a person with, a permission they do not hold themselves.
+| `payroll.view` | See salaries, payroll runs and everybody's payslips | | | |
+| `payroll.manage` | Change salaries, calculate and approve payroll | | | |
+
+The owner always holds both payroll permissions, without a grant. Nobody can hand out, or manage a person with, a permission they do not hold themselves.
 
 ## Whose data a person sees
 
@@ -41,6 +44,20 @@ reports. One table decides this for every route, `apps/api/src/authorization/peo
 | Leave requests in Approvals and in `GET /leave/requests/:id`      | `lv.all`             | Direct reports |
 | Leave balances report                                             | `lv.all` or `lv.pol` | Direct reports |
 | `GET /employees` (email and mobile only for those with `pp.edit`) | `pp.edit`            | Direct reports |
+
+## Payroll
+
+Salaries are the most private data HRFlow holds, so they follow stricter rules, checked on the server
+(`effectivePermissions` in `packages/shared/src/permissions.ts`):
+
+- The **owner** holds `payroll.view` and `payroll.manage` by being the owner. Handing over the company hands them over.
+- Only the owner can open payroll to the **Company Admin** role, and then every Company Admin has it. Another admin who
+  tries gets 403.
+- The **Employee** and **Manager** roles can never hold them: the server refuses the grant, and ignores one that is in the
+  database anyway. A manager does not see the salaries of their team.
+- Everybody sees **their own** payslip (`GET /me/payslips`, `GET /payslips/:id` and its PDF) once the month is approved, and
+  their own month (`GET /me/month`). Somebody else's payslip, or one that is not approved, is "not found".
+- Notifications and the activity log never carry an amount.
 
 ## Reports
 
@@ -67,7 +84,7 @@ only to people who also have `pp.sens`; the others read "sensitive details".
 ## The owner
 
 The person who created the company is its owner: a Company Admin whose role, status and address other admins cannot
-change (409 `OWNER_PROTECTED`). It is not a role and adds no permission. The owner can transfer it to another active
+change (409 `OWNER_PROTECTED`). It is not a role; the only permissions it adds are the two for payroll. The owner can transfer it to another active
 Company Admin from that person's menu on the Employees page, with their password and a mailed code.
 
 ## Who a leave request waits for

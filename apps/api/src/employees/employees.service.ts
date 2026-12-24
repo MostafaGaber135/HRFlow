@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   EMPLOYEE_PAGE_SIZE,
+  isoDateInTimeZone,
   roleKeySchema,
   type EmployeeFormOptions,
   type EmployeeInput,
@@ -13,6 +14,7 @@ import {
   type EmployeeRow,
   type Locale,
 } from '@hrflow/shared';
+import { asDbDate } from '../attendance/day-status.js';
 import { AUTH_RATE_RULES, throttleKeys } from '../auth/auth-throttle.js';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { knownPermissions } from '../auth/known-permissions.js';
@@ -276,7 +278,7 @@ export class EmployeesService {
       const updated = await tx.user.update({
         // Somebody who became the owner since the check in update() no longer matches.
         where: { id, isOwner: before.isOwner },
-        data: storedFields(input),
+        data: { ...storedFields(input), ...(await this.leaving(tx, before, input.active)) },
         select: EMPLOYEE_ROW_SELECT,
       });
       const row = toEmployeeRow(updated);
@@ -290,6 +292,22 @@ export class EmployeesService {
     if (mailChanged || before.status === 'inactive') await this.invites.startIfWaiting(id);
     if (before.role.id !== row.role.id) await this.tellAboutRole(id, before.role.id, row.role.id);
     return row;
+  }
+
+  /** Payroll pays up to the last working day: today, unless an earlier one was set. Coming back clears it. */
+  private async leaving(
+    tx: TenantTransaction,
+    { id, status }: Pick<EmployeeRow, 'id' | 'status'>,
+    active: boolean,
+  ): Promise<{ leftOn?: Date | null }> {
+    if ((status !== 'inactive') === active) return {};
+    if (active) return { leftOn: null };
+    const [person, company] = await Promise.all([
+      tx.user.findFirstOrThrow({ where: { id }, select: { leftOn: true } }),
+      tx.company.findFirstOrThrow({ select: { timeZone: true } }),
+    ]);
+    const today = asDbDate(isoDateInTimeZone(this.clock.now(), company.timeZone));
+    return { leftOn: person.leftOn && person.leftOn < today ? person.leftOn : today };
   }
 
   /** A new line manager, role or status can move pending leave requests to somebody else. */
@@ -332,7 +350,10 @@ export class EmployeesService {
   ): Promise<ManagedEmployee> {
     const updated = await tx.user.update({
       where: { id, isOwner },
-      data: { status: active ? 'active' : 'inactive' },
+      data: {
+        status: active ? 'active' : 'inactive',
+        ...(await this.leaving(tx, { id, status }, active)),
+      },
       select: EMPLOYEE_ROW_SELECT,
     });
     if (!active) await this.revokeSessions(tx, id);
