@@ -10,9 +10,9 @@ const PHONES = [
 ] as const;
 
 for (const locale of ['ar', 'en'] as const)
-  for (const { path, role } of APP_ROUTES)
+  for (const { path, role, payroll } of APP_ROUTES)
     test(`the title of ${path} (${role}) fits the phone top bar (${locale})`, async ({ page }) => {
-      await mockApi(page, role, { locale });
+      await mockApi(page, role, { locale, payroll });
       await prepareApp(page, { locale, theme: 'light', reference: 'prototype' });
       for (const viewport of PHONES) {
         await page.setViewportSize(viewport);
