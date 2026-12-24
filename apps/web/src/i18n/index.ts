@@ -38,6 +38,7 @@ export function createI18n(initialLocale: AppLocale = FALLBACK_LOCALE) {
       'profile',
       'audit',
       'demo',
+      'payroll',
     ],
     interpolation: { escapeValue: false },
     initAsync: false,

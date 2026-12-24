@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ResponsiveTable, TableCell, TableHead, TableRow, TableWrap } from '@/components/ui/table';
 import { formatIsoDate } from '@/lib/calendar-format';
 import { useMyBalances } from '../api/leave-api';
+import { NoticeCard } from '../components/notice-period';
 import { ServiceStartNote } from '../components/type-rules';
 
 const MONTHS_PER_YEAR = 12;
@@ -225,6 +226,9 @@ function Balances({ data }: { data: MyLeaveBalances }) {
         </div>
         <div className="col-span-4 min-w-0 max-wide:col-span-12">
           <OtherTypes data={data} />
+        </div>
+        <div className="col-span-12">
+          <NoticeCard policy={data} />
         </div>
       </div>
       <p className="m-0 text-caption text-ink-muted">{t('myBalances.footnote')}</p>

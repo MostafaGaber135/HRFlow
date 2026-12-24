@@ -4,6 +4,7 @@ import {
   LEAVE_CATALOGUE,
   annualLeaveFrom,
   daysOfYear,
+  earliestStart,
   findLeaveProblem,
   isWorkingDay,
   leaveImpact,
@@ -77,7 +78,7 @@ export function countsCalendarDays(type: LeaveTypeKey): boolean {
 
 /** Leave counted in calendar days may start and end on any day; the rest on a working day. */
 export function canPickDay(day: IsoDate, type: LeaveTypeKey, options: LeaveFormOptions): boolean {
-  if (day < options.today || day > lastBookableDay(options)) return false;
+  if (day < earliestStart(type, options.today) || day > lastBookableDay(options)) return false;
   return countsCalendarDays(type) || isWorkingDay(day, options.calendar);
 }
 

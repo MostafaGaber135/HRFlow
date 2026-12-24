@@ -1,7 +1,12 @@
 // The company leave policy, based on Labour Law 14 of 2025 (pending legal review). Every value shows the article it
 // comes from and the legal limit; the shared schema refuses a value less generous than the law, and the message
 // says which limit it broke. A company may always be more generous.
-import { BELOW_LEGAL_MINIMUM, LEAVE_POLICY_RULES, type LeavePolicyField } from '@hrflow/shared';
+import {
+  BELOW_LEGAL_MINIMUM,
+  LEAVE_POLICY_RULES,
+  MAX_NOTICE_DAYS,
+  type LeavePolicyField,
+} from '@hrflow/shared';
 import { Scale } from 'lucide-react';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -68,6 +73,53 @@ const GROUPS: readonly {
     ],
   },
 ];
+
+const NOTICE_FIELDS = ['annualDaysBefore', 'casualDaysBefore', 'sickDaysAfter'] as const;
+
+/** The company's own notice periods: no article and no legal limit, because they are not rules of the law. */
+function NoticeNumber({
+  form,
+  name,
+}: {
+  form: SettingsForm;
+  name: (typeof NOTICE_FIELDS)[number];
+}) {
+  const { t } = useTranslation('settings');
+  const path = `leavePolicy.notice.${name}` as const;
+  const { error } = form.getFieldState(path, form.formState);
+  return (
+    <Field
+      label={t(`policy.notice.${name}`)}
+      required
+      help={t('policy.notice.help')}
+      error={error && t('policy.notice.invalid', { max: MAX_NOTICE_DAYS })}
+    >
+      {(control) => (
+        <Input
+          type="number"
+          dir="ltr"
+          {...control}
+          {...form.register(path, { valueAsNumber: true })}
+        />
+      )}
+    </Field>
+  );
+}
+
+function NoticePeriods({ form }: { form: SettingsForm }) {
+  const { t } = useTranslation('settings');
+  return (
+    <fieldset className="m-0 grid gap-3 border-0 p-0">
+      <legend className="mb-1 p-0 font-bold">{t('policy.notice.title')}</legend>
+      <p className="m-0 text-body-sm text-ink-muted">{t('policy.notice.body')}</p>
+      <div className="grid grid-cols-2 gap-4 max-phone:grid-cols-1">
+        {NOTICE_FIELDS.map((name) => (
+          <NoticeNumber key={name} form={form} name={name} />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 
@@ -160,6 +212,7 @@ export function LeavePoliciesCard({ form }: { form: SettingsForm }) {
           </div>
         </fieldset>
       ))}
+      <NoticePeriods form={form} />
     </SettingsCard>
   );
 }
