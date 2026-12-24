@@ -30,6 +30,10 @@ export interface DateInputProps extends Partial<FieldControlProps> {
   onChange: (value: IsoDate) => void;
   min?: IsoDate;
   max?: IsoDate;
+  /** Why a date before `min` is refused, when "choose a date from … on" does not say it. */
+  tooEarly?: string;
+  /** The day the calendar marks as today, when it is not Egypt's. */
+  today?: IsoDate;
   /** When given, a day off is named next to the weekday. */
   isWorkingDay?: (day: IsoDate) => boolean;
   /** A holiday's name, shown next to the weekday and marked in the calendar. */
@@ -115,6 +119,7 @@ function focusChosenDay(panel: EventTarget | null) {
 
 function CalendarButton({ props, state }: { props: DateInputProps; state: DateState }) {
   const { label, disabled, min, max, isWorkingDay, holidayName } = props;
+  const today = props.today ?? isoDateInTimeZone(new Date(), DEFAULT_TIME_ZONE);
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
@@ -145,8 +150,7 @@ function CalendarButton({ props, state }: { props: DateInputProps; state: DateSt
         >
           <DateCalendar
             value={state.date}
-            today={isoDateInTimeZone(new Date(), DEFAULT_TIME_ZONE)}
-            {...{ min, max, isWorkingDay, holidayName }}
+            {...{ today, min, max, isWorkingDay, holidayName }}
             onPick={(day) => {
               state.pick(day);
               setOpen(false);
@@ -164,7 +168,9 @@ export function DateInput(props: DateInputProps) {
   const noteId = useId();
   const input = useRef<HTMLInputElement>(null);
   const state = useDateText(props);
-  const range = useRangeText(props);
+  const allowed = useRangeText(props);
+  const { min, tooEarly } = props;
+  const range = tooEarly && min && state.date < min ? tooEarly : allowed;
   const { problem } = state;
   const invalid = problem !== null || props['aria-invalid'];
   const described = [props['aria-describedby'], problem ? noteId : ''].filter(Boolean).join(' ');

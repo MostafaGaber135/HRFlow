@@ -1,5 +1,6 @@
 // The company's notice periods: the last day on time, one day too late, and other settings.
 import { describe, expect, it } from 'vitest';
+import { LEAVE_TYPE_KEYS } from './domain.js';
 import { earliestStart, isLateNotice, noticeDeadline } from './leave-notice.js';
 import { DEFAULT_LEAVE_POLICY, normalizeLeavePolicy } from './leave-policy.js';
 
@@ -34,8 +35,11 @@ describe('notice periods', () => {
     });
   });
 
-  it('only sick leave may start in the past', () => {
-    expect(earliestStart('annual', '2026-10-20')).toBe('2026-10-20');
-    expect(earliestStart('sick', '2026-10-20')).toBe('2026-09-20');
+  it('only sick leave may start in the past, as far back as its own period', () => {
+    for (const type of LEAVE_TYPE_KEYS.filter((key) => key !== 'sick'))
+      expect(earliestStart(type, '2026-10-20', policy)).toBe('2026-10-20');
+    expect(earliestStart('sick', '2026-10-20', policy)).toBe('2026-10-18');
+    const notice = { ...policy.notice, sickDaysAfter: 0 };
+    expect(earliestStart('sick', '2026-10-20', { notice })).toBe('2026-10-20');
   });
 });

@@ -119,6 +119,28 @@ const ROWS: Row[] = [
     change: { annual: ledger(1) },
     problem: 'INSUFFICIENT_BALANCE',
   },
+  // Sick leave may already have begun, two days ago at most unless the company says otherwise.
+  { name: 'sick, two days ago', type: 'sick', from: '2026-12-12', to: '2026-12-15', problem: null },
+  {
+    name: 'sick, three days ago',
+    type: 'sick',
+    from: '2026-12-11',
+    to: '2026-12-15',
+    problem: 'LEAVE_IN_PAST',
+  },
+  {
+    name: 'sick, yesterday, in a company that takes it on the first day only',
+    type: 'sick',
+    from: '2026-12-13',
+    to: '2026-12-15',
+    change: {
+      policy: {
+        ...DEFAULT_LEAVE_POLICY,
+        notice: { ...DEFAULT_LEAVE_POLICY.notice, sickDaysAfter: 0 },
+      },
+    },
+    problem: 'LEAVE_IN_PAST',
+  },
   // Sick and unpaid: no limit here.
   { name: 'sick, long', type: 'sick', from: '2026-12-20', to: '2027-02-20', problem: null },
   { name: 'unpaid, long', type: 'unpaid', from: '2026-12-20', to: '2027-02-20', problem: null },

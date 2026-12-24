@@ -104,12 +104,18 @@ describe('the notice period', () => {
     expect(await lateOf('casual', MONDAY)).toBe(false);
   });
 
-  it('is two days after the first day for a sick note, which may be sent afterwards', async () => {
+  it('is two days after the first day for a sick note; nothing else may start in the past', async () => {
     now.mockReturnValue(at('2026-12-16'));
     expect(await lateOf('sick', '2026-12-14', true)).toBe(false);
-    expect(await lateOf('sick', '2026-12-13', true)).toBe(true);
-    expect((await send('casual', '2026-12-15')).status).toBe(422);
-    expect((await send('sick', '2026-11-01', true)).status).toBe(422);
+    for (const [type, from] of [
+      ['sick', '2026-12-13'],
+      ['casual', '2026-12-15'],
+      ['annual', '2026-12-15'],
+      ['unpaid', '2026-12-15'],
+    ] as const)
+      expect((await send(type, from, type === 'sick')).body).toMatchObject({
+        code: 'LEAVE_IN_PAST',
+      });
   });
 
   it('follows the company settings, and a stored request keeps its mark', async () => {

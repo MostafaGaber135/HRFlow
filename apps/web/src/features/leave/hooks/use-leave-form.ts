@@ -142,7 +142,11 @@ export function useLeaveForm(options: LeaveFormOptions, draft?: LeaveRequestDeta
   };
   const send = form.handleSubmit((input) => {
     const problem = periodProblem(input.type, input, options);
-    const fileMissing = input.intent === 'submit' && !attachment.name && needsDocument(input.type);
+    // A draft may wait for its document, but only the document allows sick leave that has already begun.
+    const fileMissing =
+      (input.intent === 'submit' || input.from < options.today) &&
+      !attachment.name &&
+      needsDocument(input.type);
     if (problem) showProblem(problem);
     else if (fileMissing) showProblem('ATTACHMENT_REQUIRED');
     else

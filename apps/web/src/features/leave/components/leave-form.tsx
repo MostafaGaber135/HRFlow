@@ -20,6 +20,7 @@ import { RequiredLegend } from '@/components/ui/required-legend';
 import { Note } from '@/components/ui/note';
 import { useIsDemo } from '@/features/demo/use-is-demo';
 import { useHolidayNames, type HolidayNames } from '@/features/holidays/api/holidays-api';
+import { formatIsoDate } from '@/lib/calendar-format';
 import {
   canPickDay,
   countsCalendarDays,
@@ -51,7 +52,9 @@ interface PeriodEndProps {
 
 /** From or To, typed or picked with the keyboard; the calendar beside it shows the same period. */
 function PeriodEnd({ label, value, onChange, type, options, holidayNames }: PeriodEndProps) {
+  const { t } = useTranslation('leave');
   const { locale } = useLocale();
+  const min = earliestStart(type, options.today, options.policy);
   return (
     <Field label={label} required>
       {(control) => (
@@ -60,7 +63,11 @@ function PeriodEnd({ label, value, onChange, type, options, holidayNames }: Peri
           label={label}
           value={value}
           onChange={onChange}
-          min={earliestStart(type, options.today)}
+          min={min}
+          today={options.today}
+          tooEarly={t(min < options.today ? 'pastSick' : 'pastDate', {
+            date: formatIsoDate(min, locale),
+          })}
           max={lastBookableDay(options)}
           isWorkingDay={(day) => canPickDay(day, type, options)}
           holidayName={(day) => holidayNames.get(day)?.[locale]}

@@ -198,7 +198,10 @@ export class LeaveSubmissionService {
     };
   }
 
-  /** The same rules for a draft and a sent request; only the document may still be missing on a draft. */
+  /**
+   * The same rules for a draft and a sent request. Only a draft may still miss its document, unless it starts in the
+   * past: the document is what allows that.
+   */
   private async check(
     tx: TenantTransaction,
     userId: string,
@@ -213,7 +216,9 @@ export class LeaveSubmissionService {
     if (!leaveType) throw new ApiException('NOT_FOUND');
     const parts = await checkRequest(tx, userId, input.type, input, now);
     await checkOverlap(tx, userId, input);
-    if (input.intent === 'submit') checkDocument(input.type, hasFile);
+    const { timeZone } = await loadLeaveSetup(tx);
+    const begun = input.from < isoDateInTimeZone(now, timeZone);
+    if (input.intent === 'submit' || begun) checkDocument(input.type, hasFile);
     return { input, leaveTypeId: leaveType.id, parts };
   }
 
