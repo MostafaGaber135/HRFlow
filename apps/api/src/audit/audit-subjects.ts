@@ -14,6 +14,7 @@ interface Row {
 }
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const MONTH = /^\d{4}-\d{2}$/;
 const NAMES = { nameAr: true, nameEn: true } as const;
 const both = (row: { nameAr: string; nameEn: string }) => ({ ar: row.nameAr, en: row.nameEn });
 
@@ -23,7 +24,7 @@ function personIn(row: Row): string | null {
     const owner = asRecord(row.after)?.ownerId;
     return typeof owner === 'string' && UUID.test(owner) ? owner : null;
   }
-  if (!['employee', 'account', 'attendance'].includes(row.entityType)) return null;
+  if (!['employee', 'account', 'attendance', 'payroll'].includes(row.entityType)) return null;
   const id = row.entityId.split(':')[0] ?? '';
   return UUID.test(id) ? id : null;
 }
@@ -55,13 +56,23 @@ async function lookUp(db: TenantClient, rows: readonly Row[]): Promise<Map<strin
   return new Map([...named, ...coded] as [string, Subject][]);
 }
 
+/** The person, with the month when it was about one; or the month alone. */
+function payrollSubject(row: Row, found: ReadonlyMap<string, Subject>): Subject {
+  if (MONTH.test(row.entityId)) return { name: null, code: row.entityId };
+  const person = found.get(row.entityId);
+  const month = asRecord(row.after)?.month;
+  return person ? { ...person, code: typeof month === 'string' ? month : null } : null;
+}
+
 export async function findSubjects(
   db: TenantClient,
   rows: readonly Row[],
 ): Promise<(row: Row) => Subject> {
   const found = await lookUp(db, rows);
-  return (row) =>
-    ['department', 'holiday'].includes(row.entityType)
+  return (row) => {
+    if (row.entityType === 'payroll') return payrollSubject(row, found);
+    return ['department', 'holiday'].includes(row.entityType)
       ? storedName(row)
       : (found.get(personIn(row) ?? row.entityId) ?? null);
+  };
 }

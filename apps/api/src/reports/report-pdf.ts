@@ -1,5 +1,6 @@
 // Writes the report as an A4 PDF: title, details, the figures and the tables, mirrored in Arabic.
 // writeReportPdf(document) returns the stream at once; pages are produced while it is read.
+import type { Locale } from '@hrflow/shared';
 import PDFDocument from 'pdfkit';
 import { drawText, registerFonts, type FontWeight } from './pdf-text.js';
 import type { ReportDocument, ReportTable, ReportValue } from './report-document.js';
@@ -22,6 +23,13 @@ interface LineStyle {
   color?: string;
 }
 
+interface RowStyle {
+  weight?: FontWeight;
+  filled?: boolean;
+  /** Each column's part of the width; without it the first column is the wide one. */
+  shares?: readonly number[];
+}
+
 /** How much of the width a column takes: halves for two columns, otherwise a wider one for the names. */
 function columnShare(index: number, count: number): number {
   if (count <= 2) return 1 / count;
@@ -29,16 +37,16 @@ function columnShare(index: number, count: number): number {
 }
 
 /** Keeps the cursor and the direction, and starts a new page when a line would not fit. */
-class ReportPage {
+export class PdfPage {
   private y = PAGE_MARGIN;
   private readonly rtl: boolean;
   private readonly width: number;
 
   constructor(
     private readonly pdf: PDFKit.PDFDocument,
-    report: ReportDocument,
+    locale: Locale,
   ) {
-    this.rtl = report.locale === 'ar';
+    this.rtl = locale === 'ar';
     this.width = pdf.page.width - PAGE_MARGIN * 2;
   }
 
@@ -59,14 +67,17 @@ class ReportPage {
   }
 
   /** Cells side by side; the first one sits where reading starts. */
-  row(cells: readonly string[], { weight = 'regular', filled = false } = {}): void {
+  row(
+    cells: readonly string[],
+    { weight = 'regular', filled = false, shares }: RowStyle = {},
+  ): void {
     this.ensureRoom(LINE_HEIGHT);
     if (filled) this.pdf.rect(PAGE_MARGIN, this.y, this.width, LINE_HEIGHT).fill(COLORS.header);
-    const style = { size: BODY_SIZE, weight: weight as FontWeight, color: COLORS.ink };
+    const style = { size: BODY_SIZE, weight, color: COLORS.ink };
     const textY = this.y + (LINE_HEIGHT - BODY_SIZE) / 2 - 1;
     let start = 0;
     for (const [index, cell] of cells.entries()) {
-      const width = this.width * columnShare(index, cells.length);
+      const width = this.width * (shares?.[index] ?? columnShare(index, cells.length));
       const x = this.rtl ? PAGE_MARGIN + this.width - start - width : PAGE_MARGIN + start;
       this.draw(cell, x + CELL_PADDING, width - CELL_PADDING * 2, style, textY);
       start += width;
@@ -95,7 +106,7 @@ class ReportPage {
 const figureText = ({ value, suffix }: ReportValue) =>
   value === null ? NO_VALUE : `${String(value)}${suffix}`;
 
-function drawTable(page: ReportPage, { title, columns, rows }: ReportTable): void {
+function drawTable(page: PdfPage, { title, columns, rows }: ReportTable): void {
   page.space(SECTION_GAP);
   // A heading never stays alone at the bottom of a page.
   page.ensureRoom(SECTION_SIZE * 2 + LINE_HEIGHT * 2);
@@ -104,21 +115,30 @@ function drawTable(page: ReportPage, { title, columns, rows }: ReportTable): voi
   for (const { label, values } of rows) page.row([label, ...values.map(figureText)]);
 }
 
-export function writeReportPdf(report: ReportDocument): NodeJS.ReadableStream {
+/** Starts an A4 document, lets `draw` fill it and returns the stream at once. */
+export function writePagedPdf(
+  { locale, title }: { locale: Locale; title: string },
+  draw: (page: PdfPage) => void,
+): NodeJS.ReadableStream {
   const pdf = new PDFDocument({
     size: 'A4',
     margin: PAGE_MARGIN,
-    lang: report.locale,
-    info: { Title: report.title },
+    lang: locale,
+    info: { Title: title },
   });
   registerFonts(pdf);
-  const page = new ReportPage(pdf, report);
-  page.line(report.title, { size: TITLE_SIZE, weight: 'bold' });
-  for (const { label, value } of report.details)
-    page.line(`${label}: ${value}`, { color: COLORS.muted });
-  page.space(SECTION_GAP);
-  for (const figure of report.figures) page.row([figure.label, figureText(figure)]);
-  for (const table of report.tables) drawTable(page, table);
+  draw(new PdfPage(pdf, locale));
   pdf.end();
   return pdf;
+}
+
+export function writeReportPdf(report: ReportDocument): NodeJS.ReadableStream {
+  return writePagedPdf(report, (page) => {
+    page.line(report.title, { size: TITLE_SIZE, weight: 'bold' });
+    for (const { label, value } of report.details)
+      page.line(`${label}: ${value}`, { color: COLORS.muted });
+    page.space(SECTION_GAP);
+    for (const figure of report.figures) page.row([figure.label, figureText(figure)]);
+    for (const table of report.tables) drawTable(page, table);
+  });
 }

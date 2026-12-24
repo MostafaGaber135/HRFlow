@@ -4,11 +4,13 @@ import { Injectable } from '@nestjs/common';
 import {
   LOCKED_ROLE_KEY,
   ROLE_DISPLAY_ORDER,
+  isPayrollPermission,
   roleKeySchema,
   type PermissionKey,
   type RoleSummary,
   type UpdateRolePermissions,
 } from '@hrflow/shared';
+import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { knownPermissions } from '../auth/known-permissions.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
@@ -55,6 +57,23 @@ const sameGrants = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length &&
   [...left].sort().every((key, index) => key === [...right].sort()[index]);
 
+/** Payroll goes to the admin role only, and only the owner opens or closes it; the rest of that role never changes. */
+function assertMayChange(
+  roleKey: string,
+  before: readonly PermissionKey[],
+  after: readonly PermissionKey[],
+  isOwner: boolean,
+): void {
+  if (roleKey !== LOCKED_ROLE_KEY) {
+    if (after.some(isPayrollPermission)) throw new ApiException('FORBIDDEN');
+    return;
+  }
+  const others = (keys: readonly PermissionKey[]) =>
+    keys.filter((key) => !isPayrollPermission(key));
+  if (!sameGrants(others(before), others(after))) throw new ApiException('ROLE_LOCKED');
+  if (!isOwner) throw new ApiException('FORBIDDEN');
+}
+
 @Injectable()
 export class RolesService {
   constructor(
@@ -73,8 +92,12 @@ export class RolesService {
       );
   }
 
-  async updatePermissions(input: UpdateRolePermissions, actorId: string): Promise<RoleSummary[]> {
+  async updatePermissions(
+    input: UpdateRolePermissions,
+    actor: Pick<AuthenticatedUser, 'id'>,
+  ): Promise<RoleSummary[]> {
     const { mails } = await this.changeGrants(async (tx) => {
+      const isOwner = (await tx.user.count({ where: { id: actor.id, isOwner: true } })) > 0;
       const stored = await tx.role.findMany({
         where: { id: { in: input.roles.map((role) => role.roleId) } },
         select: ROLE_WITH_GRANTS,
@@ -83,7 +106,7 @@ export class RolesService {
       if (stored.length !== input.roles.length) throw new ApiException('NOT_FOUND');
       for (const change of input.roles) {
         const role = stored.find((candidate) => candidate.id === change.roleId);
-        if (role) await this.replaceGrants(tx, role, change.permissions, actorId);
+        if (role) await this.replaceGrants(tx, role, change.permissions, { id: actor.id, isOwner });
       }
     });
     await this.mails.addQuietly(mails);
@@ -101,11 +124,11 @@ export class RolesService {
     tx: TenantTransaction,
     role: StoredRole,
     permissions: PermissionKey[],
-    actorId: string,
+    actor: { id: string; isOwner: boolean },
   ): Promise<void> {
     const before = grantsOf(role);
     if (sameGrants(before, permissions)) return;
-    if (role.key === LOCKED_ROLE_KEY) throw new ApiException('ROLE_LOCKED');
+    assertMayChange(role.key, before, permissions, actor.isOwner);
     await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
     // companyId comes from the verified token (and the tenant client pins it again), never from the request body.
     const companyId = requireCompanyId();
@@ -115,7 +138,7 @@ export class RolesService {
     await tx.auditLog.create({
       data: {
         companyId,
-        actorId,
+        actorId: actor.id,
         action: 'role.permissions_updated',
         entityType: 'role',
         entityId: role.id,

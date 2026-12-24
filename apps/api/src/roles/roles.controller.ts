@@ -26,6 +26,6 @@ export class RolesController {
     @Body(new ZodValidationPipe(updateRolePermissionsSchema)) input: UpdateRolePermissions,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<RoleSummary[]> {
-    return this.roles.updatePermissions(input, user.id);
+    return this.roles.updatePermissions(input, user);
   }
 }
