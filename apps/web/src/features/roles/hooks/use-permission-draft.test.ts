@@ -8,6 +8,7 @@ const EMPLOYEE: RoleSummary = {
   key: 'employee',
   name: { ar: 'موظف', en: 'Employee' },
   locked: false,
+  payrollEditable: false,
   permissions: ['att.self', 'lv.req'],
 };
 const ADMIN: RoleSummary = {
@@ -15,6 +16,7 @@ const ADMIN: RoleSummary = {
   key: 'admin',
   name: { ar: 'مدير الشركة', en: 'Company Admin' },
   locked: true,
+  payrollEditable: false,
   permissions: ['att.self'],
 };
 const ROLES = [EMPLOYEE, ADMIN];

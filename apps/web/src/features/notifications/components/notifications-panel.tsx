@@ -37,11 +37,13 @@ const LOADING_ROWS = 3;
 
 function useOpenTarget() {
   const navigate = useNavigate();
-  return ({ request, messageKey }: NotificationItem) => {
+  return ({ request, messageKey, params }: NotificationItem) => {
     if (request) {
       const to = request.own ? '/requests/$requestId' : '/approvals/$requestId';
       void navigate({ to, params: { requestId: request.id } });
     } else if (messageKey === 'reports.monthlyReady') void navigate({ to: '/reports' });
+    else if (messageKey === 'payroll.payslipReady')
+      void navigate({ to: '/my-month', search: { month: params.month } });
   };
 }
 

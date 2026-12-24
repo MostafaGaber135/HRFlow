@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   SlidersVertical,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { canAny } from '@/features/authorization/can';
@@ -28,6 +29,7 @@ export type AppPath =
   | '/reports'
   | '/admin/employees'
   | '/admin/roles'
+  | '/admin/payroll'
   | '/admin/settings'
   | '/admin/audit';
 
@@ -42,6 +44,7 @@ export type ShellLabelKey =
   | 'reports'
   | 'employees'
   | 'roles'
+  | 'payroll'
   | 'settings'
   | 'audit';
 
@@ -104,6 +107,12 @@ const ITEMS = {
     permissions: ['pp.edit'],
   },
   roles: { path: '/admin/roles', labelKey: 'roles', icon: ShieldCheck, permissions: ['pp.roles'] },
+  payroll: {
+    path: '/admin/payroll',
+    labelKey: 'payroll',
+    icon: Wallet,
+    permissions: ['payroll.view'],
+  },
   settings: {
     path: '/admin/settings',
     labelKey: 'settings',
@@ -134,6 +143,7 @@ const OVERVIEW_ITEMS: readonly NavItem[] = [
 ];
 const ADMINISTRATION_ITEMS: readonly NavItem[] = [
   ITEMS.employees,
+  ITEMS.payroll,
   ITEMS.roles,
   ITEMS.settings,
   ITEMS.audit,
@@ -163,6 +173,10 @@ export function permissionsForPath(path: AppPath): readonly PermissionKey[] {
 
 /** Everyone has a profile; it opens from the avatar, not from the menu. */
 export const PROFILE_PATH = '/profile';
+
+/** A person's own month and payslips, also without a menu item: Home and the avatar menu open the month. */
+export const MY_MONTH_PATH = '/my-month';
+export const PAYSLIP_PATH = /^\/payslips\/./;
 
 /** A leave request opened from one of the two lists. */
 export const REQUEST_DETAIL_PATH = /^\/(requests|approvals)\/./;

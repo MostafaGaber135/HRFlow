@@ -1,6 +1,11 @@
 // Unsaved edits to the matrix, as in the prototype: ticking boxes changes a local draft, "Save changes" sends
-// it and "Discard" drops it. Locked roles are never part of the draft.
-import type { PermissionKey, RoleSummary, UpdateRolePermissionsInput } from '@hrflow/shared';
+// it and "Discard" drops it. Of a locked role only payroll can change, which the owner alone may open to it.
+import {
+  isPayrollPermission,
+  type PermissionKey,
+  type RoleSummary,
+  type UpdateRolePermissionsInput,
+} from '@hrflow/shared';
 import { useCallback, useMemo, useState } from 'react';
 
 type Draft = Readonly<Record<string, readonly PermissionKey[]>>;
@@ -20,7 +25,7 @@ const sameKeys = (left: readonly PermissionKey[], right: readonly PermissionKey[
 function changedRoles(roles: readonly RoleSummary[], draft: Draft) {
   return roles.flatMap((role) => {
     const permissions = draft[role.id];
-    return permissions && !role.locked && !sameKeys(permissions, role.permissions)
+    return permissions && !sameKeys(permissions, role.permissions)
       ? [{ roleId: role.id, permissions: [...permissions] }]
       : [];
   });
@@ -31,7 +36,7 @@ export function usePermissionDraft(roles: readonly RoleSummary[]): PermissionDra
   const grantsOf = useCallback((role: RoleSummary) => draft[role.id] ?? role.permissions, [draft]);
   const toggle = useCallback(
     (role: RoleSummary, key: PermissionKey, granted: boolean) => {
-      if (role.locked) return;
+      if (role.locked && !isPayrollPermission(key)) return;
       const current = grantsOf(role).filter((candidate) => candidate !== key);
       setDraft((previous) => ({ ...previous, [role.id]: granted ? [...current, key] : current }));
     },

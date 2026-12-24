@@ -1,6 +1,11 @@
 // Auth and signed-in routes. /login and /signup send a signed-in user to their first screen; the "app"
 // layout restores the session from the refresh cookie first; each page then needs its menu item's permission.
-import { emailSchema, inviteTokenSchema, signInAlertSchema } from '@hrflow/shared';
+import {
+  emailSchema,
+  inviteTokenSchema,
+  payrollMonthSchema,
+  signInAlertSchema,
+} from '@hrflow/shared';
 import {
   createRoute,
   redirect,
@@ -23,6 +28,7 @@ import { useSessionStore } from '@/features/auth/session-store';
 import { canAny } from '@/features/authorization/can';
 import {
   homePathFor,
+  MY_MONTH_PATH,
   permissionsForPath,
   PROFILE_PATH,
   type AppPath,
@@ -31,8 +37,11 @@ import {
 import {
   AppShell,
   LegalPage,
+  MyMonthPage,
   NotMePage,
   PasswordByCodePage,
+  PayrollRunPage,
+  PayslipPage,
   ProfilePage,
   EditLeavePage,
   RequestDetailPage,
@@ -227,6 +236,49 @@ export function createProfileRoute<Layout extends AnyRoute>(layout: Layout) {
     path: PROFILE_PATH,
     pendingComponent: PagePending,
     component: ProfilePage,
+  });
+}
+
+/** Your own month: no permission is needed. A notification opens it on the month it is about. */
+export function createMyMonthRoute<Layout extends AnyRoute>(layout: Layout) {
+  return createRoute({
+    getParentRoute: () => layout,
+    path: MY_MONTH_PATH,
+    validateSearch: (search: Record<string, unknown>): { month?: string } => ({
+      month: payrollMonthSchema.safeParse(search.month).data,
+    }),
+    pendingComponent: PagePending,
+    component: withPage(MyMonthPage, function MyMonthRoute() {
+      const { month } = useSearch({ strict: false });
+      return <MyMonthPage key={month} initialMonth={month} />;
+    }),
+  });
+}
+
+/** Your own payslip, or anybody's for those who see payroll; the server decides which. */
+export function createPayslipRoute<Layout extends AnyRoute>(layout: Layout) {
+  return createRoute({
+    getParentRoute: () => layout,
+    path: '/payslips/$payslipId',
+    pendingComponent: PagePending,
+    component: withPage(PayslipPage, function PayslipRoute() {
+      const { payslipId } = useParams({ strict: false });
+      return <PayslipPage payslipId={payslipId ?? ''} />;
+    }),
+  });
+}
+
+/** One month's payroll, with the permission and menu item of the payroll page. */
+export function createPayrollRunRoute<Layout extends AnyRoute>(layout: Layout) {
+  return createRoute({
+    getParentRoute: () => layout,
+    path: '/admin/payroll/$runId',
+    beforeLoad: requirePermissionFor('/admin/payroll'),
+    pendingComponent: PagePending,
+    component: withPage(PayrollRunPage, function PayrollRunRoute() {
+      const { runId } = useParams({ strict: false });
+      return <PayrollRunPage key={runId} runId={runId ?? ''} />;
+    }),
   });
 }
 
