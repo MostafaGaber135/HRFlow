@@ -82,22 +82,53 @@ const GRACE_PERIOD_HELP =
   'Asked for later: the help under the grace period also says where the minutes late count from, which takes a second ' +
   'line and moves the cards below down.';
 
+const REQUIRED_MARKS =
+  'Asked for later: required fields have a red star with a legend, and dates are typed as DD/MM/YYYY in one ' +
+  'field with a calendar, so the fields move down a little.';
+const OFFICE_SWITCH =
+  'Asked for later: a switch for the office restriction above the map, and the legend of the required ' +
+  'fields, so everything below them moves down.';
+const UPCOMING_HOLIDAYS =
+  'Asked for later: an "Upcoming holidays" card above the attendance table, and figure cards that say which ' +
+  'day they show.';
+const REPORT_TABS =
+  'Asked for later: the reports page has tabs, one chart per row and one colour family.';
+const SIDEBAR_SPACING =
+  'Asked for later: more space between the brand and the menu, so the menu items sit a little lower.';
+
 export const DIFF_BUDGETS: Record<string, DiffBudget> = {
-  '07-ManagerDashboard.ar-dark': { maxPercent: 1.7, reason: BALANCE_IMPACT },
+  '14-Reports.ar-light': { maxPercent: 1.8, reason: REPORT_TABS },
+  '14-Reports.en-light': { maxPercent: 1.7, reason: REPORT_TABS },
+  '17-AddEmployeeDrawer.ar-dark': { maxPercent: 1.8, reason: REQUIRED_MARKS },
+  '17-AddEmployeeDrawer.en-light': { maxPercent: 1.9, reason: REQUIRED_MARKS },
+  '19-CompanySettings.ar-dark': { maxPercent: 6.6, reason: OFFICE_SWITCH },
+  '19-CompanySettings.ar-light': { maxPercent: 3.2, reason: OFFICE_SWITCH },
+  '19-CompanySettings.en-light': { maxPercent: 3.8, reason: OFFICE_SWITCH },
+  'sidebar.dark': { maxPercent: 1.6, reason: SIDEBAR_SPACING },
+  '07-ManagerDashboard.ar-dark': {
+    maxPercent: 2.7,
+    reason: `${BALANCE_IMPACT} ${UPCOMING_HOLIDAYS}`,
+  },
   '07-ManagerDashboard.en-light': { maxPercent: 3.4, reason: BALANCE_IMPACT },
   '08-Approvals.ar-dark': { maxPercent: 1.7, reason: BALANCE_IMPACT },
   '08-Approvals.en-light': { maxPercent: 3.0, reason: BALANCE_IMPACT },
-  '14-Reports.ar-dark': { maxPercent: 4.1, reason: DEPARTMENT_SUMMARY },
-  '15-AdminDashboard.ar-dark': { maxPercent: 1.7, reason: BALANCE_IMPACT },
+  '14-Reports.ar-dark': { maxPercent: 4.7, reason: `${DEPARTMENT_SUMMARY} ${REPORT_TABS}` },
+  '15-AdminDashboard.ar-dark': {
+    maxPercent: 2.8,
+    reason: `${BALANCE_IMPACT} ${UPCOMING_HOLIDAYS}`,
+  },
   '15-AdminDashboard.en-light': { maxPercent: 3.4, reason: BALANCE_IMPACT },
-  '17-AddEmployeeDrawer.en-dark': { maxPercent: 1.2, reason: LINE_MANAGER },
-  '19-CompanySettings.en-dark': { maxPercent: 2.0, reason: GRACE_PERIOD_HELP },
+  '17-AddEmployeeDrawer.en-dark': { maxPercent: 2.2, reason: `${LINE_MANAGER} ${REQUIRED_MARKS}` },
+  '19-CompanySettings.en-dark': {
+    maxPercent: 7.8,
+    reason: `${GRACE_PERIOD_HELP} ${OFFICE_SWITCH}`,
+  },
   '18-RolesPermissions.ar-light': { maxPercent: 1.4, reason: ARABIC_AUDIT },
   '06-MyRequests.en-dark': { maxPercent: 2.2, reason: FILE_IN_MY_REQUESTS },
   '06-MyRequests.ar-dark': { maxPercent: 2.1, reason: FILE_IN_MY_REQUESTS },
   '17-AddEmployeeDrawer.ar-light': {
-    maxPercent: 1.4,
-    reason: `${PHONE_WITH_COUNTRY} ${LINE_MANAGER}`,
+    maxPercent: 2.3,
+    reason: `${PHONE_WITH_COUNTRY} ${LINE_MANAGER} ${REQUIRED_MARKS}`,
   },
   'element.switch-unchecked.ar-dark': { maxPercent: 33.5, reason: DARK_SWITCH_OFF },
   'element.switch-unchecked.en-dark': { maxPercent: 33.5, reason: DARK_SWITCH_OFF },
@@ -105,7 +136,10 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
     maxPercent: 5.1,
     reason: `${AUTH_RHYTHM} ${NO_DEMO_ROW} ${ARABIC_PNG_FONT_BUILD} 1.97%.`,
   },
-  '01-LoginScreen.ar-dark': { maxPercent: 3.5, reason: `${AUTH_RHYTHM} ${NO_DEMO_ROW}` },
+  '01-LoginScreen.ar-dark': {
+    maxPercent: 3.6,
+    reason: `${AUTH_RHYTHM} ${NO_DEMO_ROW} ${REQUIRED_MARKS}`,
+  },
   '01-LoginScreen.en-dark': { maxPercent: 3.7, reason: `${AUTH_RHYTHM} ${NO_DEMO_ROW}` },
   '01-LoginScreen.en-light': { maxPercent: 3.5, reason: `${AUTH_RHYTHM} ${NO_DEMO_ROW}` },
   '02-SignupScreen.ar-light': {
@@ -128,10 +162,13 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
     reason: `${ARABIC_PNG_FONT_BUILD} 0.96%; the app is within 1% of the prototype in Arabic (ar-dark).`,
   },
   '05-LeaveRequest.ar-light': {
-    maxPercent: 2.0,
-    reason: `${LAW_14_TILES} ${ARABIC_PNG_FONT_BUILD} 1.48%.`,
+    maxPercent: 2.2,
+    reason: `${LAW_14_TILES} ${ARABIC_PNG_FONT_BUILD} 1.48%. ${REQUIRED_MARKS}`,
   },
-  '07-ManagerDashboard.ar-light': { maxPercent: 1.6, reason: ARABIC_PNG_WITH_DEMO_ROWS },
+  '07-ManagerDashboard.ar-light': {
+    maxPercent: 1.7,
+    reason: `${ARABIC_PNG_WITH_DEMO_ROWS} ${UPCOMING_HOLIDAYS}`,
+  },
   '07-ManagerDashboard.en-dark': { maxPercent: 5.8, reason: DASHBOARD_PNG_WRAPS },
   '08-Approvals.ar-light': {
     maxPercent: 1.5,
@@ -147,7 +184,10 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
     maxPercent: 1.3,
     reason: `${ARABIC_PNG_FONT_BUILD} 1.04%; the app is within 1% of the prototype in Arabic (ar-dark).`,
   },
-  '15-AdminDashboard.ar-light': { maxPercent: 1.6, reason: ARABIC_PNG_WITH_DEMO_ROWS },
+  '15-AdminDashboard.ar-light': {
+    maxPercent: 1.8,
+    reason: `${ARABIC_PNG_WITH_DEMO_ROWS} ${UPCOMING_HOLIDAYS}`,
+  },
   '15-AdminDashboard.en-dark': { maxPercent: 5.9, reason: DASHBOARD_PNG_WRAPS },
   '16-Employees.ar-light': {
     maxPercent: 1.2,
@@ -173,8 +213,11 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
   },
   '05-LeaveRequest.ar-dark': { maxPercent: 7.0, reason: `${LAW_14_TILES} ${PHASE_10B_RULES}` },
   '05-LeaveRequest.en-dark': { maxPercent: 8.8, reason: `${LAW_14_TILES} ${PHASE_10B_RULES}` },
-  '14-Reports.en-dark': { maxPercent: 4.3, reason: `${PHASE_10B_MENU} ${DEPARTMENT_SUMMARY}` },
-  '05-LeaveRequest.en-light': { maxPercent: 1.8, reason: LAW_14_TILES },
+  '14-Reports.en-dark': {
+    maxPercent: 4.9,
+    reason: `${PHASE_10B_MENU} ${DEPARTMENT_SUMMARY} ${REPORT_TABS}`,
+  },
+  '05-LeaveRequest.en-light': { maxPercent: 2.1, reason: `${LAW_14_TILES} ${REQUIRED_MARKS}` },
   '13-RequestDetail.en-dark': { maxPercent: 1.2, reason: LAW_14_NAMES },
   '18-RolesPermissions.ar-dark': { maxPercent: 1.3, reason: LAW_14_ROLES },
   '18-RolesPermissions.en-dark': { maxPercent: 1.6, reason: LAW_14_ROLES },
