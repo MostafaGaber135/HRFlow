@@ -31,6 +31,8 @@ Reading and exporting work as for anybody with that role. **Every change is refu
   and refuses files and drafts. Types that need a document are not offered.
 - Approve or reject. A comment is dropped; a rejection gets the server's fixed text.
 
+Payroll is open to the "Company Admin" visitor, who is the owner, for reading only.
+
 There is a limit of 30 one-click sign-ins per address in 15 minutes. "Employee" opens an account that has not checked in
 today while there is one, so each visitor can try it.
 
@@ -47,6 +49,10 @@ today while there is one, so each visitor can try it.
 Once an hour, and when the server starts, the demo company's data is put back and moved so that it ends today. It is one
 transaction under a lock: visitors see the old data or the new, never a mix. Every statement names the demo company or
 its accounts; `apps/api/test/demo.integration.test.ts` compares every other company before and after.
+
+**Approved payroll is never touched.** The reset does not delete, edit or unlock an approved month. The company has
+made-up salaries and its last two finished months approved; when a new month ends, the next reset approves that one as
+well, and the older ones stay. This is a step of its own after the reset, under the same lock.
 
 Visitors stay signed in through a reset. A request somebody was looking at may be gone afterwards.
 

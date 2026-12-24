@@ -123,6 +123,10 @@ and how.
   area is being viewed, and OpenStreetMap's public servers are not meant for production traffic: use your own
   provider there.
 
+- **Payroll** ([`docs/PAYROLL.md`](docs/PAYROLL.md)): salaries with history, a monthly run that is locked once approved,
+  payslips as a page and a PDF, and an Excel summary. For the owner only, unless the owner opens it. Tax and social
+  insurance are typed in, never calculated.
+
 ## Signing in locally
 
 - With `pnpm dev` running (web on 5173, API on 3000), open <http://localhost:5173> and either create a

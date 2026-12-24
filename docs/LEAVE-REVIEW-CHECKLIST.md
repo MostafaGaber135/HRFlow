@@ -68,6 +68,28 @@ Each assumption is a choice HRFlow made where the law is silent or unclear. A re
 | A20 | If nobody else in the company can approve a request, it is approved automatically and recorded as "Auto-approved: no other approver".                                                                                                                                                                  | Leave form, activity log                           |              |      |
 | A21 | Working on a **weekly** day off is allowed after a confirmation and flagged "Worked on a day off". No pay is calculated. What is owed for it: overtime pay, double pay, or another day off? Is it the same as for an official holiday (Art. 129)?                                                      | Home, team attendance, attendance report           |              |      |
 
+## Payroll and notice periods
+
+How payroll works is in [PAYROLL.md](PAYROLL.md). None of these is stated by HRFlow as a rule of the law; each is a question for the lawyer,
+and P8, P9, P13 and P14 also for the accountant.
+
+| #   | What HRFlow does, and the question                                                                                                                                                                                           | Where it shows          | Confirmed by | Date |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------ | ---- |
+| P1  | Limits on deductions: may absence and unpaid leave be deducted in full, and is there a limit on all deductions in one month? HRFlow sets none except that net pay stops at zero.                                             | Monthly payroll         |              |      |
+| P2  | One day's pay is the monthly base salary ÷ 30, whatever the month's length. The company may choose the days of the month or its working days.                                                                                | Payroll settings        |              |      |
+| P3  | Somebody employed for part of a month is paid salary × days employed ÷ real days of the month (not ÷ 30).                                                                                                                    | Payslip                 |              |      |
+| P4  | Allowances are paid for the days employed and are not reduced for absence.                                                                                                                                                   | Payslip                 |              |      |
+| P5  | A month of absence is not set to zero by itself. The deducted days never take more than the salary earned, and the owner gets a warning.                                                                                     | Monthly payroll         |              |      |
+| P6  | A forgotten check-in counts as absence until the owner chooses "Don't deduct" with a reason. Must the employee be heard first?                                                                                               | Deducted days           |              |      |
+| P7  | A deduction for lateness is off. If a company turns it on (minutes, a quarter or half a day), is it a penalty that needs a written policy, an investigation or a limit?                                                      | Payroll settings        |              |      |
+| P8  | Sick leave is paid in full by default. The law's percentages (Law 148/2019 Art. 76) and what the insurance authority pays are not applied; the company sets one percentage.                                                  | Payroll settings        |              |      |
+| P9  | Maternity leave is paid in full by default; what the insurance authority pays back is not calculated.                                                                                                                        | Payroll settings        |              |      |
+| P10 | Work on a holiday or weekly day off is counted and shown, and nothing is added to the pay (see A10 and A21). The company adds an adjustment.                                                                                 | Payslip                 |              |      |
+| P11 | The notice periods (annual 7 days before, casual the same day, sick up to 2 days after it starts) are HRFlow's defaults for a company setting. They are **not** legal rules. May a company refuse or deduct for late notice? | Leave form, My balances |              |      |
+| P12 | A day of a request that is still waiting and was sent late, or is not covered by the balance, may be deducted if the owner chooses so. A request sent in time and covered is never deducted while it waits.                  | Deducted days           |              |      |
+| P13 | Income tax and social insurance are not calculated. A person types them in after review with the accountant.                                                                                                                 | Monthly payroll         |              |      |
+| P14 | A mistake in an approved month is corrected in the next month, with a reason. Is there a time limit for paying back a wrong deduction, and what must a payslip show?                                                         | Payslip                 |              |      |
+
 ## Sign-off
 
 | Role          | Name | Date | Notes |

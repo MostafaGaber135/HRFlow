@@ -66,8 +66,9 @@ Every row marked **needs legal review** is a configurable value in HRFlow, never
 - `packages/shared/src/legal-baseline.ts` holds every number above, with its article and `effectiveFrom`. It is the
   only place these numbers are written.
 - A company may set more generous values. Values below the baseline are refused, and the message names the article.
-- HRFlow does **not** calculate pay (double pay on holidays, sick pay percentages, the cash value of a balance). It
-  records the leave and its legal basis.
+- HRFlow does **not** apply the law's pay rules (double pay on holidays, sick pay percentages, the cash value of a
+  balance). It records the leave and its legal basis. Payroll deducts unpaid leave and absence as the company set it
+  ([PAYROLL.md](PAYROLL.md)).
 
 ## Official holidays
 

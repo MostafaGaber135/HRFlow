@@ -41,7 +41,8 @@ Two flags can stand beside the status: **Worked on a day off** and **Left early*
   (`DAY_OFF_CONFIRMATION`).
 - The day is flagged "Worked on a day off", and is never late, absent or left early.
 - It is in no attendance rate. The report, the PDF and the Excel file count these check-ins on their own.
-- HRFlow does not calculate pay for it (docs/LEAVE-REVIEW-CHECKLIST.md, A10 and A21).
+- Payroll adds nothing for it; the days are counted on the payslip's record (docs/PAYROLL.md and
+  docs/LEAVE-REVIEW-CHECKLIST.md, A10 and A21).
 - When a holiday is added, moved or deleted, check-ins already stored on those dates are classified again with the
   current working hours, and each change is in the activity log. Changing the **weekly** working days does not touch
   past check-ins.
