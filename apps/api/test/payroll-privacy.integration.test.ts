@@ -11,6 +11,7 @@ import {
 } from '@hrflow/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Clock } from '../src/common/clock.js';
+import { RateLimiter } from '../src/security/rate-limiter.js';
 import {
   addPerson,
   adminOf,
@@ -22,11 +23,15 @@ import {
   type SignedInPerson,
   type TestApp,
 } from './support/test-app.js';
+import { pdfText } from './support/pdf-text.js';
 import { unzip } from './support/unzip.js';
 
 /** 54,321.00 EGP: a number nothing else in the company contains, with or without separators and in piasters. */
 const SALARY_PIASTERS = 5_432_100;
 const SALARY = /54[,.\u066c]?321/;
+/** The colleague's own: 43,219.00 EGP. */
+const OTHER_SALARY_PIASTERS = 4_321_900;
+const OTHER_SALARY = /43[,.\u066c]?219/;
 const UUID = /[0-9a-f]{8}-[0-9a-f-]{27}/gi;
 const GET_METHOD = 0;
 const CALENDAR = { workingWeekdays: [0, 1, 2, 3, 4], holidays: [] };
@@ -40,6 +45,7 @@ let colleague: SignedInPerson;
 let stranger: SignedInPerson;
 let runId = '';
 let payslipId = '';
+let colleaguePayslipId = '';
 
 const auth = ({ token }: SignedInPerson) => ({ Authorization: `Bearer ${token}` });
 const get = (person: SignedInPerson, path: string) =>
@@ -59,8 +65,12 @@ async function answerTo(person: SignedInPerson, path: string) {
       });
     });
   const body = response.body as Buffer;
-  const isExcel = String(response.headers['content-type']).includes('spreadsheetml');
-  const text = isExcel ? [...unzip(body).values()].join('\n') : body.toString();
+  const type = String(response.headers['content-type']);
+  const text = type.includes('spreadsheetml')
+    ? [...unzip(body).values()].join('\n')
+    : type.includes('pdf')
+      ? await pdfText(body)
+      : body.toString();
   return { status: response.status, text: text.replace(UUID, '') };
 }
 
@@ -92,10 +102,17 @@ const QUERIES = [
   '?entity=payroll',
   '?locale=en',
   '?range=30&format=xlsx&locale=en',
+  '?range=30&format=pdf&locale=en',
+  '?range=30&format=pdf&locale=ar',
 ];
 
 beforeAll(async () => {
   testApp = await createTestApp();
+  // The sweep asks for more files than a person may: a "too many requests" would hide what the answer holds.
+  vi.spyOn(testApp.app.get(RateLimiter), 'hit').mockResolvedValue({
+    allowed: true,
+    retryAfterSeconds: 0,
+  });
   company = await signUpCompany(testApp, { companyName: 'Privacy Co' });
   stranger = adminOf(await signUpCompany(testApp, { companyName: 'Elsewhere' }));
   owner = adminOf(company);
@@ -120,13 +137,20 @@ beforeAll(async () => {
       })),
   });
   vi.spyOn(testApp.app.get(Clock), 'now').mockReturnValue(new Date('2026-12-02T10:00:00Z'));
-  await post(owner, `/payroll/people/${employee.id}/salaries`, {
-    ...{ amountPiasters: SALARY_PIASTERS, startsOn: '2026-01-01' },
-  }).expect(201);
+  for (const [person, amountPiasters] of [
+    [employee, SALARY_PIASTERS],
+    [colleague, OTHER_SALARY_PIASTERS],
+  ] as const)
+    await post(owner, `/payroll/people/${person.id}/salaries`, {
+      ...{ amountPiasters, startsOn: '2026-01-01' },
+    }).expect(201);
   const run = (await post(owner, '/payroll/runs', { month: '2026-11' }).expect(201))
     .body as PayrollRun;
   runId = run.id;
-  payslipId = run.payslips.find(({ userId }) => userId === employee.id)?.id ?? '';
+  const payslipOf = ({ id }: SignedInPerson) =>
+    run.payslips.find(({ userId }) => userId === id)?.id ?? '';
+  payslipId = payslipOf(employee);
+  colleaguePayslipId = payslipOf(colleague);
   await post(owner, `/payroll/runs/${runId}/review`).expect(200);
   await post(owner, `/payroll/runs/${runId}/approve`, { confirm: true }).expect(200);
 });
@@ -146,9 +170,9 @@ describe('a manager with direct reports', () => {
         for (const query of QUERIES) {
           const path = `${route.replace(/:\w+/g, id)}${query}`;
           const { status, text } = await answerTo(person, path);
-          expect(status, path).toBeLessThan(500);
+          expect(status, path).toBeLessThan(429);
           if (status === 200) opened.push(`${route}${query}`);
-          if (SALARY.test(text)) told.push(path);
+          if (SALARY.test(text) || OTHER_SALARY.test(text)) told.push(path);
         }
     }
     return { opened, told };
@@ -167,6 +191,8 @@ describe('a manager with direct reports', () => {
           '/employees?q=employee',
           '/reports/attendance?range=30',
           '/reports/attendance/export?range=30&format=xlsx&locale=en',
+          '/reports/attendance/export?range=30&format=pdf&locale=en',
+          '/reports/attendance/export?range=30&format=pdf&locale=ar',
           '/reports/leave-balances/export?locale=en',
           '/notifications',
         ]),
@@ -203,6 +229,38 @@ describe('a manager with direct reports', () => {
   it('the owner does see it, so the search above would have found it', async () => {
     expect((await answerTo(owner, `/payroll/runs/${runId}`)).text).toMatch(SALARY);
     expect((await answerTo(owner, `/payroll/runs/${runId}/export?locale=en`)).text).toMatch(SALARY);
+  });
+});
+
+describe('the words inside the PDFs', () => {
+  const pdfOf = (person: SignedInPerson, id: string, locale: string) =>
+    answerTo(person, `/payslips/${id}/pdf?locale=${locale}`);
+
+  it.each(['en', 'ar'])('a payslip holds its own person and salary only (%s)', async (locale) => {
+    const [mine, theirs] = [
+      await pdfOf(employee, payslipId, locale),
+      await pdfOf(colleague, colleaguePayslipId, locale),
+    ];
+    expect([mine.status, theirs.status]).toEqual([200, 200]);
+    // Each salary is found where it belongs, so its absence from the other file means something.
+    expect(mine.text).toMatch(SALARY);
+    expect(mine.text).not.toMatch(OTHER_SALARY);
+    expect(theirs.text).toMatch(OTHER_SALARY);
+    expect(theirs.text).not.toMatch(SALARY);
+    // The company owner downloads the same file, with nobody else in it.
+    expect((await pdfOf(owner, payslipId, locale)).text).toBe(mine.text);
+  });
+
+  it.each(['en', 'ar'])('a report holds no salary, for the owner either (%s)', async (locale) => {
+    for (const person of [owner, manager]) {
+      const path = `/reports/attendance/export?range=30&format=pdf&locale=${locale}`;
+      const { status, text } = await answerTo(person, path);
+      expect(status).toBe(200);
+      // Really read: the company's name is in it.
+      expect(text).toContain('Privacy');
+      expect(text).not.toMatch(SALARY);
+      expect(text).not.toMatch(OTHER_SALARY);
+    }
   });
 });
 

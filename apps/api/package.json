@@ -60,6 +60,7 @@
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "pdfjs-dist": "6.5.438",
     "prisma": "7.10.1",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
