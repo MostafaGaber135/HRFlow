@@ -28,6 +28,7 @@ export const SUMMARY_SELECT = {
   submittedAt: true,
   attachmentOriginalName: true,
   attachmentStorageKey: true,
+  lateNotice: true,
   leaveType: { select: { key: true } },
 } as const;
 
@@ -98,6 +99,7 @@ export function toSummary(row: SummaryRow): LeaveRequestSummary {
     attachment: row.attachmentOriginalName
       ? { name: row.attachmentOriginalName, downloadable: row.attachmentStorageKey !== null }
       : null,
+    lateNotice: row.lateNotice,
   };
 }
 

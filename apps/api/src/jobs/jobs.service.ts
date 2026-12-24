@@ -15,6 +15,7 @@ import { runWithRequestContext } from '../tenancy/request-context.js';
 import { CheckInReminderJob } from './check-in-reminder.job.js';
 import type { CompanyJob } from './company-job.js';
 import { DemoResetJob } from './demo-reset.job.js';
+import { LeaveRemindersJob } from './leave-reminders.job.js';
 import { LeaveRoutingJob } from './leave-routing.job.js';
 import { MonthlyReportJob } from './monthly-report.job.js';
 
@@ -49,9 +50,10 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
     reminder: CheckInReminderJob,
     monthlyReport: MonthlyReportJob,
     leaveRouting: LeaveRoutingJob,
+    leaveReminders: LeaveRemindersJob,
     demoReset: DemoResetJob,
   ) {
-    this.jobs = [reminder, monthlyReport, leaveRouting, demoReset];
+    this.jobs = [reminder, monthlyReport, leaveRouting, leaveReminders, demoReset];
   }
 
   async onApplicationBootstrap(): Promise<void> {

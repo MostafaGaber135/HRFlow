@@ -18,6 +18,7 @@ import {
   markNoticesRead,
   notifyAboutLeave,
   recordLeaveEvents,
+  REVIEW_NOTICES,
 } from './leave-events.js';
 
 @Injectable()
@@ -69,7 +70,7 @@ export class LeaveWithdrawalService {
         { event: 'withdrawn', before: 'pending', after: 'cancelled' },
       ]);
       // Nothing left to review, so the earlier notice stops counting.
-      await markNoticesRead(tx, { requestId: id, at: now, messageKeys: ['leave.submitted'] });
+      await markNoticesRead(tx, { requestId: id, at: now, messageKeys: REVIEW_NOTICES });
       const { ids } = await loadApproverRoute(tx, actor.id);
       return notifyAboutLeave(tx, {
         recipientIds: ids,
