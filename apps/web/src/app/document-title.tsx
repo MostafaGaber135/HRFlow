@@ -3,7 +3,13 @@
 import { useRouterState } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { knownLabelFor, PROFILE_PATH, REQUEST_DETAIL_PATH } from '@/features/shell/navigation';
+import {
+  knownLabelFor,
+  MY_MONTH_PATH,
+  PAYSLIP_PATH,
+  PROFILE_PATH,
+  REQUEST_DETAIL_PATH,
+} from '@/features/shell/navigation';
 
 const PUBLIC_TITLES = {
   '/login': 'auth:signIn',
@@ -26,6 +32,8 @@ function usePageName(): string | undefined {
   });
   if (isPublicPath(pathname)) return t(PUBLIC_TITLES[pathname]);
   if (pathname === PROFILE_PATH) return t('shell:profile');
+  if (pathname === MY_MONTH_PATH) return t('shell:myMonth');
+  if (PAYSLIP_PATH.test(pathname)) return t('shell:payslip');
   if (REQUEST_DETAIL_PATH.test(pathname)) return t('shell:requestDetails');
   if (pathname.startsWith('/design-system')) return t('designSystem:title');
   const label = knownLabelFor(pathname);

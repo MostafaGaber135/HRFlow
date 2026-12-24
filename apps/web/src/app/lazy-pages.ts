@@ -78,6 +78,22 @@ export const ProfilePage = lazyRouteComponent(
   () => import('@/features/profile/pages/profile-page'),
   'ProfilePage',
 );
+export const PayrollPage = lazyRouteComponent(
+  () => import('@/features/payroll/pages/payroll-page'),
+  'PayrollPage',
+);
+export const PayrollRunPage = lazyRouteComponent(
+  () => import('@/features/payroll/pages/payroll-run-page'),
+  'PayrollRunPage',
+);
+export const MyMonthPage = lazyRouteComponent(
+  () => import('@/features/payroll/pages/my-month-page'),
+  'MyMonthPage',
+);
+export const PayslipPage = lazyRouteComponent(
+  () => import('@/features/payroll/pages/payslip-page'),
+  'PayslipPage',
+);
 export const CompanySettingsPage = lazyRouteComponent(
   () => import('@/features/settings/pages/company-settings-page'),
   'CompanySettingsPage',

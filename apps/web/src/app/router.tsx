@@ -22,7 +22,10 @@ import {
   createEditRequestRoute,
   createPageRoute,
   createLegalRoutes,
+  createMyMonthRoute,
   createPasswordRoutes,
+  createPayrollRunRoute,
+  createPayslipRoute,
   createProfileRoute,
   createRequestRoute,
 } from './routes';
@@ -60,6 +63,10 @@ const appPageRoutes = [
   createPageRoute(appLayoutRoute, '/admin/settings', pages.CompanySettingsPage),
   createPageRoute(appLayoutRoute, '/admin/audit', pages.AuditPage),
   createProfileRoute(appLayoutRoute),
+  createPageRoute(appLayoutRoute, '/admin/payroll', pages.PayrollPage),
+  createPayrollRunRoute(appLayoutRoute),
+  createMyMonthRoute(appLayoutRoute),
+  createPayslipRoute(appLayoutRoute),
 ] as const;
 
 const designSystemRoute = createRoute({

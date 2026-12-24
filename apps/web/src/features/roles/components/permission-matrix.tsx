@@ -1,6 +1,11 @@
 // The roles x permissions table from the prototype's `tbl perm`: a muted row per permission group, one centred
 // checkbox per role, the locked Company Admin column disabled, and the lock note in the table footer.
-import { PERMISSION_GROUPS, type PermissionKey, type RoleSummary } from '@hrflow/shared';
+import {
+  isPayrollPermission,
+  PERMISSION_GROUPS,
+  type PermissionKey,
+  type RoleSummary,
+} from '@hrflow/shared';
 import { Lock } from 'lucide-react';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -38,6 +43,8 @@ function PermissionRow({ permission, roles, draft, disabled }: PermissionRowProp
   const { t } = useTranslation('roles');
   const { locale } = useLocale();
   const label = t(`permissions.${permission}`);
+  const canGrant = (role: RoleSummary, key: PermissionKey) =>
+    isPayrollPermission(key) ? role.payrollEditable : !role.locked;
   return (
     <tr>
       <TableCell className={EDGE_CELL}>{label}</TableCell>
@@ -46,7 +53,7 @@ function PermissionRow({ permission, roles, draft, disabled }: PermissionRowProp
           <Checkbox
             className="align-middle"
             checked={draft.isGranted(role, permission)}
-            disabled={disabled || role.locked}
+            disabled={disabled || !canGrant(role, permission)}
             aria-label={`${label} — ${role.name[locale]}`}
             onCheckedChange={(checked) => {
               draft.toggle(role, permission, checked === true);
@@ -80,7 +87,10 @@ export function LockedNote() {
   return (
     <div className="flex items-center gap-2 border-t border-border px-5 py-3 text-body-sm text-ink-muted">
       <Icon icon={Lock} size="sm" />
-      {t('lockedNote')}
+      <span className="grid gap-0.5">
+        <span>{t('lockedNote')}</span>
+        <span>{t('payrollNote')}</span>
+      </span>
     </div>
   );
 }

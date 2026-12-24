@@ -1,13 +1,13 @@
-// Menu behind the avatar: the profile, the other language and Sign out. On phones the language here leaves the page
+// Menu behind the avatar: the profile, My month, the other language and Sign out. On phones the language here leaves the page
 // title enough room at 360px, and gives employees a way to sign out, which their bottom bar has no slot for.
 import { useNavigate } from '@tanstack/react-router';
-import { Languages, LogOut, UserRound } from 'lucide-react';
+import { CalendarRange, Languages, LogOut, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '@/features/preferences/use-language';
 import { Avatar } from '@/components/ui/avatar';
 import { DropdownMenu, type MenuItem } from '@/components/ui/dropdown-menu';
 import { useSignOut } from '@/features/auth/hooks/use-auth-actions';
-import { PROFILE_PATH } from '../navigation';
+import { MY_MONTH_PATH, PROFILE_PATH } from '../navigation';
 import { useSignedInUser } from '../hooks/use-signed-in-user';
 
 function useMenuItems(): MenuItem[] {
@@ -22,6 +22,14 @@ function useMenuItems(): MenuItem[] {
       icon: UserRound,
       onSelect: () => {
         void navigate({ to: PROFILE_PATH });
+      },
+    },
+    {
+      key: 'my-month',
+      label: t('myMonth'),
+      icon: CalendarRange,
+      onSelect: () => {
+        void navigate({ to: MY_MONTH_PATH });
       },
     },
     {

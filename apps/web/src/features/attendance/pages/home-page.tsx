@@ -2,7 +2,7 @@
 // attendance calendar and recent requests. Every time shown comes from the server clock in the company zone.
 import type { LeaveOverview, TodayAttendance } from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
-import { Plus, RefreshCw, TriangleAlert } from 'lucide-react';
+import { CalendarRange, Plus, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
@@ -43,14 +43,22 @@ function HomeHeader({ today, now }: { today: TodayAttendance; now: Date | undefi
           })}
         </p>
       </div>
-      {canRequest ? (
-        <Button asChild>
-          <Link to="/leave/new">
-            <Icon icon={Plus} />
-            {t('requestLeave')}
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link to="/my-month">
+            <Icon icon={CalendarRange} />
+            {t('myMonth')}
           </Link>
         </Button>
-      ) : null}
+        {canRequest ? (
+          <Button asChild>
+            <Link to="/leave/new">
+              <Icon icon={Plus} />
+              {t('requestLeave')}
+            </Link>
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }
