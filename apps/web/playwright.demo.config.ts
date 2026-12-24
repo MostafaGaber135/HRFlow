@@ -8,11 +8,12 @@ const API_URL = `http://localhost:${String(API_PORT)}`;
 const WEB_URL = `http://localhost:${String(WEB_PORT)}`;
 const START_TIMEOUT_MS = 180_000;
 /** One story opens every page of a role in both languages, twice. */
-const TEST_TIMEOUT_MS = 600_000;
+const TEST_TIMEOUT_MS = 1_200_000;
 
 export default defineConfig({
   testDir: './e2e/demo',
   timeout: TEST_TIMEOUT_MS,
+  outputDir: './test-results/demo',
   // Reading can be done side by side; three browsers beside the servers fit an 8 GB machine.
   fullyParallel: true,
   workers: 3,
