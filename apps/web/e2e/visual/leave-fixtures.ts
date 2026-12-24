@@ -75,6 +75,7 @@ function summaryOf(request: Sample) {
     to,
     status,
     days: countLeaveDays(type, { from, to }, LEAVE_CALENDAR),
+    lateNotice: false,
     createdAt: eventAt(request, 'created') ?? '',
     submittedAt: eventAt(request, 'submitted') ?? null,
     attachment: request.attachmentName

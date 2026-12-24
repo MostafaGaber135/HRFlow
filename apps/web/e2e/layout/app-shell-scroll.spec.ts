@@ -41,13 +41,13 @@ async function expectSignOutInside(page: Page, height: number): Promise<void> {
 }
 
 for (const viewport of VIEWPORTS)
-  for (const { path, role, landsOn = path } of APP_ROUTES)
+  for (const { path, role, landsOn = path, payroll } of APP_ROUTES)
     test(`${path} (${role}) scrolls only <main> at ${String(viewport.width)}x${String(viewport.height)}`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
       await prepareApp(page, { locale: 'ar', theme: 'light', reference: 'png' });
-      await mockApi(page, role, { locale: 'ar' });
+      await mockApi(page, role, { locale: 'ar', payroll });
       await page.goto(path, { waitUntil: 'networkidle' });
       await expect(page.locator('#main')).toBeVisible();
       await expect(page).toHaveURL((url) => url.pathname === landsOn);

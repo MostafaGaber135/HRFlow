@@ -96,6 +96,12 @@ const REPORT_TABS =
 const SIDEBAR_SPACING =
   'Asked for later: more space between the brand and the menu, so the menu items sit a little lower.';
 
+const MY_MONTH_BUTTON =
+  'Asked for with payroll: a "My month" button beside "Request leave". In Arabic the two no longer fit beside the ' +
+  'greeting on a phone, so everything below moves down by one row.';
+const NOTICE_PERIOD =
+  'Asked for with payroll: the form shows the notice period of the chosen type under its rules, so the dates move down.';
+
 export const DIFF_BUDGETS: Record<string, DiffBudget> = {
   '14-Reports.ar-light': { maxPercent: 1.8, reason: REPORT_TABS },
   '14-Reports.en-light': { maxPercent: 1.7, reason: REPORT_TABS },
@@ -206,13 +212,21 @@ export const DIFF_BUDGETS: Record<string, DiffBudget> = {
     maxPercent: 2.9,
     reason: `${HOME_BEHIND_PANEL} ${LAW_14_HOME}`,
   },
-  '22-MobileHome.ar-light': { maxPercent: 6.3, reason: PHONE_DEMO_ROW },
+  '22-MobileHome.ar-light': { maxPercent: 8.9, reason: `${PHONE_DEMO_ROW} ${MY_MONTH_BUTTON}` },
+  '22-MobileHome.ar-dark': { maxPercent: 15.5, reason: MY_MONTH_BUTTON },
+  '22-MobileHome.en-light': { maxPercent: 4.2, reason: MY_MONTH_BUTTON },
   '22-MobileHome.en-dark': {
-    maxPercent: 9.5,
-    reason: `${PHONE_DEMO_ROW} In English the row wraps to two lines, so the shift is larger.`,
+    maxPercent: 13.1,
+    reason: `${PHONE_DEMO_ROW} In English the row wraps to two lines, so the shift is larger. ${MY_MONTH_BUTTON}`,
   },
-  '05-LeaveRequest.ar-dark': { maxPercent: 7.0, reason: `${LAW_14_TILES} ${PHASE_10B_RULES}` },
-  '05-LeaveRequest.en-dark': { maxPercent: 8.8, reason: `${LAW_14_TILES} ${PHASE_10B_RULES}` },
+  '05-LeaveRequest.ar-dark': {
+    maxPercent: 8.3,
+    reason: `${LAW_14_TILES} ${PHASE_10B_RULES} ${NOTICE_PERIOD}`,
+  },
+  '05-LeaveRequest.en-dark': {
+    maxPercent: 9.6,
+    reason: `${LAW_14_TILES} ${PHASE_10B_RULES} ${NOTICE_PERIOD}`,
+  },
   '14-Reports.en-dark': {
     maxPercent: 4.9,
     reason: `${PHASE_10B_MENU} ${DEPARTMENT_SUMMARY} ${REPORT_TABS}`,

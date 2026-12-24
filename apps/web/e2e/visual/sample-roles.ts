@@ -14,5 +14,6 @@ export const SAMPLE_ROLES: RoleSummary[] = ROLE_DISPLAY_ORDER.map((key, index) =
   key,
   name: DEFAULT_ROLE_NAMES[key],
   locked: key === LOCKED_ROLE_KEY,
+  payrollEditable: false,
   permissions: [...DEFAULT_ROLE_PERMISSIONS[key]],
 }));

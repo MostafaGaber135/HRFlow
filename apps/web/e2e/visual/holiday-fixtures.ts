@@ -62,6 +62,7 @@ export const AHMED_BALANCES: MyLeaveBalances = {
       },
     ],
   },
+  notice: { annualDaysBefore: 7, casualDaysBefore: 0, sickDaysAfter: 2 },
   casual: {
     maxDaysPerYear: DEFAULT_LEAVE_POLICY.casual.maxDaysPerYear,
     maxDaysPerRequest: DEFAULT_LEAVE_POLICY.casual.maxDaysPerRequest,

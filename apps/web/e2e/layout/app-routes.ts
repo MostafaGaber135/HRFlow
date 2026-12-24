@@ -1,8 +1,14 @@
 // Every signed-in route with a role that may open it, for checks that must hold on all screens.
 import type { RoleKey } from '@hrflow/shared';
+import { DRAFT_RUN_ID, PAYSLIP_ID } from '../visual/payroll-fixtures';
 import { sampleRequestId } from '../visual/leave-fixtures';
 
-export const APP_ROUTES: readonly { path: string; role: RoleKey; landsOn?: string }[] = [
+export const APP_ROUTES: readonly {
+  path: string;
+  role: RoleKey;
+  landsOn?: string;
+  payroll?: true;
+}[] = [
   { path: '/home', role: 'employee' },
   { path: '/leave/new', role: 'employee' },
   { path: '/requests', role: 'employee' },
@@ -26,4 +32,8 @@ export const APP_ROUTES: readonly { path: string; role: RoleKey; landsOn?: strin
   { path: '/admin/settings', role: 'admin' },
   { path: '/admin/audit', role: 'admin' },
   { path: '/profile', role: 'employee' },
+  { path: '/admin/payroll', role: 'admin', payroll: true },
+  { path: `/admin/payroll/${DRAFT_RUN_ID}`, role: 'admin', payroll: true },
+  { path: '/my-month', role: 'employee' },
+  { path: `/payslips/${PAYSLIP_ID}`, role: 'employee' },
 ];

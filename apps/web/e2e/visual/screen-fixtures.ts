@@ -3,6 +3,7 @@
 import {
   DEFAULT_ROLE_NAMES,
   DEFAULT_ROLE_PERMISSIONS,
+  PAYROLL_PERMISSIONS,
   type DemoSignInInput,
   type RoleKey,
   type Session,
@@ -39,6 +40,7 @@ import {
   type SampleLocale,
 } from './leave-fixtures';
 import { sampleNotifications } from './notification-fixtures';
+import { payrollResponse } from './payroll-fixtures';
 import { profileResponse } from './profile-fixtures';
 import { sampleReport } from './report-fixtures';
 import { SAMPLE_ROLES } from './sample-roles';
@@ -117,6 +119,8 @@ function json(route: Route, status: number, body: unknown) {
 export interface MockScenario {
   /** The server is the public demo, and whoever is signed in is a visitor. */
   demo?: boolean;
+  /** The admin is the owner, who sees payroll. */
+  payroll?: boolean;
   checkedIn?: boolean;
   dayOff?: 'weekend';
   team?: 'data' | 'loading' | 'empty' | 'error';
@@ -201,7 +205,7 @@ function notificationResponse(route: Route, path: string, role: RoleKey, scenari
   return undefined;
 }
 
-function administrationResponse(route: Route, path: string, role: RoleKey) {
+function administrationResponse(route: Route, path: string, role: RoleKey, owner: boolean) {
   if (path === '/api/reports/attendance' && role !== 'employee') {
     const range = new URL(route.request().url()).searchParams.get('range');
     return json(route, 200, sampleReport(Number(range)));
@@ -211,7 +215,12 @@ function administrationResponse(route: Route, path: string, role: RoleKey) {
   if (path === '/api/audit')
     return json(route, 200, sampleAudit(new URL(route.request().url()).searchParams));
   if (path === '/api/audit/actors') return json(route, 200, SAMPLE_AUDIT_ACTORS);
-  if (path === '/api/roles') return json(route, 200, SAMPLE_ROLES);
+  if (path === '/api/roles')
+    return json(
+      route,
+      200,
+      SAMPLE_ROLES.map((sample) => ({ ...sample, payrollEditable: owner && sample.locked })),
+    );
   if (path === '/api/employees') return json(route, 200, SAMPLE_EMPLOYEE_LIST);
   if (path === '/api/employees/form-options') return json(route, 200, SAMPLE_FORM_OPTIONS);
   if (path === '/api/departments') return json(route, 200, SAMPLE_DEPARTMENT_ROWS);
@@ -231,7 +240,12 @@ export async function mockApi(
   const demo = scenario.demo ?? false;
   // The demo's one-click sign-in and its exit change who is signed in while the page is open.
   let current = role;
-  const session = (person: RoleKey) => asVisitor(sessionFor(person), demo);
+  const session = (person: RoleKey) => {
+    const signedIn = asVisitor(sessionFor(person), demo);
+    if (scenario.payroll && person === 'admin')
+      signedIn.user.permissions.push(...PAYROLL_PERMISSIONS);
+    return signedIn;
+  };
   // Match the path prefix, not a glob: Vite serves source modules such as src/features/auth/api/*.ts.
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
@@ -263,7 +277,8 @@ export async function mockApi(
         holidayResponse(route, path, person) ??
         attendanceResponse(route, path, person, scenario) ??
         leaveResponse(route, path, person, scenario.locale ?? 'en') ??
-        administrationResponse(route, path, person);
+        administrationResponse(route, path, person, scenario.payroll === true) ??
+        payrollResponse(route, scenario.payroll === true && person === 'admin');
       if (reply) return reply;
       return json(route, 404, { error: 'Not found.', code: 'NOT_FOUND' });
     },
