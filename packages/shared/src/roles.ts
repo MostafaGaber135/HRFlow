@@ -18,6 +18,8 @@ export const roleSummarySchema = z.object({
   key: roleKeySchema,
   name: bilingualNameSchema,
   locked: z.boolean(),
+  /** The reader may open payroll to this role: the owner, for Company Admins only. */
+  payrollEditable: z.boolean(),
   permissions: z.array(permissionKeySchema),
 });
 export type RoleSummary = z.infer<typeof roleSummarySchema>;
