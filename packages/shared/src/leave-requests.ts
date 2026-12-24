@@ -119,6 +119,8 @@ const requestSummarySchema = z.object({
   /** Null while it is a draft. */
   submittedAt: z.iso.datetime().nullable(),
   attachment: requestAttachmentSchema.nullable(),
+  /** Sent after the company's notice period for its type. */
+  lateNotice: z.boolean(),
 });
 
 export const leaveListQuerySchema = z.object({ status: optionalFilter(requestStatusSchema) });

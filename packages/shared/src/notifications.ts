@@ -15,11 +15,18 @@ export const NOTIFICATION_KEYS = [
   'leave.rejected',
   'leave.commented',
   'leave.withdrawn',
+  /** To whoever decides it: waiting for two days, or starting tomorrow. */
+  'leave.reminderWaiting',
+  'leave.reminderStarting',
+  /** To the Company Admins: it has started and nobody decided it. */
+  'leave.startedUndecided',
   'employees.joined',
   /** Before Law 14 of 2025: one leave type's yearly days changed. Kept so old notices still read. */
   'policy.leaveUpdated',
   'policy.leaveRulesUpdated',
   'reports.monthlyReady',
+  /** To its owner once the month is approved; never with an amount. */
+  'payroll.payslipReady',
 ] as const;
 export const notificationKeySchema = z.enum(NOTIFICATION_KEYS);
 export type NotificationKey = z.infer<typeof notificationKeySchema>;

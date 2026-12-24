@@ -13,6 +13,7 @@ import {
 } from './leave-days.js';
 import { LEGAL_BASELINE } from './legal-baseline.js';
 import type { LeavePolicy } from './leave-policy.js';
+import { earliestStart } from './leave-notice.js';
 import { addDays, addMonths, completedMonths } from './leave-year.js';
 import type { IsoDate, WorkCalendar } from './working-days.js';
 
@@ -153,7 +154,7 @@ export function findLeaveProblem(
   period: LeavePeriod,
   context: LeaveRequestContext,
 ): LeaveProblem | null {
-  if (period.from < context.today) return 'LEAVE_IN_PAST';
+  if (period.from < earliestStart(type, context.today)) return 'LEAVE_IN_PAST';
   const parts = splitLeaveDays(type, period, context.calendar, context.policy.leaveYearStartMonth);
   const days = totalDays(parts);
   if (days === 0) return 'NO_WORKING_DAYS';

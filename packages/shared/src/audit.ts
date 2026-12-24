@@ -65,6 +65,23 @@ export const AUDIT_ACTIONS_BY_ENTITY = {
     'holiday.official_added',
     'holiday.imported',
   ],
+  payroll: [
+    'payroll.salary_changed',
+    'payroll.item_changed',
+    'payroll.leaving_date_changed',
+    'payroll.settings_updated',
+    'payroll.run_created',
+    'payroll.run_recalculated',
+    'payroll.run_reviewed',
+    'payroll.run_reopened',
+    'payroll.run_approved',
+    'payroll.run_deleted',
+    'payroll.day_decided',
+    'payroll.manual_changed',
+    'payroll.adjustment_added',
+    'payroll.adjustment_removed',
+    'payroll.exported',
+  ],
   report: ['report.exported', 'report.monthly_generated'],
 } as const;
 

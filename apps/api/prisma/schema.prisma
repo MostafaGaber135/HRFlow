@@ -98,6 +98,8 @@ model Company {
   /// The number the next person added gets (EMP-0001, EMP-0002, …); the database trigger in
   /// migrations/20261217110000_employee_numbers takes it under the company's row lock.
   nextEmployeeNumber     Int          @default(1)
+  /// How payroll is worked out (packages/shared/src/payroll-settings.ts); read through normalizePayrollSettings.
+  payrollSettings        Json         @default("{}")
   /// Used for people whose own language is not known.
   defaultLocale          Locale?
   /// Team size chosen at sign-up (1-10, 11-50, 51-200, 201+).
@@ -123,6 +125,15 @@ model Company {
   passwordTokens    PasswordToken[]
   knownDevices      KnownDevice[]
   signInAlerts      SignInAlert[]
+
+  salaries            EmployeeSalary[]
+  payItems            PayItem[]
+  payrollRuns         PayrollRun[]
+  payslips            Payslip[]
+  payslipLines        PayslipLine[]
+  payrollDayDecisions PayrollDayDecision[]
+  payrollManualFields PayrollManualFields[]
+  payrollAdjustments  PayrollAdjustment[]
 }
 
 model Department {
@@ -199,6 +210,8 @@ model User {
   /// The company's owner; at most one per company (partial unique index in 20261222100000_company_owner).
   isOwner                 Boolean        @default(false)
   joinedOn                DateTime       @db.Date
+  /// The last working day of somebody who left (or will leave); payroll pays up to and including it.
+  leftOn                  DateTime?      @db.Date
   failedLoginAttempts     Int            @default(0)
   lockedUntil             DateTime?
   /// Access tokens issued before this moment are refused: a new password, or "sign out of other devices".
@@ -254,6 +267,16 @@ model User {
   knownDevices     KnownDevice[]
   signInAlerts     SignInAlert[]
   otpChallenges    OtpChallenge[]
+
+  salaries            EmployeeSalary[]      @relation("SalaryOf")
+  salariesSet         EmployeeSalary[]      @relation("SalarySetBy")
+  payItems            PayItem[]             @relation("PayItemOf")
+  payItemsSet         PayItem[]             @relation("PayItemSetBy")
+  payrollRunsApproved PayrollRun[]
+  payslips            Payslip[]
+  payrollDayDecisions PayrollDayDecision[]
+  payrollManualFields PayrollManualFields[]
+  payrollAdjustments  PayrollAdjustment[]
 
   @@unique([companyId, employeeNumber])
   @@index([companyId])
@@ -367,6 +390,8 @@ model LeaveRequest {
   attachmentMimeType     String?       @db.VarChar(100)
   attachmentSizeBytes    Int?
   submittedAt            DateTime?
+  /// Sent after the company's notice period for its type (packages/shared/src/leave-notice.ts), as it was that day.
+  lateNotice             Boolean       @default(false)
   decidedById            String?       @db.Uuid
   decidedAt              DateTime?
   createdAt              DateTime      @default(now())
@@ -612,4 +637,183 @@ model SignInAlert {
 
   @@index([companyId])
   @@index([userId])
+}
+
+/// A base monthly salary from a date on; the one with the latest `startsOn` before a day applies on it. Money is
+/// always whole piasters. Rows are added, never edited: earlier months keep what applied then.
+model EmployeeSalary {
+  id             String   @id @default(uuid()) @db.Uuid
+  companyId      String   @db.Uuid
+  userId         String   @db.Uuid
+  amountPiasters Int
+  startsOn       DateTime @db.Date
+  createdById    String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User    @relation("SalaryOf", fields: [userId], references: [id], onDelete: NoAction)
+  createdBy User    @relation("SalarySetBy", fields: [createdById], references: [id], onDelete: NoAction)
+
+  @@unique([userId, startsOn])
+  @@index([companyId, userId])
+}
+
+enum PayItemKind {
+  allowance
+  deduction
+}
+
+/// A monthly allowance or deduction between two dates; a changed amount ends one row and starts another.
+model PayItem {
+  id             String      @id @default(uuid()) @db.Uuid
+  companyId      String      @db.Uuid
+  userId         String      @db.Uuid
+  kind           PayItemKind
+  name           String      @db.VarChar(80)
+  amountPiasters Int
+  startsOn       DateTime    @db.Date
+  endsOn         DateTime?   @db.Date
+  createdById    String      @db.Uuid
+  createdAt      DateTime    @default(now())
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User    @relation("PayItemOf", fields: [userId], references: [id], onDelete: NoAction)
+  createdBy User    @relation("PayItemSetBy", fields: [createdById], references: [id], onDelete: NoAction)
+
+  @@index([companyId, userId])
+}
+
+enum PayrollRunStatus {
+  draft
+  review
+  approved
+}
+
+/// One company's payroll for one month. Once approved, triggers in migrations/20261226100400_payroll_lock refuse
+/// every change to it and to all rows below it.
+model PayrollRun {
+  id           String           @id @default(uuid()) @db.Uuid
+  companyId    String           @db.Uuid
+  /// YYYY-MM.
+  month        String           @db.Char(7)
+  status       PayrollRunStatus @default(draft)
+  calculatedAt DateTime
+  approvedAt   DateTime?
+  approvedById String?          @db.Uuid
+  createdAt    DateTime         @default(now())
+
+  company     Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  approvedBy  User?                 @relation(fields: [approvedById], references: [id], onDelete: NoAction)
+  payslips    Payslip[]
+  decisions   PayrollDayDecision[]
+  manual      PayrollManualFields[]
+  adjustments PayrollAdjustment[]
+
+  @@unique([companyId, month])
+  @@index([companyId, status])
+}
+
+/// What one person is paid in one run. `snapshot` holds everything the page and the PDF show besides the lines (name,
+/// job, department, company, salary, settings, days), so later changes elsewhere never alter it.
+model Payslip {
+  id                 String @id @default(uuid()) @db.Uuid
+  companyId          String @db.Uuid
+  runId              String @db.Uuid
+  userId             String @db.Uuid
+  snapshot           Json
+  grossPiasters      Int
+  deductionsPiasters Int
+  netPiasters        Int
+  /// By how much deductions exceed the pay; the net is then zero, never negative.
+  shortfallPiasters  Int    @default(0)
+
+  company Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  run     PayrollRun    @relation(fields: [runId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: NoAction)
+  lines   PayslipLine[]
+
+  @@unique([runId, userId])
+  @@index([companyId, userId])
+}
+
+/// One line of a payslip with the numbers it was worked out from, so every amount explains itself.
+model PayslipLine {
+  id             String @id @default(uuid()) @db.Uuid
+  companyId      String @db.Uuid
+  payslipId      String @db.Uuid
+  position       Int
+  kind           String @db.VarChar(32)
+  /// Negative when it is taken off.
+  amountPiasters Int
+  details        Json
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payslip Payslip @relation(fields: [payslipId], references: [id], onDelete: Cascade)
+
+  @@unique([payslipId, position])
+  @@index([companyId])
+}
+
+enum PayrollDayChoice {
+  deduct
+  waive
+}
+
+/// The owner's choice for one day of one person in a draft: "Don't deduct" always has a reason.
+model PayrollDayDecision {
+  id        String           @id @default(uuid()) @db.Uuid
+  companyId String           @db.Uuid
+  runId     String           @db.Uuid
+  userId    String           @db.Uuid
+  date      DateTime         @db.Date
+  choice    PayrollDayChoice
+  reason    String?          @db.VarChar(300)
+
+  company Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  run     PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: NoAction)
+
+  @@unique([runId, userId, date])
+  @@index([companyId])
+}
+
+/// Tax and social insurance typed in by hand after a review with the accountant; HRFlow never calculates them.
+model PayrollManualFields {
+  id                String @id @default(uuid()) @db.Uuid
+  companyId         String @db.Uuid
+  runId             String @db.Uuid
+  userId            String @db.Uuid
+  taxPiasters       Int?
+  insurancePiasters Int?
+
+  company Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  run     PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: NoAction)
+
+  @@unique([runId, userId])
+  @@index([companyId])
+}
+
+/// A correction with its reason, in a month that is still open. When it answers a leave request decided after an
+/// earlier month was approved, `sourceRunId` and `sourceRequestId` name them, so it is suggested only once.
+model PayrollAdjustment {
+  id              String   @id @default(uuid()) @db.Uuid
+  companyId       String   @db.Uuid
+  runId           String   @db.Uuid
+  userId          String   @db.Uuid
+  /// Negative takes money off.
+  amountPiasters  Int
+  reason          String   @db.VarChar(300)
+  sourceRunId     String?  @db.Uuid
+  sourceRequestId String?  @db.Uuid
+  /// The owner chose not to apply the suggestion; it changes no amount.
+  ignored         Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  company Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  run     PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: NoAction)
+
+  @@unique([sourceRunId, sourceRequestId])
+  @@index([companyId, runId])
 }
