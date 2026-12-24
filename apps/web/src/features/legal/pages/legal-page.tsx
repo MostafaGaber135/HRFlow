@@ -11,10 +11,10 @@ export function LegalPage({ page }: { page: 'terms' | 'privacy' }) {
   const { t } = useTranslation('legal');
   const sections = t(page, { returnObjects: true });
   return (
-    <div className="grid min-h-dvh content-start justify-items-center gap-5 bg-bg px-4 py-5">
-      <div className="flex w-full max-w-170 items-center gap-2.5">
+    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] content-start justify-items-center gap-5 bg-bg px-[max(1rem,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))] pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-5">
+      <div className="flex w-full max-w-170 items-center gap-2.5 max-[21.25rem]:gap-1">
         <BrandMark />
-        <b className="text-brand leading-[1.2]">HRFlow</b>
+        <b className="text-brand leading-[1.2] max-[21.25rem]:sr-only">HRFlow</b>
         <div className="flex-1" />
         <LanguageSwitch />
         <ThemeToggle />

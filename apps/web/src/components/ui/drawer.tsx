@@ -21,7 +21,7 @@ interface DrawerProps {
 
 function DrawerHeader({ title, closeLabel }: { title: string; closeLabel: string }) {
   return (
-    <div className="flex items-center justify-between border-b border-border px-5 py-4">
+    <div className="flex items-center justify-between border-b border-border px-5 py-4 squat:py-1.5">
       <Dialog.Title className="m-0 text-title-md">{title}</Dialog.Title>
       <Dialog.Close asChild>
         <IconButton label={closeLabel}>
@@ -53,14 +53,15 @@ export function Drawer({
           aria-describedby={undefined}
           className={cn(
             position,
-            'inset-y-0 end-0 z-60 flex w-drawer max-w-full flex-col border-s border-border bg-surface shadow-lg',
+            'safe-top inset-y-0 end-0 z-60 flex w-drawer max-w-full flex-col border-s border-border bg-surface shadow-lg',
+            'pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] rtl:pr-0 rtl:pl-[env(safe-area-inset-left,0px)]',
             'animate-drawer-in rtl:animate-drawer-in-rtl',
           )}
         >
           <DrawerHeader title={title} closeLabel={closeLabel} />
           <div className="flex-1 content-start overflow-auto p-5">{children}</div>
           {footer ? (
-            <div className="flex justify-end gap-2 border-t border-border bg-muted px-5 py-3.5">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-muted px-5 py-3.5 squat:py-2">
               {footer}
             </div>
           ) : null}

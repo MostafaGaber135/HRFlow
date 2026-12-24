@@ -54,7 +54,7 @@ export function AttachmentLink({ requestId, attachment, size = 'value' }: Attach
         className={cn(
           BASE,
           sizeClass,
-          'cursor-pointer hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'tap cursor-pointer hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         )}
       >
         {content}

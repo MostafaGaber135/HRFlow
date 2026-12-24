@@ -9,6 +9,7 @@ import {
   NavLabel,
   Sidebar,
   SidebarBrand,
+  SidebarMenu,
   SidebarUser,
   useSidebar,
 } from '@/components/ui/sidebar';
@@ -45,20 +46,21 @@ export function AppSidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <Sidebar collapsed={collapsed} aria-label={t('mainNavigation')} className="max-phone:hidden">
       <SidebarBrand name="HRFlow" subtitle={companyName} />
-      {navigationFor(user.permissions).map((group) => (
-        <div key={group.labelKey ?? 'main'} className="contents">
-          {group.labelKey ? <NavLabel>{t(group.labelKey)}</NavLabel> : null}
-          {group.items.map((item) => (
-            <SidebarLink
-              key={item.path}
-              item={item}
-              active={pathname.startsWith(item.path)}
-              count={item.path === '/approvals' ? approvals : undefined}
-            />
-          ))}
-        </div>
-      ))}
-      <div className="flex-1" />
+      <SidebarMenu>
+        {navigationFor(user.permissions).map((group) => (
+          <div key={group.labelKey ?? 'main'} className="contents">
+            {group.labelKey ? <NavLabel>{t(group.labelKey)}</NavLabel> : null}
+            {group.items.map((item) => (
+              <SidebarLink
+                key={item.path}
+                item={item}
+                active={pathname.startsWith(item.path)}
+                count={item.path === '/approvals' ? approvals : undefined}
+              />
+            ))}
+          </div>
+        ))}
+      </SidebarMenu>
       <SidebarUser name={name} roleName={roleName} seed={user.id} />
       <NavItem
         icon={LogOut}

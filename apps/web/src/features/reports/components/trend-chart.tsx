@@ -20,7 +20,9 @@ import { formatIsoDate } from '@/lib/calendar-format';
 import { dateTicks, RATE_TICKS } from '../trend-scale';
 
 /** The design draws the chart in a 720 by 280 box with these gutters; across the page it stays 200 to 320px high. */
-const PLOT_BOX = 'aspect-[18/7] max-h-80 min-h-50 w-full';
+const PLOT_BOX =
+  // Larger text may reach over the gutters into the card's padding instead of being cut off.
+  'aspect-[18/7] max-h-80 min-h-50 w-full [&_.recharts-surface]:overflow-visible';
 const MARGIN = { top: 20, left: 0, right: 0, bottom: 0 };
 const EDGE = 20;
 const RATE_AXIS_WIDTH = 44;

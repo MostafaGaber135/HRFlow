@@ -20,7 +20,11 @@ export function PasswordInput({ icon, className, disabled, ...props }: PasswordI
     spellCheck: false,
     autoCapitalize: 'none',
     // Passwords read left to right in Arabic too, so room for the eye goes by the page's direction, not the input's.
-    className: cn('pr-10 rtl:pl-10', icon ? 'rtl:pr-9.5' : 'rtl:pr-3', className),
+    className: cn(
+      'pr-10 coarse:pr-11 rtl:pl-10 coarse:rtl:pl-11',
+      icon ? 'rtl:pr-9.5' : 'rtl:pr-3',
+      className,
+    ),
   };
   return (
     <div className="relative">
@@ -33,7 +37,7 @@ export function PasswordInput({ icon, className, disabled, ...props }: PasswordI
         onClick={() => {
           setShown((value) => !value);
         }}
-        className="absolute end-0 top-0 grid h-full w-10 cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
+        className="absolute end-0 top-0 grid h-full w-10 coarse:w-11 cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
       >
         <Icon icon={shown ? EyeOff : Eye} />
       </button>

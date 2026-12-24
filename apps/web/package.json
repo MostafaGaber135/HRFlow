@@ -15,6 +15,8 @@
     "test:a11y": "playwright test --project=a11y",
     "test:e2e": "playwright test --config=playwright.real.config.ts",
     "test:demo": "playwright test --config=playwright.demo.config.ts",
+    "test:responsive": "playwright test --config=playwright.responsive.config.ts",
+    "test:responsive:quick": "playwright test --config=playwright.responsive.quick.config.ts",
     "test:flows": "playwright test --project=flows --project=iphone"
   },
   "dependencies": {

@@ -84,7 +84,7 @@ function CountryPicker({
     <Combobox
       aria-label={`${t('countryCode')}: ${nameOf(country)} ${dialCode(country)}`}
       className="w-32 shrink-0"
-      listClassName="min-w-72"
+      listClassName="min-w-[min(18rem,calc(100vw-16px))]"
       value={country}
       disabled={disabled}
       options={options}

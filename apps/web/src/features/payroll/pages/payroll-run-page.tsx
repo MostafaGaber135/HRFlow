@@ -161,7 +161,7 @@ export function PayrollRunPage({ runId }: { runId: string }) {
     <>
       <Link
         to="/admin/payroll"
-        className="mb-3 inline-flex items-center gap-1 text-ui-sm font-semibold text-primary hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="tap mb-3 inline-flex items-center gap-1 text-ui-sm font-semibold text-primary hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Icon icon={ChevronLeft} size="sm" directional />
         {t('backToPayroll')}

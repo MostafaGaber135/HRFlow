@@ -144,7 +144,7 @@ export function RequestDetailPage({ requestId, list }: RequestDetailPageProps) {
     <>
       <Link
         to={list}
-        className="mb-3 inline-flex items-center gap-1.5 text-[13px] leading-[normal] font-semibold text-primary no-underline hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="tap mb-3 inline-flex items-center gap-1.5 text-[0.8125rem] leading-[normal] font-semibold text-primary no-underline hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Icon icon={ChevronLeft} directional />
         {t('back')}

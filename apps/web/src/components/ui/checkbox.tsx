@@ -11,7 +11,7 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof RadixChe
   return (
     <RadixCheckbox.Root
       className={cn(
-        'm-0 inline-flex size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-sm border-[1.5px] border-border-strong bg-surface p-0',
+        'tap m-0 inline-flex size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-sm border-[1.5px] border-border-strong bg-surface p-0',
         'data-[state=checked]:border-primary data-[state=checked]:bg-primary',
         'aria-invalid:border-danger',
         'disabled:cursor-not-allowed disabled:opacity-55',
@@ -42,7 +42,7 @@ export function Switch({ className, ...props }: ComponentProps<typeof RadixSwitc
   return (
     <RadixSwitch.Root
       className={cn(
-        'relative m-0 h-5.5 w-10 shrink-0 cursor-pointer rounded-full bg-border-strong transition-colors duration-150',
+        'tap relative m-0 h-5.5 w-10 shrink-0 cursor-pointer rounded-full bg-border-strong transition-colors duration-150',
         'data-[state=checked]:bg-primary disabled:cursor-not-allowed disabled:opacity-55',
         // In the dark theme a grey track beside a light-indigo one reads alike: off is an outlined, empty track.
         'dark:data-[state=unchecked]:bg-muted dark:data-[state=unchecked]:ring-[1.5px] dark:data-[state=unchecked]:ring-border-strong dark:data-[state=unchecked]:ring-inset',

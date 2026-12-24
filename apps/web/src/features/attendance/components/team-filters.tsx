@@ -12,7 +12,8 @@ import { useEmployeeFormOptions } from '@/features/employees/api/employees-api';
 import { ALL, type TeamFilters } from '../api/attendance-api';
 import { DateInput } from '@/components/ui/date-input';
 
-const FILTER_WIDTH = 'w-40 max-phone:w-full';
+/** In rem, so a larger text size of the browser keeps the date and its button side by side. */
+const FILTER_WIDTH = 'w-[10rem] max-phone:w-full';
 
 interface TeamFiltersBarProps {
   filters: TeamFilters;

@@ -65,7 +65,7 @@ function PersonLink({ request }: { request: PendingRequest }) {
     <Link
       to="/approvals/$requestId"
       params={{ requestId: request.id }}
-      className="group flex items-center gap-2.5 text-[13.333px] text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="group tap flex items-center gap-2.5 text-[0.833313rem] text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <Avatar name={name} seed={request.employee.id} />
       <span className="grid leading-[1.35]">
@@ -108,7 +108,7 @@ function CommentCell({ decision }: { decision: Decision }) {
   return (
     <TableCell card="wide" className="min-w-50">
       <Input
-        className="h-8.5"
+        className="h-8.5 coarse:h-11"
         value={comment}
         maxLength={MAX_COMMENT_LENGTH}
         placeholder={t('commentToReject')}
@@ -152,7 +152,7 @@ function ApprovalRow({ request, lastActed }: { request: PendingRequest; lastActe
       <ReasonCell request={request} />
       {isDemo ? null : <CommentCell decision={decision} />}
       <TableCell card="wide">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 cards:flex-wrap">
           <DecisionButtons decision={decision} size="sm" />
         </div>
       </TableCell>
@@ -166,6 +166,7 @@ export function ApprovalsTable({ requests }: { requests?: readonly PendingReques
   const loadingBars = useIsDemo() ? LOADING_BARS.slice(0, -1) : LOADING_BARS;
   return (
     <TableWrap
+      manyColumns
       aria-busy={requests ? undefined : true}
       className={cn(TABLE_EDGE_INSET, NARROW_CELLS)}
     >

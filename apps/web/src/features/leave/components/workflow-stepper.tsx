@@ -69,7 +69,7 @@ export function WorkflowStepper({ request }: { request: LeaveRequestDetail }) {
           key={index}
           aria-current={step.state === 'current' ? 'step' : undefined}
           className={cn(
-            'relative grid flex-1 justify-items-center gap-1 text-center text-[13px] leading-[inherit]',
+            'relative grid flex-1 justify-items-center gap-1 text-center text-[0.8125rem] leading-[inherit]',
             index > 0 && LINE_CLASS,
             step.state === 'todo' && 'before:bg-border-strong',
           )}
@@ -83,7 +83,7 @@ export function WorkflowStepper({ request }: { request: LeaveRequestDetail }) {
             <Icon icon={step.icon} />
           </span>
           <b>{step.title}</b>
-          <small className="min-h-4 text-[12px] leading-4 text-ink-muted">{step.note}</small>
+          <small className="min-h-4 text-[0.75rem] leading-4 text-ink-muted">{step.note}</small>
         </li>
       ))}
     </ol>

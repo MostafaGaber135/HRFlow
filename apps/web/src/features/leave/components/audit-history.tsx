@@ -31,7 +31,7 @@ export function AuditHistory({ history }: Pick<LeaveRequestDetail, 'history'>) {
                 {entry.actor ? <b>{entry.actor.name[locale]}</b> : null}
                 {SEPARATOR[locale]}
                 <span>{t(`event.${entry.event}`)}</span>
-                <small className="block text-[12px] text-ink-muted">
+                <small className="block text-[0.75rem] text-ink-muted">
                   {formatShortDateTime(new Date(entry.at), locale)}
                 </small>
               </div>

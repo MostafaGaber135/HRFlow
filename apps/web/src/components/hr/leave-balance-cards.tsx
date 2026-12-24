@@ -53,7 +53,7 @@ const TONE: Record<LeaveTypeKey, { box: string; bar: 'primary' | 'success' | 'wa
 function BalanceFigure({ days }: { days: number }) {
   const { t } = useTranslation('attendance');
   return (
-    <div className="text-[30px] leading-9.5 font-bold tabular-nums max-phone:text-[22px] max-phone:leading-7">
+    <div className="text-[1.875rem] leading-[2.375rem] font-bold tabular-nums max-phone:text-[1.375rem] max-phone:leading-[1.75rem]">
       <DayCount days={days} />
       <small className="ms-1.5 text-body leading-[inherit] font-medium text-ink-muted max-phone:hidden">
         {t('daysUnit', { count: days })}
@@ -112,13 +112,13 @@ function BalanceCard({
       <div className="flex items-center gap-3">
         <span
           className={cn(
-            'grid size-8 place-items-center rounded-[10px] max-phone:hidden',
+            'grid size-8 flex-none place-items-center rounded-[10px] max-phone:hidden',
             TONE[balance.type].box,
           )}
         >
           <Icon icon={LEAVE_TYPE_ICON[balance.type]} />
         </span>
-        <span className="text-body-sm font-semibold text-ink-muted max-phone:text-[11px] max-phone:leading-4">
+        <span className="text-body-sm font-semibold text-ink-muted max-phone:text-[0.6875rem] max-phone:leading-[1rem]">
           {balance.totalDays === null ? type : t('balance', { type, context: balance.type })}
         </span>
       </div>

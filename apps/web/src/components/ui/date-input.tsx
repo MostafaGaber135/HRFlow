@@ -18,7 +18,7 @@ import { controlClassName } from './input';
 import { LIST_OFFSET, listPanelClassName } from './select';
 
 const BOX_CLASS =
-  '@container flex h-10 items-center gap-1.5 ps-3 focus-within:border-primary has-[input:focus]:outline-2 has-[input:focus]:outline-offset-1 has-[input:focus]:outline-ring';
+  '@container flex h-10 coarse:h-11.5 items-center gap-1.5 ps-3 focus-within:border-primary has-[input:focus]:outline-2 has-[input:focus]:outline-offset-1 has-[input:focus]:outline-ring';
 /** Wide enough for ten digits; the weekday takes what is left. */
 const INPUT_CLASS =
   'h-full w-[11ch] min-w-0 shrink-0 border-0 bg-transparent p-0 text-ui text-inherit tabular-nums outline-none placeholder:text-ink-muted disabled:cursor-not-allowed rtl:text-right';
@@ -101,7 +101,7 @@ function DayNote({ day, ...props }: { day: IsoDate } & DateInputProps) {
   return (
     <span
       className={cn(
-        'ms-auto hidden min-w-0 truncate text-caption @min-[200px]:block',
+        'ms-auto hidden min-w-0 truncate text-caption @min-[12.5rem]:block',
         off ? 'text-warning' : 'text-ink-muted',
       )}
     >
@@ -128,7 +128,7 @@ function CalendarButton({ props, state }: { props: DateInputProps; state: DateSt
         type="button"
         disabled={disabled}
         aria-label={t('date.open', { label })}
-        className="ms-auto grid h-full w-10 flex-none cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed [span+&]:ms-0"
+        className="ms-auto grid h-full w-10 coarse:w-11 flex-none cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed [span+&]:ms-0"
       >
         <Icon icon={CalendarDays} />
       </RadixPopover.Trigger>
@@ -145,7 +145,7 @@ function CalendarButton({ props, state }: { props: DateInputProps; state: DateSt
           className={cn(
             listPanelClassName,
             // A short window scrolls the calendar instead of cutting off "Today".
-            'max-h-(--radix-popover-content-available-height) overflow-y-auto',
+            'max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-16px)] overflow-y-auto',
           )}
         >
           <DateCalendar

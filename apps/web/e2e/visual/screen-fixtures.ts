@@ -129,6 +129,8 @@ export interface MockScenario {
   picture?: boolean;
   /** The language people wrote their reasons and comments in. */
   locale?: SampleLocale;
+  /** Changes every answer before it is sent, e.g. to very long names. */
+  reshape?: (body: unknown) => unknown;
 }
 
 function attendanceResponse(route: Route, path: string, role: RoleKey, scenario: MockScenario) {
@@ -230,6 +232,21 @@ function administrationResponse(route: Route, path: string, role: RoleKey, owner
   return undefined;
 }
 
+/** The same route, whose JSON answers go through `reshape`. */
+function reshaped(route: Route, reshape: (body: unknown) => unknown): Route {
+  const fulfill: Route['fulfill'] = (options) =>
+    typeof options?.body === 'string' && options.contentType === 'application/json'
+      ? route.fulfill({ ...options, body: JSON.stringify(reshape(JSON.parse(options.body))) })
+      : route.fulfill(options);
+  return new Proxy(route, {
+    get: (target, key) => {
+      if (key === 'fulfill') return fulfill;
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+    },
+  });
+}
+
 /** Signed out (role undefined) or signed in as the prototype's sample person for `role`. */
 export async function mockApi(
   page: Page,
@@ -249,7 +266,8 @@ export async function mockApi(
   // Match the path prefix, not a glob: Vite serves source modules such as src/features/auth/api/*.ts.
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
-    (route) => {
+    (original) => {
+      const route = scenario.reshape ? reshaped(original, scenario.reshape) : original;
       const path = new URL(route.request().url()).pathname;
       if (path === '/api/auth/refresh') {
         return current

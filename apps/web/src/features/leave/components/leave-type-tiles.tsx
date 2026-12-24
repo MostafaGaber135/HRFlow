@@ -18,7 +18,7 @@ import { cn } from '@/lib/cn';
 import { annualStartFor, balanceFor, type PickedPeriod } from '../hooks/leave-period';
 
 const TILE_CLASS =
-  'grid cursor-pointer content-start justify-items-start gap-0.5 rounded-lg border border-border-strong bg-surface p-3 text-start text-[13.333px] leading-[normal] text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'grid cursor-pointer content-start justify-items-start gap-0.5 rounded-lg border border-border-strong bg-surface p-3 text-start text-[0.833313rem] leading-[normal] text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const CHOSEN_CLASS =
   'border-primary bg-primary-soft shadow-[0_0_0_1px_var(--primary)] hover:bg-primary-soft';
 
@@ -68,7 +68,7 @@ function TypeTile({
     >
       <Icon icon={LEAVE_TYPE_ICON[type]} className={cn('mb-1', tint)} />
       <b>{t(`attendance:leaveType.${type}`)}</b>
-      <small className={cn('text-[12px]', negative ? 'text-danger' : tint)}>
+      <small className={cn('text-[0.75rem]', negative ? 'text-danger' : tint)}>
         <TileDays type={type} period={period} options={options} />
       </small>
     </button>

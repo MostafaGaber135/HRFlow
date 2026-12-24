@@ -20,6 +20,8 @@
     "playwright.config.ts",
     "playwright.real.config.ts",
     "playwright.demo.config.ts",
+    "playwright.responsive.config.ts",
+    "playwright.responsive.quick.config.ts",
     "security-headers.ts",
     "security-headers.test.ts",
     "design-reference-plugin.ts"

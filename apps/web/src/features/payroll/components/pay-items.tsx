@@ -144,7 +144,7 @@ function ItemFields({ form, openFrom }: { form: ItemFormState; openFrom: string 
   const { t } = useTranslation('payroll');
   const { values, problems, set } = form;
   return (
-    <div className="grid grid-cols-2 gap-3 max-phone:grid-cols-1">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(11.5rem,50%-0.375rem)),1fr))] gap-3">
       <Field label={t('kind')} required>
         {(control) => (
           <Select

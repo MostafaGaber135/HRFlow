@@ -8,6 +8,8 @@ import { cn } from '@/lib/cn';
 export const buttonVariants = cva(
   [
     'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap no-underline',
+    // On the narrowest phones a long label takes two lines instead of leaving the screen.
+    'max-[26rem]:max-w-full max-[26rem]:whitespace-normal max-[26rem]:text-center max-[26rem]:leading-tight',
     'rounded-md border border-transparent font-semibold leading-none',
     'transition-[background-color,border-color,filter] duration-150',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -25,15 +27,15 @@ export const buttonVariants = cva(
         'destructive-soft': 'bg-danger-soft text-danger-soft-fg hover:brightness-96',
       },
       size: {
-        sm: 'h-8 px-3 text-body-sm leading-none',
-        md: 'h-10 px-4 text-ui leading-none',
+        sm: 'h-8 coarse:min-h-11 px-3 text-body-sm leading-none',
+        md: 'h-10 coarse:min-h-11 px-4 text-ui leading-none',
         lg: 'h-12 px-6 text-title-sm leading-none',
       },
       iconOnly: { true: 'px-0', false: '' },
     },
     compoundVariants: [
-      { size: 'sm', iconOnly: true, className: 'w-8' },
-      { size: 'md', iconOnly: true, className: 'w-10' },
+      { size: 'sm', iconOnly: true, className: 'w-8 coarse:min-w-11' },
+      { size: 'md', iconOnly: true, className: 'w-10 coarse:min-w-11' },
       { size: 'lg', iconOnly: true, className: 'w-12' },
     ],
     defaultVariants: { variant: 'default', size: 'md', iconOnly: false },

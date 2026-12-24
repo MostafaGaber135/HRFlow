@@ -12,7 +12,7 @@ export function Slider({ className, onValueChange, ...props }: SliderProps) {
   return (
     <input
       type="range"
-      className={cn('my-0.5 h-10 w-full cursor-pointer accent-primary', className)}
+      className={cn('my-0.5 h-10 coarse:h-11 w-full cursor-pointer accent-primary', className)}
       onChange={(event) => {
         onValueChange(event.target.valueAsNumber);
       }}

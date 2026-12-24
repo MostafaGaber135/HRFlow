@@ -81,7 +81,7 @@ function MonthNav({ month, onMonthChange }: Omit<AttendanceCalendarProps, 'data'
   const { t } = useTranslation('attendance');
   const { locale } = useLocale();
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 max-phone:gap-1">
       <IconButton
         label={t('previousMonth')}
         onClick={() => {
@@ -90,7 +90,7 @@ function MonthNav({ month, onMonthChange }: Omit<AttendanceCalendarProps, 'data'
       >
         <Icon icon={ChevronLeft} directional />
       </IconButton>
-      <b className="min-w-27.5 text-center">{formatMonthYear(month, locale)}</b>
+      <b className="min-w-27.5 max-phone:min-w-0 text-center">{formatMonthYear(month, locale)}</b>
       <IconButton
         label={t('nextMonth')}
         onClick={() => {

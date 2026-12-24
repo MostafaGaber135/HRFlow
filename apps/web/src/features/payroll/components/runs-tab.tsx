@@ -81,7 +81,7 @@ function RunRow({ run }: { run: PayrollRunRow }) {
         <Link
           to="/admin/payroll/$runId"
           params={{ runId: run.id }}
-          className="font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="tap inline-block font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {formatMonthYear(run.month, locale)}
         </Link>

@@ -17,7 +17,7 @@ const HOURS = Array.from({ length: 12 }, (_, index) => index + 1);
 const STEPPED_MINUTES = Array.from({ length: 60 / MINUTE_STEP }, (_, index) => index * MINUTE_STEP);
 const HALVES: readonly DayHalf[] = ['am', 'pm'];
 const BOX_CLASS =
-  'flex h-10 items-center gap-1.5 ps-3 pe-1 focus-within:border-primary focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring';
+  'flex h-10 coarse:h-11.5 items-center gap-1.5 ps-3 pe-1 focus-within:border-primary focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring';
 const twoDigits = (value: number) => String(value).padStart(2, '0');
 
 /** The 5-minute steps, plus a typed minute between them so it stays visible and picked. */
@@ -92,7 +92,7 @@ function Column<Value extends number | string>(props: ColumnProps<Value>) {
       aria-label={label}
       aria-activedescendant={optionId(value)}
       onKeyDown={columnKeys(props)}
-      className="m-0 flex max-h-56 w-16 list-none flex-col gap-0.5 overflow-y-auto p-1.5 outline-none focus-visible:bg-muted/60 [scrollbar-width:thin]"
+      className="m-0 flex max-h-[min(224px,var(--radix-popover-content-available-height))] w-16 list-none flex-col gap-0.5 overflow-y-auto p-1.5 outline-none focus-visible:bg-muted/60 [scrollbar-width:thin]"
     >
       {options.map((option) => (
         <li
@@ -104,7 +104,7 @@ function Column<Value extends number | string>(props: ColumnProps<Value>) {
             onPick(option);
           }}
           className={cn(
-            'flex min-h-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-body-sm text-ink tabular-nums select-none hover:bg-muted',
+            'flex min-h-9 coarse:min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-body-sm text-ink tabular-nums select-none hover:bg-muted',
             'aria-selected:bg-primary aria-selected:font-medium aria-selected:text-primary-fg',
           )}
         >
@@ -202,7 +202,7 @@ function TimeField({ id, label, value, onChange, openList, ...aria }: TimeFieldP
       spellCheck={false}
       value={typed.text}
       aria-label={id ? undefined : label}
-      className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-ui text-inherit tabular-nums outline-none"
+      className="h-full w-0 min-w-0 flex-1 border-0 bg-transparent p-0 text-ui text-inherit tabular-nums outline-none"
       onChange={(event) => {
         typed.type(event.target.value);
       }}
@@ -261,7 +261,7 @@ export function TimePicker(props: TimePickerProps) {
           <RadixPopover.Trigger
             type="button"
             aria-label={`${t('time.choose')}: ${label}`}
-            className="grid size-8 cursor-pointer place-items-center rounded-md text-ink-muted hover:bg-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:text-primary"
+            className="tap grid size-8 cursor-pointer place-items-center rounded-md text-ink-muted hover:bg-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:text-primary"
           >
             <Clock aria-hidden="true" className="size-4" />
           </RadixPopover.Trigger>

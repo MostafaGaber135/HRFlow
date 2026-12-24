@@ -146,7 +146,7 @@ function SearchBox({ label, listId, activeId, query, onQuery, onKeyDown }: Searc
         spellCheck={false}
         value={query}
         placeholder={label}
-        className="h-9 w-full rounded-md border-0 bg-muted ps-8.5 pe-2.5 text-body-sm text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-ring"
+        className="h-9 coarse:h-11 w-full rounded-md border-0 bg-muted ps-8.5 pe-2.5 text-body-sm text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-ring"
         onChange={(event) => {
           onQuery(event.target.value);
         }}
@@ -272,7 +272,7 @@ function ComboboxList({ props, close }: ListProps) {
         id={listId}
         role="listbox"
         aria-label={props['aria-label']}
-        className="m-0 max-h-[min(280px,calc(var(--radix-popover-content-available-height)-56px))] list-none overflow-y-auto p-1.5"
+        className="m-0 max-h-[min(280px,calc(var(--radix-popover-content-available-height)-64px))] list-none overflow-y-auto p-1.5"
       >
         <OptionRows shown={shown} value={value} rows={rows} optionId={optionId} pick={pick} />
       </ul>
@@ -304,7 +304,7 @@ function ComboboxTrigger({ props }: { props: ComboboxProps }) {
       aria-required={props['aria-required']}
       className={cn(
         controlClassName,
-        'group flex h-10 cursor-pointer items-center justify-between gap-2 px-3 text-start disabled:opacity-70',
+        'group flex h-10 coarse:h-11 cursor-pointer items-center justify-between gap-2 px-3 text-start disabled:opacity-70',
         className,
       )}
     >

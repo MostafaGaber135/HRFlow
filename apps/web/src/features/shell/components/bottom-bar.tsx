@@ -12,7 +12,7 @@ import { useSignedInUser } from '../hooks/use-signed-in-user';
 import { bottomBarFor, type NavItem } from '../navigation';
 
 const ITEM_CLASS =
-  'relative grid flex-1 cursor-pointer justify-items-center gap-0.5 rounded-md border-0 bg-transparent px-0.5 py-1.5 text-micro font-semibold text-ink-muted no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+  'relative grid min-w-0 flex-1 cursor-pointer justify-items-center gap-0.5 rounded-md border-0 bg-transparent px-0.5 py-1.5 text-center text-micro font-semibold text-ink-muted no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 const ACTIVE_CLASS = 'bg-primary-soft text-primary-soft-fg';
 
 function BarLink({ item, pathname }: { item: NavItem; pathname: string }) {
@@ -57,6 +57,7 @@ function MoreMenu({ items, pathname }: { items: readonly NavItem[]; pathname: st
   );
 }
 
+/** With the keyboard open on a small phone the bar would take the room of the field being typed in, so it steps aside. */
 export function BottomBar() {
   const { t } = useTranslation('shell');
   const { user } = useSignedInUser();
@@ -65,7 +66,7 @@ export function BottomBar() {
   return (
     <nav
       aria-label={t('bottomNavigation')}
-      className="hidden flex-none justify-around border-t border-border bg-surface px-1 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom,0px))] max-phone:flex"
+      className="hidden flex-none justify-around border-t border-border bg-surface px-1 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom,0px))] max-phone:flex squat:[body:has(#main_:is(input:not([type=checkbox]),textarea):focus)_&]:hidden"
     >
       {items.map((item) => (
         <BarLink key={item.path} item={item} pathname={pathname} />

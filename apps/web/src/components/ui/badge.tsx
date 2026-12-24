@@ -7,7 +7,11 @@ import { cn } from '@/lib/cn';
 import { Icon } from './icon';
 
 export const badgeVariants = cva(
-  'inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-caption font-semibold leading-none',
+  [
+    'inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-caption font-semibold leading-none',
+    // On the narrowest phones a long status takes two lines instead of leaving the screen.
+    'max-[26rem]:h-auto max-[26rem]:min-h-6 max-[26rem]:max-w-full max-[26rem]:shrink-0 max-[26rem]:whitespace-normal max-[26rem]:py-1',
+  ],
   {
     variants: {
       tone: {

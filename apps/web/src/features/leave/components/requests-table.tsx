@@ -56,7 +56,7 @@ function TypeCell({ request }: { request: RequestSummary }) {
         <span className="grid size-7 flex-none place-items-center rounded-segment bg-primary-soft text-primary-soft-fg">
           <Icon icon={LEAVE_TYPE_ICON[request.type]} />
         </span>
-        <span className="grid justify-items-start">
+        <span className="grid min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start">
           {t(`leaveType.${request.type}`)}
           {request.attachment ? (
             <AttachmentLink requestId={request.id} attachment={request.attachment} size="caption" />
@@ -78,7 +78,7 @@ function RequestRow({ request }: { request: RequestSummary }) {
         <Link
           {...target}
           dir="ltr"
-          className="font-bold whitespace-nowrap text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="tap inline-block font-bold whitespace-nowrap text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {request.code}
         </Link>

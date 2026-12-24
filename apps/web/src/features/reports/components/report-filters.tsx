@@ -56,7 +56,7 @@ function DepartmentSelect({
           {...control}
           searchLabel={t('common:searchDepartments')}
           emptyText={t('common:noMatches')}
-          listClassName="min-w-56"
+          listClassName="min-w-[min(14rem,calc(100vw-16px))]"
           value={filters.departmentId}
           onValueChange={(departmentId) => {
             onChange({ departmentId });

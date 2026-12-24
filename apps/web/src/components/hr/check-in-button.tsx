@@ -50,7 +50,7 @@ export function CheckInButton({ state, label, onClick, busy = false }: CheckInBu
       disabled={state === 'off' || state === 'done' || busy}
       aria-busy={busy || undefined}
       className={cn(
-        'flex size-44 flex-col items-center justify-center gap-2 rounded-full border-0 text-[16px] font-bold',
+        'flex size-44 flex-col items-center justify-center gap-2 rounded-full border-0 text-[1rem] font-bold',
         'focus-visible:outline-3 focus-visible:outline-offset-6 focus-visible:outline-ring max-phone:size-38',
         style.className,
       )}

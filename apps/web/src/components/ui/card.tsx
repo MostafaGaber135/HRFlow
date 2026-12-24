@@ -16,7 +16,7 @@ export function CardHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 border-b border-border px-5 py-4 max-phone:px-4 max-phone:py-3.5',
+        'flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-5 py-4 max-phone:px-4 max-phone:py-3.5',
         className,
       )}
       {...props}

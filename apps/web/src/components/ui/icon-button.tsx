@@ -3,7 +3,7 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
 
-const SIZE_CLASS = { md: 'size-10', sm: 'size-7' } as const;
+const SIZE_CLASS = { md: 'size-10 coarse:size-11', sm: 'tap size-7' } as const;
 
 type IconButtonProps = Omit<ComponentProps<'button'>, 'aria-label'> & {
   label: string;

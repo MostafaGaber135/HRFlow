@@ -61,7 +61,7 @@ export function AccountMenu() {
         <button
           type="button"
           aria-label={t('accountMenu', { name })}
-          className="flex-none cursor-pointer rounded-full border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="tap flex-none cursor-pointer rounded-full border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Avatar name={name} seed={user.id} />
         </button>

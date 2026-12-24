@@ -40,7 +40,7 @@ export function SegmentedControl<Value extends string>({
           key={option.value}
           value={option.value}
           className={cn(
-            'inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-segment border-0 bg-transparent px-3',
+            'inline-flex h-7.5 coarse:h-11 coarse:min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-segment border-0 bg-transparent px-3 max-[21.25rem]:px-2',
             'text-body-sm font-semibold text-ink-muted hover:text-ink',
             'data-[state=on]:bg-surface data-[state=on]:text-ink data-[state=on]:shadow-sm',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
