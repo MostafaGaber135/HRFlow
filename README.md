@@ -1,6 +1,28 @@
 # HRFlow
 
-Multi-tenant HR and attendance SaaS for companies in Egypt and the Arab world. Arabic-first (RTL) with an English (LTR) twin, light and dark themes. The design system and the clickable prototype live in [`docs/design`](docs/design/README-START-HERE.md).
+HR, attendance and payroll for companies in Egypt and the Arab world. One installation serves many companies, each seeing
+only its own data. Arabic first (right to left) with a full English twin, light and dark themes, on desktop and phone.
+
+| Dashboard                                           | Leave request, in Arabic                                         |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
+| ![Dashboard](docs/images/dashboard-en.png)          | ![Leave request in Arabic](docs/images/leave-request-ar.png)     |
+| **A month's payroll**                               | **Employee home, in the dark theme**                             |
+| ![Payroll of one month](docs/images/payroll-en.png) | ![Employee home in the dark theme](docs/images/home-ar-dark.png) |
+
+<p align="center"><img src="docs/images/my-month-phone.png" alt="My month on a phone" width="260" /></p>
+
+Every person, company and amount in these pictures is made up.
+
+## What it does
+
+- **Attendance**: check-in and check-out with an optional office area, late and absent days, team view, corrections.
+- **Leave**: every type of leave, balances and rules based on Law 14/2025 (pending a lawyer's review), documents,
+  approvals and notice periods. No leave starts on a past date, except sick leave within its period.
+- **Payroll**: salaries with history, a monthly run that is locked once approved, payslips as a page and a PDF. Only the
+  company owner sees salaries. Tax and social insurance are typed in, never calculated.
+- **Reports**: attendance and leave balances, as PDF and Excel in both languages.
+- **Company**: employees, departments, holidays, roles and permissions, activity log, invites by e-mail.
+- **Public demo**: one-click sign-in to a sample company that resets itself every hour ([docs/DEMO.md](docs/DEMO.md)).
 
 ## Stack
 
@@ -31,10 +53,9 @@ docs/                  design system, prototype, reference screens, deploy notes
 
 Requirements: Node 22+, pnpm 12, Docker.
 
-The working copy lives at `C:\dev\hrflow`. Keep it outside OneDrive or any other synced folder: syncing `node_modules` and the Postgres bind files slows installs and can lock files mid-build. Nothing in the repo depends on that path; every command below runs from the repo root.
+Keep the working copy outside OneDrive or any other synced folder: syncing `node_modules` slows installs and can lock files in the middle of a build. Every command runs from the root of the repository. Create `.env` before installing: the install step reads it.
 
 ```bash
-cd C:/dev/hrflow
 cp .env.example .env        # then replace the JWT secrets (command is in the file)
 pnpm install                # installs, builds @hrflow/shared, generates the Prisma client
 pnpm db:up                  # PostgreSQL, Redis and Mailpit on localhost
@@ -44,6 +65,9 @@ pnpm dev                    # API on :3000 (/api/health), web on :5173
 ```
 
 Sample users (all `@nile-tech.example`): `hoda.fathy` (company admin), `sara.ali` (IT manager), `ahmed.mohamed` (employee), and ten more from the design. Set `SEED_CONTENT_LANGUAGE=en` before seeding to write request reasons and comments in English (used by the English visual tests).
+
+To run a second copy next to the first, give it its own `POSTGRES_PORT`, `REDIS_PORT` and `DEV_SERVER_PORT` (and Mailpit's
+`MAILPIT_SMTP_PORT` and `MAILPIT_WEB_PORT`), and start its services with `docker compose -p another-name up -d`.
 
 ## Everyday commands
 
@@ -110,15 +134,13 @@ and how.
 
 - **Exports**: `GET /api/reports/attendance/export?format=pdf|xlsx` builds the file on the server and streams it
   (needs `rp.export`). The PDF embeds its Arabic font, so nothing has to be installed on the server.
-- **Jobs** run inside the API on a BullMQ queue in Redis: check-in reminders (every 5 minutes; sent from 10
-  minutes before work starts until the grace period ends), the monthly report notice, and the yearly carry-over
-  of unused annual leave. Each runs at most once per company and period, also with several API servers.
-  `JOBS_ENABLED=false` turns them off for a server that should only answer requests.
-- **Watch a job work** (development only): `pnpm jobs:run reminder`, `pnpm jobs:run monthly-report` or
-  `pnpm jobs:run carry-over`. It sends the job through a real BullMQ queue for the demo company, twice, and prints
-  what each run changed; the second run must change nothing. It picks a moment at which the job has work to do, or
-  pass `--at "2027-01-01 00:05"` (company time). `--again` removes the result of an earlier run first, and
-  `--email` picks another company by one of its users. Run `pnpm db:refresh-demo` first so last month has data.
+- **Jobs** run inside the API on a BullMQ queue in Redis: check-in reminders (every 5 minutes, during the start of the
+  working day), and every hour the monthly report notice, reminders about undecided leave and the hourly reset of the
+  public demo. Each runs at most once per company and period, also with several API servers. `JOBS_ENABLED=false` turns
+  them off for a server that should only answer requests.
+- **Watch a job work** (development only): `pnpm jobs:run reminder` or `pnpm jobs:run monthly-report`. It sends the job
+  through a real queue for the sample company, twice, and prints what each run changed; the second run must change
+  nothing. Run `pnpm db:refresh-demo` first so that last month has data.
 - **Map tiles** come from OpenStreetMap unless the web build sets `VITE_MAP_TILE_URL`. The tile server sees which
   area is being viewed, and OpenStreetMap's public servers are not meant for production traffic: use your own
   provider there.
@@ -163,3 +185,7 @@ and how.
 
 - Branches `feat/...`, `fix/...`; conventional commit messages; small commits.
 - Secrets only through environment variables; the API validates them at startup and refuses to boot when they are missing or weak.
+
+## License
+
+Private. All rights reserved; see [LICENSE](LICENSE).
