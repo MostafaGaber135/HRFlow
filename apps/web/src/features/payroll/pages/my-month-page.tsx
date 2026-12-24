@@ -34,7 +34,7 @@ import {
   TableRow,
   TableWrap,
 } from '@/components/ui/table';
-import { formatMonthYear, shiftMonth } from '@/lib/calendar-format';
+import { formatIsoDate, formatMonthYear, shiftMonth } from '@/lib/calendar-format';
 import { useMyMonth } from '../api/my-pay-api';
 import { PayrollDays, useDaysText } from '../components/payroll-days';
 import { PayrollLoadError } from '../components/payroll-load-error';
@@ -43,34 +43,42 @@ import { PayslipLines } from '../components/payslip-lines';
 const NO_VALUE = '—';
 
 function MonthPicker({ data, onPick }: { data: MyMonth; onPick: (month: string) => void }) {
-  const { t } = useTranslation('attendance');
+  const { t } = useTranslation(['attendance', 'payroll']);
   const { locale } = useLocale();
-  const { month, firstMonth, currentMonth } = data;
+  const { month, firstMonth, currentMonth, start } = data;
+  const first = month <= firstMonth;
   return (
-    <div className="flex items-center gap-1">
-      <IconButton
-        label={t('previousMonth')}
-        disabled={month <= firstMonth}
-        className="disabled:opacity-40"
-        onClick={() => {
-          onPick(shiftMonth(month, -1));
-        }}
-      >
-        <Icon icon={ChevronLeft} directional />
-      </IconButton>
-      <b aria-live="polite" className="min-w-32 text-center">
-        {formatMonthYear(month, locale)}
-      </b>
-      <IconButton
-        label={t('nextMonth')}
-        disabled={month >= currentMonth}
-        className="disabled:opacity-40"
-        onClick={() => {
-          onPick(shiftMonth(month, 1));
-        }}
-      >
-        <Icon icon={ChevronRight} directional />
-      </IconButton>
+    <div className="grid justify-items-end gap-1 max-phone:justify-items-start">
+      <div className="flex items-center gap-1">
+        <IconButton
+          label={t('previousMonth')}
+          disabled={first}
+          className="disabled:opacity-40"
+          onClick={() => {
+            onPick(shiftMonth(month, -1));
+          }}
+        >
+          <Icon icon={ChevronLeft} directional />
+        </IconButton>
+        <b aria-live="polite" className="min-w-32 text-center">
+          {formatMonthYear(month, locale)}
+        </b>
+        <IconButton
+          label={t('nextMonth')}
+          disabled={month >= currentMonth}
+          className="disabled:opacity-40"
+          onClick={() => {
+            onPick(shiftMonth(month, 1));
+          }}
+        >
+          <Icon icon={ChevronRight} directional />
+        </IconButton>
+      </div>
+      {first ? (
+        <p className="m-0 text-caption text-ink-muted">
+          {t(`payroll:firstMonth.${start.reason}`, { date: formatIsoDate(start.on, locale) })}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -97,17 +105,20 @@ function AttendanceSummary({ data }: { data: MyMonth }) {
 function DeductedDays({ data }: { data: MyMonth }) {
   const { t } = useTranslation('payroll');
   const daysTextOf = useDaysText();
+  const total = daysTextOf(data.deductedHundredths);
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-card-title">{t('deductedDays')}</CardTitle>
+        <CardTitle className="text-card-title">
+          {t(data.final ? 'deductedDays' : 'expectedDays')}
+        </CardTitle>
         <Badge tone={data.deductedHundredths > 0 ? 'danger' : 'success'} plain>
-          {daysTextOf(data.deductedHundredths)}
+          {data.final ? total : t('expectedTotal', { days: total })}
         </Badge>
       </CardHeader>
       {data.days.length > 0 ? (
         <CardBody className="py-2 max-phone:py-2">
-          <PayrollDays days={data.days} own />
+          <PayrollDays days={data.days} expected={!data.final} />
         </CardBody>
       ) : (
         <EmptyState icon={CalendarCheck} title={t('noDaysTitle')} description={t('myNoDaysBody')} />

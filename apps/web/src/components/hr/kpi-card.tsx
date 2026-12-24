@@ -22,11 +22,17 @@ interface KpiCardProps {
   label: string;
   value: ReactNode;
   caption?: string;
+  className?: string;
 }
 
-export function KpiCard({ tone, icon, label, value, caption }: KpiCardProps) {
+export function KpiCard({ tone, icon, label, value, caption, className }: KpiCardProps) {
   return (
-    <Card className="flex items-center gap-4 px-5 py-4.5 max-phone:gap-2.5 max-phone:p-3">
+    <Card
+      className={cn(
+        'flex items-center gap-4 px-5 py-4.5 max-phone:gap-2.5 max-phone:p-3',
+        className,
+      )}
+    >
       <span
         className={cn(
           'grid size-11 flex-none place-items-center rounded-[12px] max-phone:size-9',
@@ -44,10 +50,17 @@ export function KpiCard({ tone, icon, label, value, caption }: KpiCardProps) {
   );
 }
 
+const GRID_CLASS = 'grid auto-rows-fr gap-5 max-phone:gap-2.5';
+
 export function KpiGrid({ children }: { children: ReactNode }) {
+  return <div className={cn(GRID_CLASS, 'grid-cols-4 max-wide:grid-cols-2')}>{children}</div>;
+}
+
+/** For amounts of money: four in a row only where the page, beside the sidebar, has room for long ones. */
+export function KpiMoneyGrid({ children }: { children: ReactNode }) {
   return (
-    <div className="grid auto-rows-fr grid-cols-4 gap-5 max-wide:grid-cols-2 max-phone:gap-2.5">
-      {children}
+    <div className="@container">
+      <div className={cn(GRID_CLASS, 'grid-cols-2 @min-[1160px]:grid-cols-4')}>{children}</div>
     </div>
   );
 }

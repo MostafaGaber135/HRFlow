@@ -81,13 +81,19 @@ A forgotten check-in is absence. The owner can choose "Don't deduct" for any day
 run. A request decided after its month was approved is suggested as an adjustment in the next draft; the owner adds it
 or ignores it. Nothing is ever taken from the approver's pay.
 
-"My month" uses the same function as the run (`payroll-days.ts`), and a test compares the two. Until approval it is
-marked "Not final" and shows days only.
+"My month" uses the same function as the run (`payroll-days.ts`) and the owner's choices for single days, and tests
+compare the two. Until approval it is marked "Not final", shows days only, and says "Will be deducted (not final)" or
+"Won't be deducted (not final)". The owner's reason never leaves the run.
+
+"Days worked" counts every day with a check-in, also on a day off, as Home does.
 
 ## Notice periods
 
 A company setting per leave type: annual leave 7 days before, casual leave the same day, sick leave up to 2 days after
-its first day. A later request is accepted and marked "Late notice". Whoever decides it is reminded after 2 days and
+its first day. A late request for annual or casual leave is accepted until the leave starts, and marked "Late notice".
+No leave can start in the past, except sick leave within its period and with its document: not in a new request, a
+draft or an edit, and a draft whose date has passed is not sent until the date changes. "Today" is the company's own
+day. Whoever decides it is reminded after 2 days and
 on the day before the leave starts; if it starts undecided, the Company Admins are told.
 
 ## Demo

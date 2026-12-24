@@ -258,10 +258,41 @@ for (const role of ['admin', 'manager', 'employee'] as const)
       if (request.url().includes('/api/payroll/')) asked.push(request.url());
     });
     await page.goto('/admin/payroll');
-    await expect(page).not.toHaveURL(/payroll/);
+    await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Payroll' })).toHaveCount(0);
     expect(asked).toEqual([]);
   });
+
+for (const mode of [EN_LIGHT, { ...EN_LIGHT, locale: 'ar' }] as const)
+  for (const width of [390, 1101, 1280, 1440, 1920])
+    test(`large totals stay inside their cards at ${String(width)}px (${mode.locale})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await prepareApp(page, mode);
+      await mockApi(page, 'admin', { payroll: true });
+      const totals = {
+        ...DRAFT_RUN.totals,
+        ...{ deductionsPiasters: 1_234_567_890, netPiasters: 99_999_999_999 },
+      };
+      await page.route(
+        (url) => url.pathname === `/api/payroll/runs/${DRAFT_RUN_ID}`,
+        (route) => route.fulfill({ json: { ...DRAFT_RUN, totals } }),
+      );
+      await page.goto(DRAFT_PATH);
+      const amount = page.getByText(/12,345,678\.90/);
+      await expect(amount).toBeVisible();
+      const outside = await page.locator('main bdi').evaluateAll((amounts) =>
+        amounts.flatMap((element) => {
+          const card = element.closest('div.rounded-lg');
+          if (!card) return [];
+          const [inner, outer] = [element, card].map((node) => node.getBoundingClientRect());
+          const fits = inner && outer && inner.left >= outer.left && inner.right <= outer.right;
+          return fits || element.closest('table') ? [] : [element.textContent];
+        }),
+      );
+      expect(outside).toEqual([]);
+    });
 
 test('in the demo payroll can be read and not changed', async ({ page }) => {
   await asOwner(page, '/admin/payroll', { demo: true });

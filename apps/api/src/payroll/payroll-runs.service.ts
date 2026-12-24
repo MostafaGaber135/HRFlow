@@ -107,13 +107,15 @@ export class PayrollRunsService {
       db.company.findFirstOrThrow({ select: { createdAt: true, timeZone: true } }),
     ]);
     const current = monthOf(isoDateInTimeZone(this.clock.now(), company.timeZone));
-    const first = monthOf(isoDateInTimeZone(company.createdAt, company.timeZone));
+    const startedOn = isoDateInTimeZone(company.createdAt, company.timeZone);
+    const first = monthOf(startedOn);
     const taken = new Set(runs.map((run) => run.month));
     const openMonths = Array.from({ length: MONTHS_BACK + 1 }, (_, back) =>
       addMonthsTo(current, -back),
     ).filter((month) => month >= first && !taken.has(month));
     return {
       openMonths,
+      startedOn,
       runs: runs.map((run): PayrollRunRow => {
         const sum = totals.find((row) => row.runId === run.id);
         return {

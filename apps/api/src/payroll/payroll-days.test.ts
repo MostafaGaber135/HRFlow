@@ -53,6 +53,17 @@ const found = (overrides: Partial<MonthFacts>) =>
 const pay = (settings: Partial<PayrollSettings>) => ({ ...DEFAULT_PAYROLL_SETTINGS, ...settings });
 
 describe('days without leave', () => {
+  it('counts work on a weekend or a holiday in the days worked, as Home does', () => {
+    const working = ['2026-10-11', '2026-10-12', '2026-10-13', '2026-10-15'].map((d) => record(d));
+    const daysOff = [
+      record('2026-10-10', { workedOnDayOff: true }),
+      record('2026-10-14', { workedOnDayOff: true, status: 'late' }),
+    ];
+    const { days, summary } = month({ records: [...working, ...daysOff] });
+    expect(summary).toMatchObject({ attended: 6, daysOffWorked: 2, absent: 0 });
+    expect(days).toEqual([]);
+  });
+
   it('deduct an absence, and never a weekend or a holiday', () => {
     expect(found({})).toEqual([[MONDAY, 'absent', 'deducted', 100]]);
     expect(month().deductedHundredths).toBe(100);

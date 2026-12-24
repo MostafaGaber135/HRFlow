@@ -1,6 +1,7 @@
 // "My month": one person's own attendance, leave and deducted days in one month. The days come from the same
 // calculation as payroll; amounts appear only with the approved payslip.
 import { z } from 'zod';
+import { isoDateSchema } from './working-days.js';
 import { leaveTypeKeySchema } from './domain.js';
 import {
   monthSummarySchema,
@@ -17,6 +18,8 @@ export const myMonthSchema = z.object({
   month: payrollMonthSchema,
   /** The first and last month that can be chosen. */
   firstMonth: payrollMonthSchema,
+  /** Why there is nothing before `firstMonth`: the company started using HRFlow, or the person joined it. */
+  start: z.object({ on: isoDateSchema, reason: z.enum(['company', 'joined']) }),
   currentMonth: payrollMonthSchema,
   /** The month's payroll is approved; until then days may still change. */
   final: z.boolean(),
