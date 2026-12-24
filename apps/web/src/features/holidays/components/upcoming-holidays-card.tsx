@@ -8,6 +8,7 @@ import { LoadError } from '@/components/hr/load-error';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useCan } from '@/features/authorization/can';
 import { formatIsoDate, weekdayName } from '@/lib/calendar-format';
 import { cn } from '@/lib/cn';
 import { useUpcomingHolidays } from '../api/holidays-api';
@@ -38,6 +39,7 @@ interface HolidayLinesProps {
 
 function HolidayLines({ query, wide }: HolidayLinesProps) {
   const { t } = useTranslation('reports');
+  const canAdd = useCan('co.set');
   if (query.isPending) return <Skeleton className="h-32 w-full" />;
   if (query.isError)
     return (
@@ -53,7 +55,7 @@ function HolidayLines({ query, wide }: HolidayLinesProps) {
       <EmptyState
         icon={CalendarDays}
         title={t('holidaysEmptyTitle')}
-        description={t('holidaysEmptyBody')}
+        description={t(canAdd ? 'holidaysEmptyBody' : 'holidaysEmptyRead')}
       />
     );
   return (

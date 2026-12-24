@@ -193,5 +193,5 @@ test('a manager is kept out of company settings', async ({ page }) => {
   await mockApi(page, 'manager');
   await prepareApp(page, EN_LIGHT);
   await page.goto('/admin/settings');
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible();
 });

@@ -95,7 +95,7 @@ test('an employee is kept out of reports', async ({ page }) => {
   await mockApi(page, 'employee');
   await prepareApp(page, EN_LIGHT);
   await page.goto('/reports');
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible();
 });
 
 /** Reports as an employee whose role was given these extra permissions. */

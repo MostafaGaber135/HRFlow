@@ -214,5 +214,5 @@ test('the team table filters by name and status through the API', async ({ page 
 test('an employee cannot open team attendance', async ({ page }) => {
   await mockApi(page, 'employee');
   await page.goto('/team');
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible();
 });

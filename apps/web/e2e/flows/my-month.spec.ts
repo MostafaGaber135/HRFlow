@@ -14,8 +14,11 @@ test('the current month is not final and shows days without amounts', async ({ p
   await page.getByRole('link', { name: 'My month' }).click();
   await expect(page.getByRole('heading', { name: 'My month' })).toBeVisible();
   await expect(page.getByText('Not final', { exact: true })).toBeVisible();
-  await expect(page.getByText('Absent without a leave request')).toBeVisible();
-  await expect(page.getByText('Waiting for the company')).toBeVisible();
+  await expect(page.getByText('Absent without a leave request')).toHaveCount(2);
+  await expect(page.getByText('Will be deducted (not final)', { exact: true })).toBeVisible();
+  await expect(page.getByText("Won't be deducted (not final)", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting for the company's decision (not final)")).toBeVisible();
+  await expect(page.getByText('Deducted', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Needs your decision')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText('EGP');
 });
@@ -31,6 +34,18 @@ test('an approved month shows the amounts and opens its payslip', async ({ page 
   await expect(page).toHaveURL(new RegExp(`/payslips/${PAYSLIP_ID}`));
   await expect(page.getByRole('heading', { name: 'Payslip of November 2026' })).toBeVisible();
   await expect(page.getByText('14,000.00 EGP ÷ 30 × 1')).toBeVisible();
+});
+
+test('the first month says why there is none before it', async ({ page }) => {
+  await prepareApp(page, EN_LIGHT);
+  await mockApi(page, 'employee');
+  await page.goto('/my-month?month=2026-10');
+  const why = page.getByText(/No earlier months: the company started using HRFlow on/);
+  await expect(page.getByText('October 2026', { exact: true })).toBeVisible();
+  await expect(why).toHaveCount(0);
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(why).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Previous month' })).toBeDisabled();
 });
 
 test('the payslip downloads as a PDF in the language on screen', async ({ page }) => {
@@ -51,13 +66,24 @@ test('the payslip downloads as a PDF in the language on screen', async ({ page }
   expect(asked).toContain('locale=ar');
 });
 
-test("somebody else's payslip answers as not there", async ({ page }) => {
-  await prepareApp(page, EN_LIGHT);
-  await mockApi(page, 'employee');
-  await page.goto('/payslips/00000000-0000-4000-9100-000000000099');
-  await expect(page.getByText("Couldn't load payroll")).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('main')).not.toContainText('EGP');
-});
+for (const [name, id, status, code] of [
+  ["somebody else's payslip", '00000000-0000-4000-9100-000000000099', 404, 'NOT_FOUND'],
+  ['an address that is no payslip', 'nonsense', 400, 'VALIDATION_FAILED'],
+] as const)
+  test(`${name} says "Payslip not found" and leads to My month`, async ({ page }) => {
+    await prepareApp(page, EN_LIGHT);
+    await mockApi(page, 'employee');
+    await page.route(
+      (url) => url.pathname === `/api/payslips/${id}`,
+      (route) => route.fulfill({ status, json: { error: 'x', code } }),
+    );
+    await page.goto(`/payslips/${id}`);
+    await expect(page.getByRole('heading', { name: 'Payslip not found' })).toBeVisible();
+    await expect(page.getByText("Couldn't load payroll")).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('EGP');
+    await page.getByRole('link', { name: 'Open My month' }).click();
+    await expect(page).toHaveURL(/\/my-month$/);
+  });
 
 test('the "payslip is ready" notification opens that month', async ({ page }) => {
   await prepareApp(page, EN_LIGHT);

@@ -3,6 +3,7 @@ import { isRedirect } from '@tanstack/react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useSessionStore } from '@/features/auth/session-store';
 import type { AppPath } from '@/features/shell/navigation';
+import { NoAccessError } from './no-access';
 import { requirePermissionFor } from './routes';
 
 function signInWith(permissions: readonly PermissionKey[]) {
@@ -21,12 +22,13 @@ function signInWith(permissions: readonly PermissionKey[]) {
   });
 }
 
-/** Where the guard sends the user, or null when the page may open. */
+/** 'no access', where the guard sends the user, or null when the page may open. */
 function guardTarget(path: AppPath): string | null {
   try {
     requirePermissionFor(path)();
     return null;
   } catch (error) {
+    if (error instanceof NoAccessError) return 'no access';
     if (isRedirect(error)) return String(error.options.to);
     throw error;
   }
@@ -41,12 +43,12 @@ describe('requirePermissionFor', () => {
     signInWith(DEFAULT_ROLE_PERMISSIONS.admin);
     expect(guardTarget('/admin/roles')).toBeNull();
     signInWith(DEFAULT_ROLE_PERMISSIONS.manager);
-    expect(guardTarget('/admin/roles')).toBe('/dashboard');
+    expect(guardTarget('/admin/roles')).toBe('no access');
     signInWith(DEFAULT_ROLE_PERMISSIONS.employee);
-    expect(guardTarget('/admin/roles')).toBe('/home');
+    expect(guardTarget('/admin/roles')).toBe('no access');
   });
 
-  it('sends employees away from team and admin pages, and managers away from admin pages', () => {
+  it('refuses employees the team and admin pages, and managers the admin pages', () => {
     signInWith(DEFAULT_ROLE_PERMISSIONS.employee);
     for (const path of [
       '/dashboard',
@@ -57,11 +59,12 @@ describe('requirePermissionFor', () => {
       '/admin/settings',
       '/admin/audit',
     ] as const)
-      expect(guardTarget(path)).toBe('/home');
+      expect(guardTarget(path)).toBe('no access');
     signInWith(DEFAULT_ROLE_PERMISSIONS.manager);
     expect(guardTarget('/approvals')).toBeNull();
-    expect(guardTarget('/admin/settings')).toBe('/dashboard');
-    expect(guardTarget('/admin/audit')).toBe('/dashboard');
+    expect(guardTarget('/admin/settings')).toBe('no access');
+    expect(guardTarget('/admin/audit')).toBe('no access');
+    expect(guardTarget('/admin/payroll')).toBe('no access');
   });
 
   it('sends a user with no usable screen to sign-in instead of looping', () => {

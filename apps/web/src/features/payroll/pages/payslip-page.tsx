@@ -13,11 +13,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { notify } from '@/components/ui/toast';
 import { formatDateRange, formatMonthYear } from '@/lib/calendar-format';
 import { Ltr } from '@/lib/bidi';
+import { ApiRequestError } from '@/lib/api-client';
 import { useErrorText } from '@/lib/use-error-text';
 import { usePayslip, usePayslipPdf } from '../api/my-pay-api';
 import { Money } from '../components/money';
 import { PayrollDays, useDaysText } from '../components/payroll-days';
 import { PayrollLoadError } from '../components/payroll-load-error';
+import { PayslipNotFound } from '../components/payslip-not-found';
 import { PayslipLines } from '../components/payslip-lines';
 import { RunStatusBadge } from '../components/run-status-badge';
 
@@ -130,13 +132,20 @@ function PayslipView({ payslip }: { payslip: Payslip }) {
   );
 }
 
+function Problem({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  // An id that is not one is refused before it is looked up: to the reader it is the same dead address.
+  const missing =
+    error instanceof ApiRequestError && ['NOT_FOUND', 'VALIDATION_FAILED'].includes(error.code);
+  return missing ? <PayslipNotFound /> : <PayrollLoadError onRetry={onRetry} />;
+}
+
 export function PayslipPage({ payslipId }: { payslipId: string }) {
   const query = usePayslip(payslipId);
   return (
     <div className="mx-auto max-w-narrow">
       {query.data ? <PayslipView payslip={query.data} /> : null}
       {query.isPending ? <Skeleton className="h-96 w-full rounded-lg" /> : null}
-      {query.isError ? <PayrollLoadError onRetry={() => void query.refetch()} /> : null}
+      {query.isError ? <Problem error={query.error} onRetry={() => void query.refetch()} /> : null}
     </div>
   );
 }
