@@ -56,6 +56,9 @@ const AHMED_DAYS: PayrollDay[] = [
   }),
 ];
 
+/** The owner chose "Don't deduct"; Ahmed sees the choice, never the reason. */
+const WAIVED_DAY = day('2026-12-22', { outcome: 'waived' });
+
 const baseLine = (salary: number): PayslipLine => ({
   kind: 'base',
   amountPiasters: salary,
@@ -161,6 +164,7 @@ const rowOf = ({ id: runId, month, status, approvedAt, totals }: PayrollRun) => 
 const RUNS: PayrollRunList = {
   runs: [rowOf(DRAFT_RUN), rowOf(APPROVED_RUN)],
   openMonths: ['2026-10', '2026-09'],
+  startedOn: '2026-09-06',
 };
 
 const PEOPLE = EMPLOYEES.map(({ key, active }) => {
@@ -201,12 +205,13 @@ function myMonth(month: string): MyMonth {
   const { attendance } = AHMED?.snapshot ?? PAYSLIP.snapshot;
   return {
     ...{ month, firstMonth: '2026-09', currentMonth: '2026-12', final, attendance },
+    start: { on: '2026-09-06', reason: 'company' },
     leave: [
       { type: 'annual', used: 8, remaining: 13, pending: 1 },
       { type: 'casual', used: 2, remaining: 5, pending: 0 },
       { type: 'sick', used: 1, remaining: null, pending: 0 },
     ],
-    days: final ? PAYSLIP.snapshot.days : AHMED_DAYS,
+    days: final ? PAYSLIP.snapshot.days : [...AHMED_DAYS, WAIVED_DAY],
     deductedHundredths: 100,
     payslip: final ? { id: PAYSLIP_ID, netPiasters, lines } : null,
   };

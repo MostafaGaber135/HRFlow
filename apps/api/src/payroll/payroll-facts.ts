@@ -263,21 +263,33 @@ export interface MonthDraft {
   withoutSalary: PersonRow[];
 }
 
+/** What the owner chose for single days of a run, by person. */
+export async function loadDecisions(
+  db: TenantTransaction,
+  where: Prisma.PayrollDayDecisionWhereInput,
+): Promise<Map<string, DayDecisions>> {
+  const rows = await db.payrollDayDecision.findMany({
+    where,
+    select: { userId: true, date: true, choice: true },
+  });
+  const byUser = new Map<string, Map<IsoDate, 'deduct' | 'waive'>>();
+  for (const { userId, date, choice } of rows) {
+    const own = byUser.get(userId) ?? new Map<IsoDate, 'deduct' | 'waive'>();
+    byUser.set(userId, own.set(toIsoDate(date), choice));
+  }
+  return byUser;
+}
+
 async function loadRunInputs(db: TenantTransaction, runId: string) {
   const [decisions, manual, adjustments] = await Promise.all([
-    db.payrollDayDecision.findMany({ where: { runId } }),
+    loadDecisions(db, { runId }),
     db.payrollManualFields.findMany({ where: { runId } }),
     db.payrollAdjustment.findMany({
       where: { runId, ignored: false },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     }),
   ]);
-  const byUser = new Map<string, Map<IsoDate, 'deduct' | 'waive'>>();
-  for (const { userId, date, choice } of decisions) {
-    const own = byUser.get(userId) ?? new Map<IsoDate, 'deduct' | 'waive'>();
-    byUser.set(userId, own.set(toIsoDate(date), choice));
-  }
-  return { decisions: byUser, manual, adjustments };
+  return { decisions, manual, adjustments };
 }
 
 export async function loadSalaries(db: TenantTransaction, userIds: readonly string[]) {

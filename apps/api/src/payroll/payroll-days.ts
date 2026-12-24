@@ -161,7 +161,8 @@ export function findMonthDays(facts: MonthFacts): MonthDays {
       resolved === 'untracked' && approved && !dayOffOn(date, calendar) ? 'leave' : resolved;
     if (record?.workedOnDayOff) summary.daysOffWorked += 1;
     if (status === 'present' || status === 'late') {
-      if (!dayOffOn(date, calendar)) summary.attended += 1;
+      // Every day with a check-in, a day off worked too, as Home counts them.
+      summary.attended += 1;
       if (status === 'late') summary.late += 1;
       summary.minutesLate += record?.minutesLate ?? 0;
       add(date, lateFinding(record, settings));

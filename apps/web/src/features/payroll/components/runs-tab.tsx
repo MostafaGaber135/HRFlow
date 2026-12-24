@@ -20,7 +20,7 @@ import {
   TableWrap,
 } from '@/components/ui/table';
 import { notify } from '@/components/ui/toast';
-import { formatMonthYear } from '@/lib/calendar-format';
+import { formatIsoDate, formatMonthYear } from '@/lib/calendar-format';
 import { useErrorText } from '@/lib/use-error-text';
 import { usePayrollRuns, useStartRun } from '../api/payroll-api';
 import { useCanChangePayroll } from '../hooks/use-can-change';
@@ -28,7 +28,7 @@ import { Money } from './money';
 import { PayrollLoadError } from './payroll-load-error';
 import { RunStatusBadge } from './run-status-badge';
 
-function StartRun({ months }: { months: readonly string[] }) {
+function StartRun({ months, startedOn }: { months: readonly string[]; startedOn: string }) {
   const { t } = useTranslation('payroll');
   const { locale } = useLocale();
   const errorText = useErrorText();
@@ -39,30 +39,35 @@ function StartRun({ months }: { months: readonly string[] }) {
   const month = picked && months.includes(picked) ? picked : (months[1] ?? months[0]);
   if (!month) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Select
-        aria-label={t('month')}
-        className="w-45"
-        value={month}
-        onValueChange={setPicked}
-        options={months.map((value) => ({ value, label: formatMonthYear(value, locale) }))}
-      />
-      <Button
-        disabled={start.isPending}
-        onClick={() => {
-          start.mutate(month, {
-            onSuccess: ({ id }) => {
-              void navigate({ to: '/admin/payroll/$runId', params: { runId: id } });
-            },
-            onError: (error) => {
-              notify.danger(errorText(error));
-            },
-          });
-        }}
-      >
-        <Icon icon={Plus} />
-        {t('startRun')}
-      </Button>
+    <div className="grid justify-items-end gap-1 max-phone:justify-items-start">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          aria-label={t('month')}
+          className="w-45"
+          value={month}
+          onValueChange={setPicked}
+          options={months.map((value) => ({ value, label: formatMonthYear(value, locale) }))}
+        />
+        <Button
+          disabled={start.isPending}
+          onClick={() => {
+            start.mutate(month, {
+              onSuccess: ({ id }) => {
+                void navigate({ to: '/admin/payroll/$runId', params: { runId: id } });
+              },
+              onError: (error) => {
+                notify.danger(errorText(error));
+              },
+            });
+          }}
+        >
+          <Icon icon={Plus} />
+          {t('startRun')}
+        </Button>
+      </div>
+      <p className="m-0 text-caption text-ink-muted">
+        {t('firstMonth.company', { date: formatIsoDate(startedOn, locale) })}
+      </p>
     </div>
   );
 }
@@ -129,12 +134,12 @@ export function RunsTab() {
   const canChange = useCanChangePayroll();
   if (query.isPending) return <Skeleton className="h-80 w-full rounded-lg" />;
   if (query.isError) return <PayrollLoadError onRetry={() => void query.refetch()} />;
-  const { runs, openMonths } = query.data;
+  const { runs, openMonths, startedOn } = query.data;
   return (
     <Card>
       <CardHeader className="flex-wrap">
         <CardTitle className="text-card-title">{t('tabs.runs')}</CardTitle>
-        {canChange ? <StartRun months={openMonths} /> : null}
+        {canChange ? <StartRun months={openMonths} startedOn={startedOn} /> : null}
       </CardHeader>
       {runs.length > 0 ? (
         <RunsTable runs={runs} />

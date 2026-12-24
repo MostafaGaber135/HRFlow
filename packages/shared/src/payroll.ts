@@ -257,6 +257,8 @@ export const payrollRunListSchema = z.object({
   runs: z.array(payrollRunRowSchema),
   /** Months a run can be started for, newest first. */
   openMonths: z.array(payrollMonthSchema),
+  /** The day the company joined HRFlow; there is no payroll for months before it. */
+  startedOn: isoDateSchema,
 });
 export type PayrollRunList = z.infer<typeof payrollRunListSchema>;
 

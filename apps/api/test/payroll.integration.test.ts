@@ -685,6 +685,53 @@ describe('payslips and My month', () => {
     await get(owner, `/payslips/${approved.id}`).expect(200);
   });
 
+  it('never disagree about a day the owner decided, and keep the reason to the owner', async () => {
+    await setSalary(employee, 12_000);
+    await present(employee, NOVEMBER, ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12']);
+    await leave(employee, 'annual', 'pending', '2026-11-11', { lateNotice: true });
+    await leave(employee, 'annual', 'pending', '2026-11-12', { lateNotice: true });
+    const { id } = await start();
+    const outcomes = ({ days }: { days: MyMonth['days'] }) => days.map(({ outcome }) => outcome);
+    const compare = async () => {
+      const { snapshot } = payslipOf(await read(id), employee);
+      const own = await month(employee);
+      expect(own.days).toEqual(snapshot.days);
+      expect(own.deductedHundredths).toBe(snapshot.deductedHundredths);
+      expect(JSON.stringify(own)).not.toMatch(/Phone was broken|reason":"Phone|waive[RC]/);
+      return own;
+    };
+    expect(outcomes(await compare())).toEqual(['deducted', 'deducted', 'undecided', 'undecided']);
+    const decide = (date: string, choice: object) =>
+      send(owner, 'put', `/payroll/runs/${id}/days`, {
+        ...{ userId: employee.id, date, ...choice },
+      }).expect(200);
+    await decide('2026-11-09', { choice: 'waive', reason: 'Phone was broken' });
+    await decide('2026-11-11', { choice: 'waive', reason: 'Phone was broken' });
+    await decide('2026-11-12', { choice: 'deduct' });
+    const decided = await compare();
+    expect(decided).toMatchObject({ final: false, payslip: null, deductedHundredths: 200 });
+    expect(outcomes(decided)).toEqual(['waived', 'deducted', 'waived', 'deducted']);
+    await decide('2026-11-09', { choice: 'reset' });
+    expect(outcomes(await compare())).toEqual(['deducted', 'deducted', 'waived', 'deducted']);
+    await approve(id);
+    expect(await compare()).toMatchObject({ final: true, deductedHundredths: 300 });
+  });
+
+  it('says why nothing is earlier: the company started, or the person joined', async () => {
+    const joined = (date: string) =>
+      testApp.prisma.user.update({
+        where: { id: employee.id },
+        data: { joinedOn: new Date(date) },
+      });
+    await joined('2020-01-01');
+    expect((await month(employee)).start.reason).toBe('company');
+    await joined('2026-11-10');
+    expect(await month(employee)).toMatchObject({
+      firstMonth: '2026-11',
+      start: { on: '2026-11-10', reason: 'joined' },
+    });
+  });
+
   it('counts leave used, remaining and pending, and only lists months since the start', async () => {
     await leave(employee, 'annual', 'pending', '2026-12-20');
     const december = await month(employee, '2026-12');

@@ -18,7 +18,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
-import { KpiCard, KpiGrid, KpiGridSkeleton } from '@/components/hr/kpi-card';
+import { KpiCard, KpiGridSkeleton, KpiMoneyGrid } from '@/components/hr/kpi-card';
 import { PageHeader } from '@/components/hr/page-header';
 import { Icon } from '@/components/ui/icon';
 import { Note } from '@/components/ui/note';
@@ -69,15 +69,12 @@ function Totals({ run }: { run: PayrollRun }) {
   const { t } = useTranslation('payroll');
   const daysTextOf = useDaysText();
   const days = run.payslips.reduce((sum, { snapshot }) => sum + snapshot.deductedHundredths, 0);
-  // On a phone the card is narrow: a long amount may put the currency on a second line.
+  // A long amount may put the currency on a second line; it never leaves its card.
   const amount = (piasters: number) => (
-    <Money
-      piasters={piasters}
-      className="text-title-md max-phone:block max-phone:text-title-sm max-phone:whitespace-normal"
-    />
+    <Money piasters={piasters} className="block text-title-md whitespace-normal" />
   );
   return (
-    <KpiGrid>
+    <KpiMoneyGrid>
       <KpiCard tone="info" icon={Users} label={t('people')} value={run.totals.people} />
       <KpiCard
         tone="info"
@@ -88,11 +85,18 @@ function Totals({ run }: { run: PayrollRun }) {
       <KpiCard
         tone="info"
         icon={Minus}
+        className="max-phone:col-span-2"
         label={t('deductions')}
         value={amount(run.totals.deductionsPiasters)}
       />
-      <KpiCard tone="info" icon={Wallet} label={t('net')} value={amount(run.totals.netPiasters)} />
-    </KpiGrid>
+      <KpiCard
+        tone="info"
+        icon={Wallet}
+        className="max-phone:col-span-2"
+        label={t('net')}
+        value={amount(run.totals.netPiasters)}
+      />
+    </KpiMoneyGrid>
   );
 }
 
