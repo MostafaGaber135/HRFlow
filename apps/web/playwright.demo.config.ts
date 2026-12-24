@@ -9,6 +9,8 @@ const WEB_URL = `http://localhost:${String(WEB_PORT)}`;
 const START_TIMEOUT_MS = 180_000;
 /** One story opens every page of a role in both languages, twice. */
 const TEST_TIMEOUT_MS = 1_200_000;
+/** One click or wait: a sign-in that fails says so at once, not when the whole story's time is up. */
+const ACTION_TIMEOUT_MS = 60_000;
 
 export default defineConfig({
   testDir: './e2e/demo',
@@ -22,6 +24,7 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL: WEB_URL,
+    actionTimeout: ACTION_TIMEOUT_MS,
     viewport: { width: 1440, height: 900 },
     timezoneId: 'Africa/Cairo',
     trace: 'retain-on-failure',
