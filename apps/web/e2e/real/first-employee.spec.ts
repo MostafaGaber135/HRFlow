@@ -4,6 +4,7 @@
 // several tabs share one session; at the end one of the two is deactivated while using the app. All in one story,
 // because the server takes only five sign-ups an hour from one address.
 import { type Browser, type BrowserContext, expect, type Page } from '@playwright/test';
+import { draftPayroll } from './payroll-steps';
 import {
   acceptInvite,
   newAccount,
@@ -127,6 +128,7 @@ test('a brand-new company adds and invites its first employee, with or without d
   const second = newAccount('second-person');
   await signUp(page, 'First hire company', admin);
   await openEveryPage(page);
+  await draftPayroll(page, 'Nora Adel');
   await shareOneSession(page, context, admin);
   await removeEveryDepartment(page);
   await addWithoutDepartment(page, first);
