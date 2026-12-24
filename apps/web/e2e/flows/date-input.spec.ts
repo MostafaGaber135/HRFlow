@@ -50,7 +50,7 @@ test('UX-C4 a start before today is refused with the allowed dates, not changed'
   await expect(dateBox(page, 'From')).toHaveValue('01/12/2026');
   await expect(dateBox(page, 'From')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('group', { name: 'From' }).getByRole('alert')).toContainText(
-    '14/12/2026',
+    /Leave cannot be requested for a past date. Choose .*14.* or later/,
   );
 });
 

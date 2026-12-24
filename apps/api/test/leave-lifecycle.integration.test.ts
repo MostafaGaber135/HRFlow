@@ -204,6 +204,53 @@ describe('BUG-K2 drafts', () => {
     expect((await edit(draft.id, period)).body).toMatchObject({ code });
   });
 
+  it('are not sent once their first day has passed, until the date is changed', async () => {
+    const draft = await saved({ intent: 'draft', from: '2026-12-15', to: '2026-12-15' });
+    now.mockReturnValue(new Date('2026-12-16T06:52:10Z'));
+    const sent = await post(ahmed, `/requests/${draft.id}/submit`).expect(422);
+    expect(sent.body).toMatchObject({ code: 'LEAVE_IN_PAST' });
+    const same = { from: '2026-12-15', to: '2026-12-17' };
+    for (const intent of ['draft', 'submit'])
+      expect((await edit(draft.id, { ...same, intent })).body).toMatchObject({
+        code: 'LEAVE_IN_PAST',
+      });
+    expect((await detail(ahmed, draft.id)).status).toBe('draft');
+    const changed = await edit(draft.id, {
+      from: '2026-12-16',
+      to: '2026-12-16',
+      intent: 'submit',
+    });
+    expect(changed.body).toMatchObject({ status: 'pending', from: '2026-12-16' });
+  });
+
+  it('of sick leave that has begun need their document at once', async () => {
+    const begun = { type: 'sick', intent: 'draft', from: '2026-12-13', to: '2026-12-13' };
+    expect((await create(begun)).body).toMatchObject({ code: 'ATTACHMENT_REQUIRED' });
+    const withFile = await create(begun).attach('attachment', PDF, 'report.pdf').expect(201);
+    const { id } = withFile.body as LeaveRequestDetail;
+    expect((await edit(id, { ...begun, savedFile: 'remove' })).body).toMatchObject({
+      code: 'ATTACHMENT_REQUIRED',
+    });
+    const tooOld = await create({ ...begun, from: '2026-12-11', to: '2026-12-13' }).attach(
+      'attachment',
+      PDF,
+      'report.pdf',
+    );
+    expect(tooOld.body).toMatchObject({ code: 'LEAVE_IN_PAST' });
+  });
+
+  it("go by the company's own day, not the server's", async () => {
+    // 22:30 UTC on Monday is already Tuesday in Cairo, and still Monday in London.
+    now.mockReturnValue(new Date('2026-12-14T22:30:00Z'));
+    const monday = { from: '2026-12-14', to: '2026-12-14' };
+    expect((await create(monday)).body).toMatchObject({ code: 'LEAVE_IN_PAST' });
+    await testApp.prisma.company.update({
+      where: { id: company.session.user.company.id },
+      data: { timeZone: 'Europe/London' },
+    });
+    await saved(monday);
+  });
+
   it('BUG-K3 may wait for the document, but are not sent without it', async () => {
     const draft = await saved({ type: 'sick', intent: 'draft' });
     const refused = await edit(draft.id, { type: 'sick', intent: 'submit' }).expect(422);

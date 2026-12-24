@@ -1,18 +1,10 @@
 // The company's notice periods: how long before annual or casual leave a request is on time, and how long after its
-// first day a sick note is. They are the company's own settings, not rules of the law. A late request is accepted;
-// its days may be deducted if nobody approves it.
+// first day a sick note is. They are the company's own settings, not rules of the law. A late request for
+// annual or casual leave is accepted; its days may be deducted if nobody approves it. A sick note after its period is not.
 import type { LeaveTypeKey } from './domain.js';
 import type { LeavePolicy } from './leave-policy.js';
 import { addDays } from './leave-year.js';
 import type { IsoDate } from './working-days.js';
-
-/** How far back a sick note may reach, so a wrong year is still caught. */
-export const SICK_LEAVE_MAX_DAYS_BACK = 30;
-
-/** Sick leave can be reported after it began; every other type starts today at the earliest. */
-export function earliestStart(type: LeaveTypeKey, today: IsoDate): IsoDate {
-  return type === 'sick' ? addDays(today, -SICK_LEAVE_MAX_DAYS_BACK) : today;
-}
 
 export type NoticePeriod =
   | { kind: 'before'; days: number }
@@ -21,6 +13,18 @@ export type NoticePeriod =
   | null;
 
 type NoticePolicy = Pick<LeavePolicy, 'notice'>;
+
+/**
+ * The first day a request sent today may start on. No leave starts in the past, except sick leave with its document,
+ * as far back as the company's notice period for it.
+ */
+export function earliestStart(
+  type: LeaveTypeKey,
+  today: IsoDate,
+  { notice }: NoticePolicy,
+): IsoDate {
+  return type === 'sick' ? addDays(today, -notice.sickDaysAfter) : today;
+}
 
 export function noticePeriodOf(type: LeaveTypeKey, { notice }: NoticePolicy): NoticePeriod {
   if (type === 'annual') return { kind: 'before', days: notice.annualDaysBefore };

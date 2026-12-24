@@ -29,6 +29,8 @@ export const en = {
     notFoundTitle: 'Page not found',
     notFoundBody: 'The address may be wrong, or the page was moved',
     goToStart: 'Go to the first page',
+    noAccessTitle: "You don't have access",
+    noAccessBody: 'This page is not open to your account. If you need it, ask your company admin.',
     languageArabic: 'العربية',
     languageEnglish: 'English',
     themeDark: 'Dark mode',
@@ -282,7 +284,8 @@ export const en = {
     ALREADY_CHECKED_IN: "You've already checked in today",
     NOT_CHECKED_IN: "You haven't checked in today",
     NOT_FOUND: 'This item no longer exists',
-    LEAVE_IN_PAST: 'This period starts in the past. Pick new dates.',
+    LEAVE_IN_PAST:
+      'Leave cannot start on a past date, except sick leave within the time your company allows. Change the date.',
     NO_WORKING_DAYS: 'The selected period has no working days',
     INSUFFICIENT_BALANCE: 'Not enough balance for this period',
     LEAVE_OVERLAP: 'There is already a request on some of these days',
@@ -521,6 +524,8 @@ export const en = {
     },
     noticeBefore_one: 'send the request at least {{count}} day before the leave starts',
     noticeBefore_other: 'send the request at least {{count}} days before the leave starts',
+    pastDate: 'Leave cannot be requested for a past date. Choose {{date}} or later.',
+    pastSick: 'Sick leave cannot start before {{date}}, by your company setting',
     noticeAfter_one:
       'send the request on the first day, or up to {{count}} day after it, with the medical report',
     noticeAfter_other:
@@ -535,7 +540,7 @@ export const en = {
         'You can still send it, but if it is not approved the day may be deducted from your pay.',
       badge: 'Late notice',
       companyRule:
-        'Your company sets these periods. A late request can still be sent, but its days may be deducted if it is not approved.',
+        'Your company sets these periods. A late request for annual or casual leave can still be sent before the leave starts, but its days may be deducted if it is not approved. Sick leave is not accepted after its period.',
     },
     rules: {
       annual:
@@ -820,6 +825,7 @@ export const en = {
     },
     holidaysTitle: 'Upcoming holidays',
     holidaysEmptyTitle: 'No upcoming holidays',
+    holidaysEmptyRead: 'Upcoming holidays appear here once they are added',
     holidaysEmptyBody: 'Add them in Company settings, under Holidays',
     balanceTotals_one: '{{count}} person, {{days}} days available',
     balanceTotals_other: '{{count}} people, {{days}} days available',
@@ -1067,7 +1073,7 @@ export const en = {
       leaveYearHelp: 'The leave year runs for twelve months from the first of this month',
       notice: {
         title: 'Notice periods',
-        body: 'Your company\'s own choice, not rules of the law. A later request is still accepted and marked "Late notice".',
+        body: 'Your company\'s own choice, not rules of the law. A late request for annual or casual leave is accepted until the leave starts, and marked "Late notice". Sick leave is not accepted after its period.',
         annualDaysBefore: 'Annual leave: days before it starts',
         casualDaysBefore: 'Casual leave: days before it starts',
         sickDaysAfter: 'Sick leave: days after it starts',
@@ -1592,8 +1598,24 @@ export const en = {
       waived: 'Not deducted',
       kept: 'Not deducted, still waiting',
       undecided: 'Needs your decision',
-      undecidedOwn: 'Waiting for the company',
     },
+    /** My month before approval. */
+    expected: {
+      deducted: 'Will be deducted (not final)',
+      partial: '{{percent}}% of the day will be deducted (not final)',
+      waived: "Won't be deducted (not final)",
+      kept: "Won't be deducted, still waiting (not final)",
+      undecided: "Waiting for the company's decision (not final)",
+    },
+    expectedDays: 'Days that may affect your pay',
+    expectedTotal: 'Will be deducted: {{days}} (not final)',
+    firstMonth: {
+      company: 'No earlier months: the company started using HRFlow on {{date}}',
+      joined: 'No earlier months: you joined on {{date}}',
+    },
+    payslipNotFoundTitle: 'Payslip not found',
+    payslipNotFoundBody: 'Check the link, or open your payslips from My month',
+    openMyMonth: 'Open My month',
     deduct: 'Deduct',
     waive: "Don't deduct",
     undoChoice: 'Undo',
@@ -1717,7 +1739,7 @@ export const en = {
     department: 'Department',
     period: 'Period',
     myMonth: 'My month',
-    myMonthSubtitle: 'Your attendance, leave and deducted days',
+    myMonthSubtitle: 'Your attendance, leave and the days that affect your pay',
     final: 'Final',
     notFinal: 'Not final',
     notFinalNote:
