@@ -52,7 +52,8 @@ Names only. `.env.production.example` explains each one; copy it to `.env.produc
 
 Without the compose file, a host sets these for the API itself instead: `NODE_ENV`, `API_PORT`, `DATABASE_URL`,
 `REDIS_URL`, `CORS_ALLOWED_ORIGINS`, `UPLOAD_DIR`, `JOBS_ENABLED`, and for the web container `API_UPSTREAM`. The migration
-step needs `DATABASE_URL` only. `SEED_DEFAULT_PASSWORD` belongs to development and must not exist on a server.
+step needs `DATABASE_URL` only. `SEED_DEFAULT_PASSWORD` belongs to development: with it the
+API refuses to start in production. The passwords written in this repository sign nobody in there either.
 
 Easy to get wrong:
 

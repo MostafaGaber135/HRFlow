@@ -129,6 +129,8 @@ function assertProductionReady(source: NodeJS.ProcessEnv, environment: Environme
     problems.push('MAIL_LOGO_URL: must use https');
   if (environment.JWT_ACCESS_SECRET.includes(SAMPLE_SECRET_MARK))
     problems.push('JWT_ACCESS_SECRET: still the sample value');
+  if (source.SEED_DEFAULT_PASSWORD)
+    problems.push('SEED_DEFAULT_PASSWORD: belongs to development, remove it');
   if (!isSafeAddress(environment.WEB_APP_URL)) problems.push('WEB_APP_URL: must use https');
   if (!environment.CORS_ALLOWED_ORIGINS.every(isSafeAddress))
     problems.push('CORS_ALLOWED_ORIGINS: must use https');
