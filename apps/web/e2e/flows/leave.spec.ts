@@ -237,7 +237,7 @@ test('someone else’s request says not found, and employees cannot open Approva
   await page.goto('/requests/00000000-0000-4000-b000-000000009999');
   await expect(page.getByText('Request not found')).toBeVisible();
   await page.goto('/approvals');
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible();
 });
 
 test('reasons line up at the start of their column whatever language they are in', async ({

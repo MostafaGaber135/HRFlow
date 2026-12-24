@@ -10,17 +10,21 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('an employee opening the roles screen lands on their home screen', async ({ page }) => {
+test('an employee opening the roles screen is told they have no access, with a way back', async ({
+  page,
+}) => {
   await mockApi(page, 'employee');
   await page.goto('/admin/roles');
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Roles & permissions' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Go to the first page' }).click();
+  await expect(page).toHaveURL(/\/home$/);
 });
 
-test('a manager opening company settings lands on the dashboard', async ({ page }) => {
+test('a manager opening company settings is told they have no access', async ({ page }) => {
   await mockApi(page, 'manager');
   await page.goto('/admin/settings');
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible();
 });
 
 test('the Company Admin edits, discards and saves the matrix', async ({ page }) => {

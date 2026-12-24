@@ -126,7 +126,7 @@ test('a company from sign-up to its first approved leave', async ({ page, browse
   ).toBeVisible();
   // An employee's menu and address bar both end at their own pages.
   await desk.goto('/admin/employees');
-  await expect(desk).toHaveURL(/\/home$/);
+  await expect(desk.getByRole('heading', { name: "You don't have access" })).toBeVisible();
   await context.close();
 
   await signOut(page);

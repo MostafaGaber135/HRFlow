@@ -82,7 +82,7 @@ test('BUG-F5 Company settings and the sensitive details link to it', async ({ pa
 
 test('BUG-F5 without audit.view there is no page, menu item or link', async ({ page }) => {
   await openAs(page, '/admin/audit', { audit: false });
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible();
   await expect(page.getByRole('link', { name: LOG })).toHaveCount(0);
   await page.goto('/admin/settings');
   await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();

@@ -47,7 +47,7 @@ test.beforeEach(async ({ page }) => {
 test('a manager (view only) cannot open the employees screen', async ({ page }) => {
   await mockApi(page, 'manager');
   await page.goto('/admin/employees');
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible();
 });
 
 test('the list shows every person with the "N of M" footer and filters through the API', async ({

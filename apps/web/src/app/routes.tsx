@@ -48,6 +48,7 @@ import {
   SignInPage,
   SignUpPage,
 } from './lazy-pages';
+import { NoAccessError } from './no-access';
 
 const FALLBACK_PATH = '/home';
 
@@ -202,16 +203,16 @@ export function createAppLayoutRoute<Root extends AnyRoute>(rootRoute: Root) {
 }
 
 /**
- * Sends a user without the page's permission to their own first screen. The design has no "no access" screen:
- * like its menus, a user only ever sees the destinations they may use. The API refuses the data regardless.
+ * Without the page's permission: "You don't have access", inside the app. Somebody who may open no page at all goes to
+ * sign-in. The API refuses the data regardless.
  */
 export function requirePermissionFor(path: AppPath): () => void {
   const required = permissionsForPath(path);
   return () => {
     const permissions = useSessionStore.getState().session?.user.permissions;
     if (canAny(permissions, required)) return;
-    const home = permissions ? homePathFor(permissions) : undefined;
-    throw redirect({ to: home && home !== path ? home : '/login' });
+    if (!permissions || !homePathFor(permissions)) throw redirect({ to: '/login' });
+    throw new NoAccessError();
   };
 }
 
