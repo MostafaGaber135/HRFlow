@@ -10,8 +10,10 @@ import { PrismaService } from '../database/prisma.service.js';
 import { AttachmentStorage } from '../leave/attachment-storage.js';
 import { createDemoCompany, findDemoCompany, type DemoCompany } from './data/demo-company.js';
 import { ensureHolidaysAhead, forgetVisits } from './data/visit-steps.js';
+import { ensureDemoPayroll } from './data/payroll-step.js';
 import { refreshDemo } from './data/refresh-steps.js';
 import type { Transaction } from './data/seed-steps.js';
+import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { DemoPolicy } from './demo-policy.js';
 
 const TIMEOUT_MILLISECONDS = 120_000;
@@ -29,6 +31,7 @@ export class DemoResetService implements OnApplicationBootstrap {
     private readonly storage: AttachmentStorage,
     private readonly hasher: PasswordHasher,
     private readonly clock: Clock,
+    private readonly tenant: TenantPrismaService,
   ) {}
 
   /** Fresh data from the first visitor on; later resets come from the hourly job. */
@@ -44,6 +47,12 @@ export class DemoResetService implements OnApplicationBootstrap {
 
   /** Returns the demo company's id. */
   async reset(): Promise<string> {
+    const demo = await this.refresh();
+    await this.payroll(demo);
+    return demo.companyId;
+  }
+
+  private async refresh(): Promise<DemoCompany> {
     const saved: string[] = [];
     const saveFile = async (companyId: string, content: Buffer) => {
       const key = await this.storage.save(companyId, content);
@@ -51,7 +60,7 @@ export class DemoResetService implements OnApplicationBootstrap {
       return key;
     };
     try {
-      const { companyId, replacedFiles } = await this.prisma.$transaction(
+      const { demo, replacedFiles } = await this.prisma.$transaction(
         async (tx) => {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_KEY})`;
           const demo = (await findDemoCompany(tx, this.demo.domain)) ?? (await this.create(tx));
@@ -61,17 +70,28 @@ export class DemoResetService implements OnApplicationBootstrap {
           await forgetVisits(tx, demo, now);
           await ensureHolidaysAhead(tx, demo.companyId, now);
           const refreshed = await refreshDemo(tx, demo, { now, language: 'ar', saveFile });
-          return { companyId: demo.companyId, replacedFiles: refreshed.replacedFiles };
+          return { demo, replacedFiles: refreshed.replacedFiles };
         },
         { timeout: TIMEOUT_MILLISECONDS, maxWait: TIMEOUT_MILLISECONDS },
       );
       for (const key of replacedFiles) await this.storage.remove(key);
-      return companyId;
+      return demo;
     } catch (error) {
       // Nothing was saved in the database, so the new files belong to nobody.
       for (const key of saved) await this.storage.remove(key);
       throw error;
     }
+  }
+
+  /** Beside the reset, under its lock: approved months stay, and a month that ended since gets its own. */
+  private async payroll(demo: DemoCompany): Promise<void> {
+    await this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_KEY})`;
+        await ensureDemoPayroll(demo, { tenant: this.tenant, clock: this.clock });
+      },
+      { timeout: TIMEOUT_MILLISECONDS, maxWait: TIMEOUT_MILLISECONDS },
+    );
   }
 
   /** With a password nobody knows: the way in is the demo sign-in. */

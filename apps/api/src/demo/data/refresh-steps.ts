@@ -89,7 +89,7 @@ async function resetUsedDays(tx: Transaction, demo: DemoCompany, year: number): 
   }
 }
 
-/** Attendance reaches back 90 days and counts only from the day the company and each person were added. */
+/** Attendance reaches back 95 days and counts only from the day the company and each person were added. */
 async function ensureOldEnough(
   tx: Transaction,
   { companyId, userIds }: DemoCompany,

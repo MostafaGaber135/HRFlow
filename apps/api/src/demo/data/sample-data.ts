@@ -13,7 +13,7 @@ export type { Bilingual };
 export const DEMO_TODAY = '2026-12-14';
 export const DEMO_CLOCK_START = '08:52';
 export const DEMO_YEAR = 2026;
-export const ATTENDANCE_HISTORY_DAYS = 90;
+export const ATTENDANCE_HISTORY_DAYS = 95;
 export const NEXT_REQUEST_NUMBER = 1056;
 export const EMAIL_DOMAIN = 'nile-tech.example';
 

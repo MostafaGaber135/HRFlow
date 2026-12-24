@@ -1,4 +1,4 @@
-// Seeds 90 days of attendance per active employee, approved-leave days, and the last day as the demo morning.
+// Seeds 95 days (two whole months and the current one) of attendance per active employee, approved-leave days, and the last day as the demo morning.
 // Times are Cairo wall-clock values converted to UTC instants, the same way the live check-in will store them.
 import {
   DEFAULT_TIME_ZONE,

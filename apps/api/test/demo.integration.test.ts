@@ -8,6 +8,7 @@ import {
   type DemoRole,
   type LeaveRequestDetail,
   type LeaveRequestList,
+  type PayrollRunList,
   type PendingApprovals,
   type Session,
 } from '@hrflow/shared';
@@ -395,4 +396,78 @@ describe('9d-C6 the hourly reset', () => {
       LEAVE_REQUESTS.length,
     );
   }, 60_000);
+
+  describe('and payroll', () => {
+    const now = () => testApp.app.get(Clock).now();
+    const month = (back: number) =>
+      new Date(Date.UTC(now().getUTCFullYear(), now().getUTCMonth() - back, 1))
+        .toISOString()
+        .slice(0, 7);
+    /** Everything about the demo's payroll, as stored. */
+    const stored = async () => {
+      const where = { companyId: demoId };
+      const { prisma } = testApp;
+      return {
+        runs: await prisma.payrollRun.findMany({ where, orderBy: { month: 'asc' } }),
+        payslips: await prisma.payslip.findMany({ where, orderBy: { id: 'asc' } }),
+        lines: await prisma.payslipLine.findMany({
+          where,
+          orderBy: [{ payslipId: 'asc' }, { position: 'asc' }],
+        }),
+        salaries: await prisma.employeeSalary.findMany({ where, orderBy: { id: 'asc' } }),
+      };
+    };
+
+    it('two resets in a row leave the two approved months exactly as they were', async () => {
+      const before = await stored();
+      expect(before.runs.map((run) => [run.month, run.status])).toEqual([
+        [month(2), 'approved'],
+        [month(1), 'approved'],
+      ]);
+      expect(before.payslips.length).toBeGreaterThan(20);
+      await reset();
+      await reset();
+      expect(await stored()).toEqual(before);
+    }, 60_000);
+
+    it('a new month adds one approved run and touches no older one', async () => {
+      const before = await stored();
+      const today = now();
+      const later = new Date(today);
+      later.setUTCDate(later.getUTCDate() + 35);
+      vi.spyOn(testApp.app.get(Clock), 'now').mockReturnValue(later);
+      try {
+        await reset();
+        const after = await stored();
+        expect(after.runs).toHaveLength(3);
+        expect(after.runs.slice(0, 2)).toEqual(before.runs);
+        const old = new Set(before.payslips.map(({ id }) => id));
+        expect(after.payslips.filter(({ id }) => old.has(id))).toEqual(before.payslips);
+        expect(after.salaries).toEqual(before.salaries);
+        expect(after.runs[2]).toMatchObject({ month: month(1), status: 'approved' });
+      } finally {
+        vi.spyOn(testApp.app.get(Clock), 'now').mockReturnValue(today);
+        await reset();
+      }
+    }, 90_000);
+
+    it('is there to read, by the owner only, and nothing in it can be changed', async () => {
+      const { auth } = await visit('owner');
+      const list = await testApp.http.get('/api/payroll/runs').set(auth).expect(200);
+      const [run] = (list.body as PayrollRunList).runs;
+      if (!run) throw new Error('No run');
+      await testApp.http.get(`/api/payroll/runs/${run.id}`).set(auth).expect(200);
+      const refused = await testApp.http
+        .post('/api/payroll/runs')
+        .set(auth)
+        .send({ month: month(0) });
+      expect(refused.status).toBe(403);
+      for (const role of ['manager', 'employee'] as const) {
+        const visitor = await visit(role);
+        await testApp.http.get('/api/payroll/runs').set(visitor.auth).expect(403);
+        const mine = await testApp.http.get('/api/me/payslips').set(visitor.auth).expect(200);
+        expect((mine.body as unknown[]).length).toBeGreaterThan(1);
+      }
+    });
+  });
 });
