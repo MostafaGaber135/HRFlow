@@ -2,7 +2,7 @@
 // Starts the Vite dev server itself, which also serves the design references under /__design/.
 import { defineConfig, devices } from '@playwright/test';
 
-const DEV_SERVER_URL = 'http://localhost:5173';
+const DEV_SERVER_URL = `http://localhost:${process.env.DEV_SERVER_PORT ?? '5173'}`;
 const COMPONENT_VIEWPORT = { width: 1280, height: 800 };
 /** docs/design/screens/png are 2880x1800: a 1440x900 viewport at device scale 2. */
 const SCREEN_VIEWPORT = { width: 1440, height: 900 };

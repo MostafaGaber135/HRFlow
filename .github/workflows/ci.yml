@@ -1,11 +1,12 @@
-# CI: secret scan, lint + format + typecheck + tests (against real Postgres/Redis), and dependency audit.
-# Runs on every push and pull request; a failing job blocks the merge.
+# CI: secret scan of the whole history, lint, format, types, tests and build against a temporary PostgreSQL and Redis,
+# browser checks, and a dependency audit. The services live as long as their job. A failing job blocks the merge.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,12 +15,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Made-up values for databases that exist for a few minutes; none of them is used anywhere else.
 env:
   NODE_VERSION: '24'
   NODE_ENV: test
   DATABASE_URL: postgresql://hrflow:hrflow_ci_password@localhost:5432/hrflow?schema=public
   REDIS_URL: redis://localhost:6379
-  SMTP_URL: smtp://localhost:1025
   JWT_ACCESS_SECRET: ci-only-access-secret-not-used-anywhere-else-0001
   CORS_ALLOWED_ORIGINS: http://localhost:5173
   UPLOAD_DIR: ./uploads
@@ -28,17 +29,18 @@ env:
 jobs:
   secret-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Gitleaks, on every commit
+        run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:latest git /repo --redact --no-banner
 
   quality:
     runs-on: ubuntu-latest
-    services:
+    timeout-minutes: 30
+    services: &services
       postgres:
         image: postgres:17-alpine
         env:
@@ -79,18 +81,33 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
-      - name: Install Chromium for visual regression
+
+  browser:
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services: *services
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium and WebKit
         run: pnpm --filter @hrflow/web exec playwright install --with-deps chromium webkit
-      - name: Visual regression (components, elements and screens vs the design)
-        run: pnpm --filter @hrflow/web test:visual
-      - name: Auth pages fit every supported viewport with no scrolling
-        run: pnpm --filter @hrflow/web test:layout
-      - name: Signed-in flows (permission gating, roles matrix)
+      - name: Signed-in flows (permissions, leave, payroll and the rest)
         run: pnpm --filter @hrflow/web test:flows
+      - name: Layout at every supported size
+        run: pnpm --filter @hrflow/web test:layout
       - name: Accessibility (axe, every screen, both languages and themes)
         run: pnpm --filter @hrflow/web test:a11y
       - name: End to end (production build, real API, mail through Mailpit)
         run: pnpm test:e2e
+      - name: Visual regression (components, elements and screens vs the design)
+        run: pnpm --filter @hrflow/web test:visual
       - name: Upload visual diffs
         if: always()
         uses: actions/upload-artifact@v4
@@ -101,6 +118,7 @@ jobs:
 
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
