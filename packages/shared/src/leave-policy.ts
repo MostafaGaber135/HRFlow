@@ -7,6 +7,7 @@ import { LEGAL_BASELINE, meetsLegalMinimum, type LegalRule } from './legal-basel
 export const BELOW_LEGAL_MINIMUM = 'below_legal_minimum';
 /** Upper bound for any day count a form accepts, to catch typing slips. */
 export const MAX_POLICY_DAYS = 120;
+export const MAX_NOTICE_DAYS = 30;
 const MONTHS_PER_YEAR = 12;
 const MAX_POLICY_MONTHS = 12;
 const MAX_POLICY_TIMES = 10;
@@ -67,6 +68,12 @@ export const leavePolicySchema = z.object({
     months: legal(maternity.months, MAX_POLICY_MONTHS),
     maxTimes: legal(maternity.maxTimes, MAX_POLICY_TIMES),
   }),
+  /** The company's own notice periods in calendar days (leave-notice.ts). They are not rules of the law. */
+  notice: z.object({
+    annualDaysBefore: z.number().int().min(0).max(MAX_NOTICE_DAYS),
+    casualDaysBefore: z.number().int().min(0).max(MAX_NOTICE_DAYS),
+    sickDaysAfter: z.number().int().min(0).max(MAX_NOTICE_DAYS),
+  }),
 });
 export type LeavePolicy = z.infer<typeof leavePolicySchema>;
 
@@ -90,6 +97,7 @@ export const DEFAULT_LEAVE_POLICY: LeavePolicy = {
   childbirth: { maxTimes: childbirth.maxTimes.value },
   hajj: { calendarDays: hajj.calendarDays.value },
   maternity: { months: maternity.months.value, maxTimes: maternity.maxTimes.value },
+  notice: { annualDaysBefore: 7, casualDaysBefore: 0, sickDaysAfter: 2 },
 };
 
 function numberAt(source: unknown, path: string[]): number | undefined {

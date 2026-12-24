@@ -9,6 +9,7 @@ export const PERMISSION_GROUPS = [
   { group: 'pp', keys: ['pp.view', 'pp.edit', 'pp.roles', 'pp.sens'] },
   { group: 'rp', keys: ['rp.view', 'rp.export'] },
   { group: 'co', keys: ['co.set', 'audit.view'] },
+  { group: 'pay', keys: ['payroll.view', 'payroll.manage'] },
 ] as const;
 
 export type PermissionGroup = (typeof PERMISSION_GROUPS)[number]['group'];
@@ -30,16 +31,39 @@ export const PERMISSION_KEYS = [
   'rp.export',
   'co.set',
   'audit.view',
+  /** Salaries and payroll: the owner's, who may open them to the Company Admin role and to nobody else. */
+  'payroll.view',
+  'payroll.manage',
 ] as const;
 
 export const permissionKeySchema = z.enum(PERMISSION_KEYS);
 export type PermissionKey = z.infer<typeof permissionKeySchema>;
 
+export const PAYROLL_PERMISSIONS = [
+  'payroll.view',
+  'payroll.manage',
+] as const satisfies readonly PermissionKey[];
+export const isPayrollPermission = (key: PermissionKey): boolean =>
+  (PAYROLL_PERMISSIONS as readonly PermissionKey[]).includes(key);
+
+/** What a person may really do: the owner always has payroll, and only the admin role can be given it. */
+export function effectivePermissions(
+  granted: Iterable<PermissionKey>,
+  { roleKey, isOwner }: { roleKey: string; isOwner: boolean },
+): Set<PermissionKey> {
+  const held = new Set(
+    [...granted].filter((key) => roleKey === 'admin' || !isPayrollPermission(key)),
+  );
+  if (isOwner) for (const key of PAYROLL_PERMISSIONS) held.add(key);
+  if (held.has('payroll.manage')) held.add('payroll.view');
+  return held;
+}
+
 /** Default matrix, copied from the prototype's roles screen. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   employee: ['att.self', 'lv.req'],
   manager: ['att.self', 'att.team', 'lv.req', 'lv.team', 'pp.view', 'rp.view', 'rp.export'],
-  admin: PERMISSION_KEYS,
+  admin: PERMISSION_KEYS.filter((key) => !isPayrollPermission(key)),
 };
 
 export function groupOfPermission(key: PermissionKey): PermissionGroup {

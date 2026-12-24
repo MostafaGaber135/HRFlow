@@ -69,6 +69,20 @@ export const API_ERROR_CODES = [
   /** The name is allowed, but the content is something else or damaged. */
   'ATTACHMENT_MISMATCH',
   'ATTACHMENT_REQUIRED',
+  /** This month already has a payroll run. */
+  'PAYROLL_RUN_EXISTS',
+  /** The date belongs to a month whose payroll is approved, or the run itself is. */
+  'PAYROLL_LOCKED',
+  /** Only a draft can be edited, and only a reviewed run approved. */
+  'PAYROLL_STATE_CHANGED',
+  /** Attendance, leave or salaries changed since the last calculation. */
+  'PAYROLL_OUTDATED',
+  /** Late requests nobody decided still need "deduct" or "don't deduct". */
+  'PAYROLL_UNDECIDED_DAYS',
+  /** The month is not over yet. */
+  'PAYROLL_MONTH_OPEN',
+  /** The run has warnings; approving it again with `confirm` goes ahead. */
+  'PAYROLL_CONFIRMATION',
   'PAYLOAD_TOO_LARGE',
   'INTERNAL',
 ] as const;

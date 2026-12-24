@@ -21,6 +21,14 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   'PasswordToken',
   'KnownDevice',
   'SignInAlert',
+  'EmployeeSalary',
+  'PayItem',
+  'PayrollRun',
+  'Payslip',
+  'PayslipLine',
+  'PayrollDayDecision',
+  'PayrollManualFields',
+  'PayrollAdjustment',
 ]);
 
 const COMPANY_MODEL = 'Company';
