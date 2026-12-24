@@ -8,7 +8,8 @@ import { pdfjsPlugin } from './pdfjs-plugin.ts';
 import { splashPlugin } from './splash-plugin.ts';
 import { securityHeaders } from './security-headers.ts';
 
-const DEV_SERVER_PORT = 5173;
+/** DEV_SERVER_PORT moves it, for a second working copy next to a running one. */
+const DEV_SERVER_PORT = Number(process.env.DEV_SERVER_PORT ?? 5173);
 /** Another API for the /api proxy, e.g. the end-to-end tests' own server. */
 const API_TARGET = process.env.API_PROXY_TARGET ?? 'http://localhost:3000';
 const DESIGN_ROOT = fileURLToPath(new URL('../../docs/design', import.meta.url));

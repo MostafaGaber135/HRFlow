@@ -5,4 +5,4 @@ useDefault = true
 [allowlist]
 description = "Placeholder values that are not secrets"
 paths = ['''\.env\.example$''']
-regexes = ['''ci-only-[a-z-]+-\d{4}''', '''CHANGE_ME_[a-z_]+''']
+regexes = ['''ci-only-[a-z-]+-\d{4}''', '''CHANGE_ME_[a-z_]+''', '''Integration-test-passw0rd''', '''The-other-passw0rd''']
