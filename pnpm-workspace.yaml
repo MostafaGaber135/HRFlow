@@ -12,10 +12,11 @@ allowBuilds:
   # Optional native speed-up of BullMQ's serializer; the JavaScript version is used instead.
   msgpackr-extract: false
 
-# Patched transitive versions for audit findings (effect via @prisma/config, minimatch via @nestjs/cli and write-excel-file).
+# Patched transitive versions for audit findings (effect via @prisma/config, mysql2 via prisma, minimatch via @nestjs/cli and write-excel-file).
 overrides:
   effect@<3.22.1: ^3.22.1
   minimatch@>=11.0.6 <11.0.10: ^11.0.10
+  mysql2@<3.25.0: ^3.25.0
   archiver-node>minimatch: ^11.0.10
   readdir-glob>minimatch: ^11.0.10
 
