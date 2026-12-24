@@ -77,6 +77,12 @@ describe('loadEnvironment', () => {
     expect(loadEnvironment(production).WEB_APP_URL).toBe(production.WEB_APP_URL);
   });
 
+  it('refuses the password of the sample accounts in production, without repeating it', () => {
+    const withSeed = { ...production, SEED_DEFAULT_PASSWORD: 'some-seed-password-9' };
+    expect(() => loadEnvironment(withSeed)).toThrow(/SEED_DEFAULT_PASSWORD/);
+    expect(() => loadEnvironment(withSeed)).not.toThrow(/some-seed-password-9/);
+  });
+
   it('refuses the sample secret and plain http addresses in production', () => {
     const sample = 'CHANGE_ME_access_secret_at_least_32_characters_long';
     expect(() => loadEnvironment({ ...production, JWT_ACCESS_SECRET: sample })).toThrow(/sample/);

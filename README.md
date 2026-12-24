@@ -188,4 +188,5 @@ and how.
 
 ## License
 
-Private. All rights reserved; see [LICENSE](LICENSE).
+The code is public for review only: read it, but do not use, copy or deploy it. All rights reserved; see
+[LICENSE](LICENSE).
