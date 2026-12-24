@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { config as loadDotenv } from 'dotenv';
 import { Redis } from 'ioredis';
 import pg from 'pg';
@@ -14,6 +15,8 @@ const IS_DEMO = process.env.E2E_DEMO === 'true';
 const DATABASE_NAME = IS_DEMO ? 'hrflow_e2e_demo' : 'hrflow_e2e';
 const REDIS_INDEX = IS_DEMO ? '/14' : '/15';
 const KEY_PATTERN = 'hrflow:*';
+const START_TIMEOUT_MS = 170_000;
+const START_POLL_MS = 250;
 
 function required(name: string): string {
   const value = process.env[name];
@@ -71,6 +74,17 @@ async function offerReset(port: number): Promise<void> {
   }).listen(port, 'localhost');
 }
 
+/** main.js starts the server without waiting for it. Its settings are read, and its data is there, once it answers. */
+async function untilItAnswers(port: number): Promise<void> {
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const answer = await fetch(`http://localhost:${String(port)}/api/health`).catch(() => null);
+    if (answer?.ok) return;
+    await setTimeout(START_POLL_MS);
+  }
+  throw new Error('The server did not start in time.');
+}
+
 async function main(): Promise<void> {
   loadDotenv({ path: ['.env', '../../.env'], quiet: true });
   if (process.env.NODE_ENV === 'production') throw new Error('Not for production.');
@@ -100,7 +114,10 @@ async function main(): Promise<void> {
     run('tsx', 'prisma/refresh-demo.ts');
   }
   await import('../src/main.js');
-  if (IS_DEMO) await offerReset(Number(required('API_PORT')) + 1);
+  if (!IS_DEMO) return;
+  const port = Number(required('API_PORT'));
+  await untilItAnswers(port);
+  await offerReset(port + 1);
 }
 
 main().catch((error: unknown) => {
