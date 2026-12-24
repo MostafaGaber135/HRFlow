@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useShownNames } from '@/features/demo/use-shown-names';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
@@ -222,6 +223,7 @@ function EditHoliday({ holiday, onDone }: { holiday: Holiday; onDone: () => void
 
 function HolidayText({ holiday }: { holiday: Holiday }) {
   const { locale } = useLocale();
+  const shown = useShownNames();
   return (
     <>
       <span className="grid w-28 flex-none text-body-sm tabular-nums max-phone:w-22">
@@ -230,9 +232,11 @@ function HolidayText({ holiday }: { holiday: Holiday }) {
       </span>
       <span className="grid min-w-0 flex-1">
         <b className="truncate text-ui font-medium">{holiday.name[locale]}</b>
-        <small className="truncate text-caption text-ink-muted">
-          {locale === 'ar' ? holiday.name.en : holiday.name.ar}
-        </small>
+        {shown.both ? (
+          <small className="truncate text-caption text-ink-muted">
+            {locale === 'ar' ? holiday.name.en : holiday.name.ar}
+          </small>
+        ) : null}
       </span>
     </>
   );

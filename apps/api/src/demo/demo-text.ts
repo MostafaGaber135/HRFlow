@@ -1,7 +1,8 @@
-// The free text of the demo: what the server writes instead of a visitor's words, and every sample reason and comment
-// in both languages, so the answers can follow the language on the visitor's screen.
+// The free text of the demo: what the server writes instead of a visitor's words, and every sample text that
+// is stored in one language only (reasons, comments, job titles, the allowance, the file's name) in both, so the answers can follow the language on the visitor's screen.
 import type { Bilingual, Locale } from '@hrflow/shared';
-import { LEAVE_REQUESTS } from './data/sample-data.js';
+import { TRANSPORT } from './data/payroll-data.js';
+import { EMPLOYEES, LEAVE_REQUESTS, SAMPLE_FILE_NAME } from './data/sample-data.js';
 
 /** Stands in for a leave reason or a rejection's comment: strangers' words are never kept or shown. */
 export const DEMO_TEXT: Bilingual = { ar: 'طلب تجريبي', en: 'Demo request' };
@@ -9,6 +10,9 @@ export const DEMO_TEXT: Bilingual = { ar: 'طلب تجريبي', en: 'Demo reque
 const TEXTS = new Map<string, Bilingual>(
   [
     DEMO_TEXT,
+    TRANSPORT,
+    SAMPLE_FILE_NAME,
+    ...EMPLOYEES.map((person) => person.jobTitle),
     ...LEAVE_REQUESTS.flatMap((request) => [
       request.reason,
       ...request.comments.map((comment) => comment.text),

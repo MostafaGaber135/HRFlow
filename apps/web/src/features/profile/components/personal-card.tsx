@@ -7,6 +7,7 @@ import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { useShownNames } from '@/features/demo/use-shown-names';
 import { RequiredLegend } from '@/components/ui/required-legend';
 import { PhoneField } from '@/components/ui/phone-field';
 import { notify } from '@/components/ui/toast';
@@ -47,19 +48,24 @@ type PersonalForm = ReturnType<typeof usePersonalForm>;
 function PersonalFields({ form, messages }: Pick<PersonalForm, 'form' | 'messages'>) {
   const { t } = useTranslation(['employees', 'common']);
   const { errors } = form.formState;
+  const shown = useShownNames();
   return (
     <div className="grid grid-cols-2 gap-4 max-phone:grid-cols-1">
-      <Field
-        label={t('nameAr')}
-        required
-        help={needsArabicHint(form.watch('nameAr')) ? t('common:arabicNameHint') : undefined}
-        error={fieldMessage(errors.nameAr, messages.nameAr)}
-      >
-        {(control) => <Input {...control} {...form.register('nameAr')} dir="rtl" />}
-      </Field>
-      <Field label={t('nameEn')} required error={fieldMessage(errors.nameEn, messages.nameEn)}>
-        {(control) => <Input {...control} {...form.register('nameEn')} dir="ltr" />}
-      </Field>
+      {shown.ar ? (
+        <Field
+          label={t('nameAr')}
+          required
+          help={needsArabicHint(form.watch('nameAr')) ? t('common:arabicNameHint') : undefined}
+          error={fieldMessage(errors.nameAr, messages.nameAr)}
+        >
+          {(control) => <Input {...control} {...form.register('nameAr')} dir="rtl" />}
+        </Field>
+      ) : null}
+      {shown.en ? (
+        <Field label={t('nameEn')} required error={fieldMessage(errors.nameEn, messages.nameEn)}>
+          {(control) => <Input {...control} {...form.register('nameEn')} dir="ltr" />}
+        </Field>
+      ) : null}
       <PhoneField control={form.control} name="phone" label={t('mobile')} />
     </div>
   );

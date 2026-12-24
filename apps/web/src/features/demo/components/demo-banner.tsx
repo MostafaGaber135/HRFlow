@@ -17,7 +17,8 @@ function useContentInLanguage() {
   useEffect(() => {
     if (answered.current === locale) return;
     answered.current = locale;
-    void queryClient.invalidateQueries();
+    // An answer still on its way was asked for in the other language, and a first load would not be asked for again.
+    void queryClient.cancelQueries().then(() => queryClient.invalidateQueries());
   }, [locale, queryClient]);
 }
 

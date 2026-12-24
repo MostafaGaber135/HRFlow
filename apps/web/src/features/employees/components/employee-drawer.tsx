@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/checkbox';
 import { Drawer } from '@/components/ui/drawer';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { useShownNames } from '@/features/demo/use-shown-names';
 import { RequiredLegend } from '@/components/ui/required-legend';
 import { PhoneField } from '@/components/ui/phone-field';
 import { Combobox } from '@/components/ui/combobox';
@@ -202,28 +203,41 @@ type Lockable<Props> = Props & { locked: string | undefined };
 
 function NameFields({ form, messages, errors }: FieldGroupProps) {
   const { t } = useTranslation(['employees', 'common']);
+  const shown = useShownNames();
+  /** In the English demo the Arabic name, which is required, has no field of its own. */
+  const nameEn = form.register('nameEn', {
+    onChange: (event: { target: { value: string } }) => {
+      if (!shown.ar) form.setValue('nameAr', event.target.value);
+    },
+  });
   return (
     <>
-      <Field
-        label={t('nameAr')}
-        required
-        help={needsArabicHint(form.watch('nameAr')) ? t('common:arabicNameHint') : undefined}
-        error={fieldMessage(errors.nameAr, messages.nameAr)}
-      >
-        {(control) => (
-          <Input {...control} {...form.register('nameAr')} placeholder={t('nameArPlaceholder')} />
-        )}
-      </Field>
-      <Field label={t('nameEn')} error={fieldMessage(errors.nameEn, messages.nameEn)}>
-        {(control) => (
-          <Input
-            {...control}
-            {...form.register('nameEn')}
-            dir="ltr"
-            placeholder={t('nameEnPlaceholder')}
-          />
-        )}
-      </Field>
+      {shown.ar ? (
+        <Field
+          label={t('nameAr')}
+          required
+          help={needsArabicHint(form.watch('nameAr')) ? t('common:arabicNameHint') : undefined}
+          error={fieldMessage(errors.nameAr, messages.nameAr)}
+        >
+          {(control) => (
+            <Input {...control} {...form.register('nameAr')} placeholder={t('nameArPlaceholder')} />
+          )}
+        </Field>
+      ) : null}
+      {shown.en ? (
+        <Field
+          label={t('nameEn')}
+          required={!shown.ar}
+          error={
+            fieldMessage(errors.nameEn, messages.nameEn) ??
+            (shown.ar ? undefined : fieldMessage(errors.nameAr, messages.nameAr))
+          }
+        >
+          {(control) => (
+            <Input {...control} {...nameEn} dir="ltr" placeholder={t('nameEnPlaceholder')} />
+          )}
+        </Field>
+      ) : null}
     </>
   );
 }

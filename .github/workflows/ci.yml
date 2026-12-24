@@ -106,6 +106,8 @@ jobs:
         run: pnpm --filter @hrflow/web test:a11y
       - name: End to end (production build, real API, mail through Mailpit)
         run: pnpm test:e2e
+      - name: The public demo in one language at a time (real API and web build)
+        run: pnpm test:demo
       - name: Visual regression (components, elements and screens vs the design)
         run: pnpm --filter @hrflow/web test:visual
       - name: Upload visual diffs

@@ -56,7 +56,8 @@ export const ar = {
     required: 'حقل مطلوب',
     requiredPlaceholder: '{{label}} *',
     date: {
-      placeholder: 'DD/MM/YYYY',
+      // Left-to-right marks: the parts stand in the order the digits are typed.
+      placeholder: 'يوم\u200e/\u200eشهر\u200e/\u200eسنة',
       open: 'فتح التقويم: {{label}}',
       chooseMonth: 'الشهر',
       chooseYear: 'السنة',
@@ -1139,6 +1140,13 @@ export const ar = {
     numberRange: 'أدخل رقمًا صحيحًا من 0 إلى {{max}}',
     office: 'موقع المكتب ونطاق التسجيل',
     mapLabel: 'خريطة موقع المكتب مع نطاق التسجيل',
+    map: {
+      zoomIn: 'تكبير',
+      zoomOut: 'تصغير',
+      meters: 'م',
+      kilometers: 'كم',
+      credit: '&copy; مساهمو OpenStreetMap',
+    },
     officeRestricted: 'تسجيل الحضور بالقرب من المكتب فقط',
     officeRestrictedOn: 'يسجّل الموظفون حضورهم داخل الدائرة على الخريطة فقط',
     officeRestrictedOff: 'يسجّل الموظفون حضورهم من أي مكان، ولا يقرأ HRFlow موقعهم',

@@ -13,7 +13,7 @@ import { PayrollRunsService } from '../../payroll/payroll-runs.service.js';
 import { runWithRequestContext } from '../../tenancy/request-context.js';
 import type { TenantClient, TenantPrismaService } from '../../tenancy/tenant-prisma.service.js';
 import type { DemoCompany } from './demo-company.js';
-import { SAMPLE_SALARIES, TRANSPORT_NAME } from './payroll-data.js';
+import { SAMPLE_SALARIES, TRANSPORT } from './payroll-data.js';
 
 const OWNER_KEY = 'e8';
 const FINISHED_MONTHS = [-2, -1];
@@ -54,7 +54,7 @@ async function addSalaries(db: TenantClient, { companyId, userIds }: DemoCompany
                   userId,
                   startsOn,
                   kind: 'allowance' as const,
-                  name: TRANSPORT_NAME,
+                  name: TRANSPORT.ar,
                 },
                 amountPiasters: transportPounds * PIASTERS_PER_POUND,
               },

@@ -154,6 +154,19 @@ export async function createUsers(tx: Transaction, references: UserReferences): 
   return ids;
 }
 
+/** Only where there is none, so a title somebody edited stays. */
+export async function writeJobTitles(
+  tx: Transaction,
+  userIds: IdMap,
+  language: ContentLanguage,
+): Promise<void> {
+  for (const { key, jobTitle } of EMPLOYEES)
+    await tx.user.updateMany({
+      where: { id: requireId(userIds, key), jobTitle: null },
+      data: { jobTitle: pick(jobTitle, language) },
+    });
+}
+
 async function linkManagers(tx: Transaction, userIds: IdMap): Promise<void> {
   for (const employee of EMPLOYEES.filter((entry) => entry.managerKey)) {
     await tx.user.update({
@@ -196,12 +209,15 @@ interface RequestReferences {
   saveFile: SaveFile;
 }
 
-const nameOf = (key: string) => EMPLOYEES.find((person) => person.key === key)?.name.en ?? key;
+const nameOf = (key: string) =>
+  EMPLOYEES.find((person) => person.key === key)?.name ?? { ar: key, en: key };
 
-async function attachmentOf(request: SampleRequest, { companyId, saveFile }: RequestReferences) {
+async function attachmentOf(request: SampleRequest, references: RequestReferences) {
+  const { companyId, saveFile } = references;
   if (!request.attachmentName) return {};
   const content = await sampleMedicalReport({
-    employeeName: nameOf(request.employeeKey),
+    name: nameOf(request.employeeKey),
+    language: references.language,
     requestCode: request.code,
     from: request.from,
     to: request.to,

@@ -12,7 +12,7 @@ import { createDemoCompany, findDemoCompany, type DemoCompany } from './data/dem
 import { ensureHolidaysAhead, forgetVisits } from './data/visit-steps.js';
 import { ensureDemoPayroll } from './data/payroll-step.js';
 import { refreshDemo } from './data/refresh-steps.js';
-import type { Transaction } from './data/seed-steps.js';
+import { writeJobTitles, type Transaction } from './data/seed-steps.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { DemoPolicy } from './demo-policy.js';
 
@@ -68,6 +68,7 @@ export class DemoResetService implements OnApplicationBootstrap {
           await tx.$executeRaw`SELECT 1 FROM "Company" WHERE "id" = ${demo.companyId}::uuid FOR UPDATE`;
           const now = this.clock.now();
           await forgetVisits(tx, demo, now);
+          await writeJobTitles(tx, demo.userIds, 'ar');
           await ensureHolidaysAhead(tx, demo.companyId, now);
           const refreshed = await refreshDemo(tx, demo, { now, language: 'ar', saveFile });
           return { demo, replacedFiles: refreshed.replacedFiles };

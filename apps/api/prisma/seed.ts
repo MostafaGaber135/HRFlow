@@ -32,7 +32,10 @@ async function seedTenant(
 ): Promise<{ attendanceRows: number; replacedFiles: string[] }> {
   await seedPermissionCatalogue(tx);
   const replacedFiles = await removeDemoCompany(tx);
-  const { companyId, userIds, leaveTypeIds } = await createDemoCompany(tx, { passwordHash });
+  const { companyId, userIds, leaveTypeIds } = await createDemoCompany(tx, {
+    passwordHash,
+    language,
+  });
   await createLeaveRequests(tx, {
     companyId,
     userIds,

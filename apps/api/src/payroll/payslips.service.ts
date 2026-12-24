@@ -6,6 +6,8 @@ import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
 import { RateLimiter, type RateRule } from '../security/rate-limiter.js';
+import { inLanguage } from '../demo/demo-text.js';
+import { isDemoRequest } from '../tenancy/request-context.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { auditPayroll } from './payroll-audit.js';
 import { writePayrollExcel } from './payroll-excel.js';
@@ -63,7 +65,8 @@ export class PayslipsService {
 
   async pdf(actor: AuthenticatedUser, id: string, locale: Locale): Promise<PayrollFile> {
     await this.limit(actor);
-    const payslip = await this.read(actor, id);
+    const stored = await this.read(actor, id);
+    const payslip = isDemoRequest() ? (inLanguage(stored, locale) as Payslip) : stored;
     const { employeeNumber } = payslip.snapshot;
     return {
       name: `payslip-${payslip.month}-${employeeNumber}.pdf`,

@@ -9,6 +9,7 @@ import { DateInput } from '@/components/ui/date-input';
 import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
+import { useShownNames } from '@/features/demo/use-shown-names';
 import { RequiredLegend } from '@/components/ui/required-legend';
 import { Select } from '@/components/ui/select';
 import { useUnsavedChanges } from '@/features/unsaved-changes/use-unsaved-changes';
@@ -123,27 +124,36 @@ function TextField({ label, value, dir, required, help, error, onChange }: TextF
 
 function NameFields({ draft, problem, set }: PartProps) {
   const { t } = useTranslation('settings');
+  const shown = useShownNames();
+  const nameProblem = problem === 'nameAr' ? t('holidays.errors.nameAr') : undefined;
   return (
     <>
-      <TextField
-        label={t('holidays.nameAr')}
-        required
-        dir="rtl"
-        value={draft.nameAr}
-        error={problem === 'nameAr' ? t('holidays.errors.nameAr') : undefined}
-        onChange={(nameAr) => {
-          set({ nameAr });
-        }}
-      />
-      <TextField
-        label={t('holidays.nameEn')}
-        dir="ltr"
-        value={draft.nameEn}
-        help={t('holidays.nameEnHelp')}
-        onChange={(nameEn) => {
-          set({ nameEn });
-        }}
-      />
+      {shown.ar ? (
+        <TextField
+          label={t('holidays.nameAr')}
+          required
+          dir="rtl"
+          value={draft.nameAr}
+          error={nameProblem}
+          onChange={(nameAr) => {
+            set({ nameAr });
+          }}
+        />
+      ) : null}
+      {shown.en ? (
+        <TextField
+          label={t('holidays.nameEn')}
+          required={!shown.ar}
+          dir="ltr"
+          value={draft.nameEn}
+          help={shown.ar ? t('holidays.nameEnHelp') : undefined}
+          error={shown.ar ? undefined : nameProblem}
+          onChange={(nameEn) => {
+            // In the English demo the required Arabic name has no field of its own.
+            set(shown.ar ? { nameEn } : { nameEn, nameAr: nameEn });
+          }}
+        />
+      ) : null}
     </>
   );
 }
