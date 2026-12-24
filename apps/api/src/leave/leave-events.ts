@@ -42,7 +42,14 @@ export async function recordLeaveEvents(
 interface LeaveNotification {
   recipientIds: readonly string[];
   messageKey:
-    'leave.submitted' | 'leave.approved' | 'leave.rejected' | 'leave.commented' | 'leave.withdrawn';
+    | 'leave.submitted'
+    | 'leave.approved'
+    | 'leave.rejected'
+    | 'leave.commented'
+    | 'leave.withdrawn'
+    | 'leave.reminderWaiting'
+    | 'leave.reminderStarting'
+    | 'leave.startedUndecided';
   params: Record<string, string>;
   tone: NotificationTone;
   requestId: string;
@@ -56,6 +63,14 @@ export async function notifyAboutLeave(
 ): Promise<MailTask[]> {
   return notify(tx, { ...notification, entity: { type: LEAVE_ENTITY, id: requestId } });
 }
+
+/** Every notice that asks somebody to decide a request; all are old news once it was decided or withdrawn. */
+export const REVIEW_NOTICES = [
+  'leave.submitted',
+  'leave.reminderWaiting',
+  'leave.reminderStarting',
+  'leave.startedUndecided',
+] as const satisfies readonly LeaveNotification['messageKey'][];
 
 interface SeenNotices {
   requestId: string;

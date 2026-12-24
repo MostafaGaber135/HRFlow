@@ -2,9 +2,12 @@
 // person's row; days and balances are worked out here and never taken from the browser.
 import { Injectable } from '@nestjs/common';
 import {
+  isLateNotice,
+  isoDateInTimeZone,
   leaveTypeKeySchema,
   MIN_LEAVE_REASON_LENGTH,
   totalDays,
+  type IsoDate,
   type LeaveDraftInput,
   type LeaveRequestInput,
   type LeaveTypeKey,
@@ -28,6 +31,7 @@ import {
   fileAllowed,
   lockPerson,
 } from './leave-checks.js';
+import { loadLeaveSetup } from './leave-account.js';
 import { loadApproverRoute } from './leave-approver.js';
 import { saveLeaveDays } from './leave-days.js';
 import { findOwnDraft } from './leave-drafts.js';
@@ -129,7 +133,7 @@ export class LeaveSubmissionService {
       await checkOverlap(tx, actor.id, period);
       checkDocument(type, draft.attachmentStorageKey !== null);
       await saveLeaveDays(tx, id, parts);
-      return this.send(tx, actor, { id, code: draft.code, type }, now);
+      return this.send(tx, actor, { id, code: draft.code, type, from: period.from }, now);
     });
     await this.mails.addQuietly(mails);
   }
@@ -159,7 +163,7 @@ export class LeaveSubmissionService {
     });
     await saveLeaveDays(tx, id, checked.parts);
     await recordLeaveEvents(tx, actor.id, id, now, [CREATED]);
-    const request = { id, code, type: input.type };
+    const request = { id, code, type: input.type, from: input.from };
     return { id, mails: input.intent === 'submit' ? await this.send(tx, actor, request, now) : [] };
   }
 
@@ -187,7 +191,7 @@ export class LeaveSubmissionService {
     });
     await saveLeaveDays(tx, id, checked.parts);
     await recordLeaveEvents(tx, actor.id, id, now, [EDITED]);
-    const request = { id, code: draft.code, type: input.type };
+    const request = { id, code: draft.code, type: input.type, from: input.from };
     return {
       mails: input.intent === 'submit' ? await this.send(tx, actor, request, now) : [],
       unused: keeps ? null : draft.attachmentStorageKey,
@@ -245,18 +249,28 @@ export class LeaveSubmissionService {
     };
   }
 
+  /** Against the company's notice period today; a later change of the setting does not make it late. */
+  private async isLate(tx: TenantTransaction, type: LeaveTypeKey, from: IsoDate, now: Date) {
+    const { policy, timeZone } = await loadLeaveSetup(tx);
+    return isLateNotice(type, from, isoDateInTimeZone(now, timeZone), policy);
+  }
+
   /** Draft to pending: tells whoever decides it, or approves it here when nobody else can. */
   private async send(
     tx: TenantTransaction,
     actor: AuthenticatedUser,
-    { id, code, type }: { id: string; code: string; type: LeaveTypeKey },
+    { id, code, type, from }: { id: string; code: string; type: LeaveTypeKey; from: IsoDate },
     /** The entries written before this one in the same action come first in the history. */
     now: Date,
   ): Promise<MailTask[]> {
     const at = new Date(now.getTime() + 1);
     await tx.leaveRequest.updateMany({
       where: { id, status: 'draft' },
-      data: { status: 'pending', submittedAt: now },
+      data: {
+        status: 'pending',
+        submittedAt: now,
+        lateNotice: await this.isLate(tx, type, from, now),
+      },
     });
     await recordLeaveEvents(tx, actor.id, id, at, [SUBMITTED]);
     const { ids } = await loadApproverRoute(tx, actor.id);

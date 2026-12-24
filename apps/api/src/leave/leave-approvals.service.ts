@@ -25,6 +25,7 @@ import {
   markNoticesRead,
   notifyAboutLeave,
   recordLeaveEvents,
+  REVIEW_NOTICES,
   type LeaveEventEntry,
 } from './leave-events.js';
 import { APPROVAL_SELECT, toApproval, type ApprovalRow } from './leave-mapper.js';
@@ -128,7 +129,7 @@ export class LeaveApprovalsService {
       }
       await this.record(tx, actor, id, decision, now);
       // Handled: the other reviewers' "waiting for review" notice is no longer news.
-      await markNoticesRead(tx, { requestId: id, at: now, messageKeys: ['leave.submitted'] });
+      await markNoticesRead(tx, { requestId: id, at: now, messageKeys: REVIEW_NOTICES });
       return notifyAboutLeave(tx, {
         recipientIds: [userId],
         messageKey: approved ? 'leave.approved' : 'leave.rejected',

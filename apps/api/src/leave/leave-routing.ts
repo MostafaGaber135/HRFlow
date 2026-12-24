@@ -79,7 +79,11 @@ async function moveRequest(
 ): Promise<MailTask[]> {
   const was = new Set(before?.ids);
   const is = new Set(after?.ids);
-  const messageKeys = ['leave.submitted'] as const;
+  const messageKeys = [
+    'leave.submitted',
+    'leave.reminderWaiting',
+    'leave.reminderStarting',
+  ] as const;
   for (const recipientId of [...was].filter((id) => !is.has(id)))
     await markNoticesRead(tx, { requestId: request.id, at: now, recipientId, messageKeys });
   if (is.size === 0) return approveStuck(tx, request, now);
