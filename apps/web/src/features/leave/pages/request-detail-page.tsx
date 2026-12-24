@@ -17,6 +17,7 @@ import { errorKey } from '@/lib/known-error';
 import { useLeaveRequest } from '../api/leave-api';
 import { AuditHistory } from '../components/audit-history';
 import { ImpactLines } from '../components/balance-change';
+import { LateNoticeBadge } from '../components/notice-period';
 import { RequestComments } from '../components/request-comments';
 import { RequestDecision } from '../components/request-decision';
 import { RequestFacts } from '../components/request-facts';
@@ -41,7 +42,12 @@ function DetailHeader({ request }: { request: LeaveRequestDetail }) {
         </>
       }
       subtitle={`${request.employee.name[locale]} · ${formatDate(new Date(request.createdAt), locale)}`}
-      action={<RequestStatusBadge status={request.status} />}
+      action={
+        <span className="flex flex-wrap gap-2">
+          {request.lateNotice ? <LateNoticeBadge /> : null}
+          <RequestStatusBadge status={request.status} />
+        </span>
+      }
     />
   );
 }

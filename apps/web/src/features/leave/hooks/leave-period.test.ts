@@ -107,7 +107,10 @@ describe('rules before sending', () => {
     ['casual', '2027-01-03', '2027-01-04', null],
     ['exam', '2026-12-20', '2026-12-20', 'EXAM_NOTICE'],
     ['childbirth', '2026-12-15', '2026-12-16', 'CHILDBIRTH_TOO_LONG'],
-    ['sick', '2026-12-13', '2026-12-15', 'LEAVE_IN_PAST'],
+    ['annual', '2026-12-13', '2026-12-15', 'LEAVE_IN_PAST'],
+    // Sick leave is asked for after it starts, up to 30 days back.
+    ['sick', '2026-12-13', '2026-12-15', null],
+    ['sick', '2026-11-12', '2026-11-15', 'LEAVE_IN_PAST'],
     ['hajj', '2027-01-01', '2027-02-15', 'HAJJ_TOO_LONG'],
     ['maternity', '2027-01-01', '2027-02-15', 'MATERNITY_GENDER_MISSING'],
   ] as const)('%s from %s to %s: %s', (type, from, to, problem) => {

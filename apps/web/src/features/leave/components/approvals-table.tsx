@@ -24,6 +24,7 @@ import { useDecision, type Decision, type LastActed } from '../hooks/use-decisio
 import { AttachmentLink } from './attachment-link';
 import { ImpactCell } from './balance-change';
 import { DecisionButtons } from './decision-buttons';
+import { LateNoticeBadge } from './notice-period';
 
 type PendingRequest = PendingApprovals['items'][number];
 
@@ -142,6 +143,7 @@ function ApprovalRow({ request, lastActed }: { request: PendingRequest; lastActe
         <div className="text-caption font-normal text-ink-muted">
           {formatDateRange(request.from, request.to, locale)}
         </div>
+        {request.lateNotice ? <LateNoticeBadge /> : null}
       </TableCell>
       <TableCell label={t('leave:columnDays')}>{request.days}</TableCell>
       <TableCell label={t('leave:columnImpact')}>

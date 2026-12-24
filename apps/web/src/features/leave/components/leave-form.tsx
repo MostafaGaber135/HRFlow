@@ -1,6 +1,11 @@
 // The new-request form card: type tiles, period calendar with its read-only From/To, reason, attachment and the
 // footer actions. All state lives in useLeaveForm.
-import { MAX_LEAVE_REASON_LENGTH, type LeaveFormOptions, type LeaveTypeKey } from '@hrflow/shared';
+import {
+  earliestStart,
+  MAX_LEAVE_REASON_LENGTH,
+  type LeaveFormOptions,
+  type LeaveTypeKey,
+} from '@hrflow/shared';
 import { Link } from '@tanstack/react-router';
 import { Info, Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +31,7 @@ import {
 import type { LeaveFormState } from '../hooks/use-leave-form';
 import { AttachmentField } from './attachment-field';
 import { LeaveTypeTiles } from './leave-type-tiles';
+import { NoticeNote } from './notice-period';
 import { RangeCalendar } from './range-calendar';
 import { FormServiceStartNote, TypeRules } from './type-rules';
 
@@ -54,7 +60,7 @@ function PeriodEnd({ label, value, onChange, type, options, holidayNames }: Peri
           label={label}
           value={value}
           onChange={onChange}
-          min={options.today}
+          min={earliestStart(type, options.today)}
           max={lastBookableDay(options)}
           isWorkingDay={(day) => canPickDay(day, type, options)}
           holidayName={(day) => holidayNames.get(day)?.[locale]}
@@ -203,6 +209,7 @@ function FormFields({ form, options }: LeaveFormProps) {
         onChange={form.setType}
       />
       <TypeRules type={form.type} options={options} />
+      <NoticeNote type={form.type} from={form.period.from} options={options} />
       <PeriodField form={form} options={options} holidayNames={holidayNames} />
       {isDemo ? (
         <Note tone="info" icon={Info}>
