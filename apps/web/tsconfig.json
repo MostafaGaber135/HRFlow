@@ -19,6 +19,7 @@
     "pdfjs-plugin.ts",
     "playwright.config.ts",
     "playwright.real.config.ts",
+    "playwright.demo.config.ts",
     "security-headers.ts",
     "security-headers.test.ts",
     "design-reference-plugin.ts"

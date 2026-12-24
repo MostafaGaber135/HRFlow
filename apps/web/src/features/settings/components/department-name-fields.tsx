@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useShownNames } from '@/features/demo/use-shown-names';
 import { useUnsavedChanges } from '@/features/unsaved-changes/use-unsaved-changes';
 import { cn } from '@/lib/cn';
 
@@ -52,11 +53,14 @@ export function DepartmentNameFields(props: DepartmentNameFieldsProps) {
     if (autoFocus) first.current?.focus();
   }, [autoFocus]);
   const { t } = useTranslation(['common', 'settings']);
+  const shown = useShownNames();
   const [names, setNames] = useState(initial);
   const valid = departmentInputSchema.safeParse(names).success;
   useUnsavedChanges(names.nameAr !== initial.nameAr || names.nameEn !== initial.nameEn);
   const set = (key: keyof DepartmentInput) => (event: { target: { value: string } }) => {
-    setNames((now) => ({ ...now, [key]: event.target.value }));
+    const { value } = event.target;
+    // In the English demo the required Arabic name has no field of its own.
+    setNames((now) => ({ ...now, [key]: value, ...(shown.ar ? {} : { nameAr: value }) }));
   };
   return (
     <div
@@ -65,21 +69,26 @@ export function DepartmentNameFields(props: DepartmentNameFieldsProps) {
         inline && 'grid-cols-[1fr_1fr_auto] items-center max-phone:grid-cols-1',
       )}
     >
-      <Input
-        ref={first}
-        aria-label={t('departmentNameAr')}
-        aria-required
-        placeholder={t('requiredPlaceholder', { label: t('departmentNameAr') })}
-        value={names.nameAr}
-        onChange={set('nameAr')}
-      />
-      <Input
-        aria-label={t('departmentNameEn')}
-        placeholder={t('departmentNameEn')}
-        dir="ltr"
-        value={names.nameEn}
-        onChange={set('nameEn')}
-      />
+      {shown.ar ? (
+        <Input
+          ref={first}
+          aria-label={t('departmentNameAr')}
+          aria-required
+          placeholder={t('requiredPlaceholder', { label: t('departmentNameAr') })}
+          value={names.nameAr}
+          onChange={set('nameAr')}
+        />
+      ) : null}
+      {shown.en ? (
+        <Input
+          ref={shown.ar ? undefined : first}
+          aria-label={t('departmentNameEn')}
+          placeholder={t('departmentNameEn')}
+          dir="ltr"
+          value={names.nameEn}
+          onChange={set('nameEn')}
+        />
+      ) : null}
       <NameActions
         saveLabel={saveLabel}
         disabled={!valid || pending}

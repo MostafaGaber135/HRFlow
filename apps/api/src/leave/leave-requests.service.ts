@@ -1,6 +1,6 @@
 // Reading leave requests and talking about them: form options, My requests, one request's detail, comments and
 // the attachment download. Every lookup is filtered by what the caller may see, so a foreign id is "not found".
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
 import {
   LEAVE_LIST_LIMIT,
@@ -10,12 +10,16 @@ import {
   type LeaveListQuery,
   type LeaveRequestDetail,
   type LeaveRequestList,
+  type Locale,
 } from '@hrflow/shared';
 import { loadAttendancePolicy } from '../attendance/attendance-policy.js';
+import { toIsoDate } from '../attendance/day-status.js';
 import type { AuthenticatedUser } from '../auth/authenticated-user.js';
 import { ApiException } from '../common/api-exception.js';
 import { Clock } from '../common/clock.js';
-import { requireCompanyId } from '../tenancy/request-context.js';
+import { SAMPLE_FILE_NAME } from '../demo/data/sample-data.js';
+import { sampleMedicalReport } from '../demo/data/sample-file.js';
+import { isDemoRequest, requireCompanyId } from '../tenancy/request-context.js';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service.js';
 import { AttachmentStorage } from './attachment-storage.js';
 import { loadBalanceImpact } from './leave-balances.js';
@@ -207,16 +211,37 @@ export class LeaveRequestsService {
     });
   }
 
-  async attachment(actor: AuthenticatedUser, id: string): Promise<AttachmentDownload> {
+  /** `locale` matters in the public demo only: its files are samples, written in the language on screen. */
+  async attachment(
+    actor: AuthenticatedUser,
+    id: string,
+    locale: Locale,
+  ): Promise<AttachmentDownload> {
     const row = await this.tenant.db.leaveRequest.findFirst({
       where: { id, AND: [visibleTo(actor)] },
       select: {
         attachmentStorageKey: true,
         attachmentOriginalName: true,
         attachmentMimeType: true,
+        ...{ code: true, startDate: true, endDate: true },
+        user: { select: { nameAr: true, nameEn: true } },
       },
     });
     if (!row?.attachmentStorageKey || !row.attachmentMimeType) throw new ApiException('NOT_FOUND');
+    if (isDemoRequest()) {
+      const sample = await sampleMedicalReport({
+        language: locale,
+        name: { ar: row.user.nameAr, en: row.user.nameEn },
+        requestCode: row.code,
+        from: toIsoDate(row.startDate),
+        to: toIsoDate(row.endDate),
+      });
+      return {
+        name: SAMPLE_FILE_NAME[locale],
+        mimeType: row.attachmentMimeType,
+        stream: Readable.from([sample]),
+      };
+    }
     return {
       name: row.attachmentOriginalName ?? 'attachment',
       mimeType: row.attachmentMimeType,

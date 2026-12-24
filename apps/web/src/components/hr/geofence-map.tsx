@@ -4,14 +4,14 @@
 import 'leaflet/dist/leaflet.css';
 import './geofence-map.css';
 import type { GeoPoint } from '@hrflow/shared';
-import type { LatLngExpression } from 'leaflet';
+import { control, type LatLngExpression } from 'leaflet';
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   AttributionControl,
   Circle,
   CircleMarker,
   MapContainer,
-  ScaleControl,
   TileLayer,
   useMap,
   useMapEvents,
@@ -19,7 +19,6 @@ import {
 
 const TILE_URL: string =
   import.meta.env.VITE_MAP_TILE_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_CREDIT = '&copy; OpenStreetMap contributors';
 /** The closest zoom at which the whole circle fits the 260px high map. */
 const CLOSE_ZOOM = 17;
 const MIDDLE_ZOOM = 16;
@@ -80,6 +79,32 @@ function PickPlace({ onPick }: Pick<GeofenceMapProps, 'onPick'>) {
   return null;
 }
 
+/** Leaflet's own zoom buttons and scale, with their words in the language on screen. */
+function MapControls() {
+  const map = useMap();
+  const { t } = useTranslation('settings');
+  useEffect(() => {
+    const units: Record<string, string> = { m: t('map.meters'), km: t('map.kilometers') };
+    const zoom = control.zoom({ zoomInTitle: t('map.zoomIn'), zoomOutTitle: t('map.zoomOut') });
+    const scale = control.scale({ imperial: false });
+    const nameUnits = () => {
+      for (const line of scale.getContainer()?.children ?? [])
+        line.textContent = line.textContent.replace(/[a-z]+$/, (unit) => units[unit] ?? unit);
+    };
+    zoom.addTo(map);
+    scale.addTo(map);
+    nameUnits();
+    // After the scale's own listener, which writes the number and the unit again.
+    map.on('move', nameUnits);
+    return () => {
+      map.off('move', nameUnits);
+      zoom.remove();
+      scale.remove();
+    };
+  }, [map, t]);
+  return null;
+}
+
 function OfficeCircle({ office, radiusMeters }: { office: GeoPoint; radiusMeters: number }) {
   const center: LatLngExpression = [office.latitude, office.longitude];
   return (
@@ -92,6 +117,8 @@ function OfficeCircle({ office, radiusMeters }: { office: GeoPoint; radiusMeters
 }
 
 export function GeofenceMap({ office, radiusMeters, label, onPick }: GeofenceMapProps) {
+  const { t } = useTranslation('settings');
+  const credit = t('map.credit');
   return (
     <div
       role="region"
@@ -104,11 +131,12 @@ export function GeofenceMap({ office, radiusMeters, label, onPick }: GeofenceMap
         zoom={office ? zoomFor(radiusMeters) : START_ZOOM}
         scrollWheelZoom={false}
         attributionControl={false}
+        zoomControl={false}
         className="size-full cursor-crosshair! bg-muted! font-[inherit]!"
       >
-        <TileLayer url={TILE_URL} attribution={TILE_CREDIT} />
+        <TileLayer url={TILE_URL} attribution={credit} />
         <AttributionControl prefix={false} />
-        <ScaleControl imperial={false} />
+        <MapControls />
         <PickPlace onPick={onPick} />
         {office ? <OfficeCircle office={office} radiusMeters={radiusMeters} /> : null}
       </MapContainer>

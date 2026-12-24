@@ -1039,6 +1039,13 @@ export const en = {
     numberRange: 'Enter a whole number from 0 to {{max}}',
     office: 'Office location & geofence',
     mapLabel: 'Office location map with check-in radius',
+    map: {
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      meters: 'm',
+      kilometers: 'km',
+      credit: '&copy; OpenStreetMap contributors',
+    },
     officeRestricted: 'Check in only near the office',
     officeRestrictedOn: 'Employees check in only inside the circle on the map',
     officeRestrictedOff: "Employees check in from anywhere, and HRFlow doesn't read their location",

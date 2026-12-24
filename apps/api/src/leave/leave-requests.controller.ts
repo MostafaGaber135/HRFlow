@@ -12,6 +12,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
@@ -30,9 +31,11 @@ import {
   type LeaveRequestInput,
   type LeaveRequestList,
 } from '@hrflow/shared';
+import type { Request } from 'express';
 import { CurrentUser, type AuthenticatedUser } from '../auth/authenticated-user.js';
 import { AnyAuthenticated, RequirePermissions } from '../authorization/authorization-policy.js';
 import { ApiException } from '../common/api-exception.js';
+import { localeOf } from '../common/request-details.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { DEMO_TEXT } from '../demo/demo-text.js';
 import { AllowedInDemo } from '../demo/demo-write.guard.js';
@@ -193,8 +196,13 @@ export class LeaveRequestsController {
   async attachment(
     @CurrentUser() actor: AuthenticatedUser,
     @Param('id', idPipe) id: string,
+    @Req() request: Request,
   ): Promise<StreamableFile> {
-    const { name, mimeType, stream } = await this.requests.attachment(actor, id);
+    const { name, mimeType, stream } = await this.requests.attachment(
+      actor,
+      id,
+      localeOf(request, undefined),
+    );
     return new StreamableFile(stream, { type: mimeType, disposition: contentDisposition(name) });
   }
 

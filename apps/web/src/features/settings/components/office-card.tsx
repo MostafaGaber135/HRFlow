@@ -158,13 +158,14 @@ function LocateButton({ form }: { form: SettingsForm }) {
 
 function PlaceTools({ form, office }: { form: SettingsForm; office: GeoPoint | null }) {
   const { t } = useTranslation('settings');
+  const { locale } = useLocale();
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       <LocateButton form={form} />
       <span className="text-caption font-normal text-ink-muted">{t('placeHelp')}</span>
       {office ? (
-        <span dir="ltr" className="ms-auto text-caption font-normal text-ink-muted">
-          {formatCoordinates(office)}
+        <span className="ms-auto text-caption font-normal text-ink-muted">
+          {formatCoordinates(office, locale)}
         </span>
       ) : null}
     </div>

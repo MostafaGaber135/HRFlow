@@ -17,6 +17,7 @@ import { IS_PUBLIC } from '../src/auth/public.decorator.js';
 import { PasswordHasher } from '../src/auth/password-hasher.js';
 import { Clock } from '../src/common/clock.js';
 import { EMPLOYEES, LEAVE_REQUESTS } from '../src/demo/data/sample-data.js';
+import { inLanguage } from '../src/demo/demo-text.js';
 import { DEMO_DEVICE } from '../src/demo/demo-policy.js';
 import { DemoResetService } from '../src/demo/demo-reset.service.js';
 import { DEMO_SIGN_IN_RULE } from '../src/demo/demo-sign-in.service.js';
@@ -30,6 +31,8 @@ import {
   type SignedInCompany,
   type TestApp,
 } from './support/test-app.js';
+import { pdfText } from './support/pdf-text.js';
+import { unzip } from './support/unzip.js';
 
 const DOMAIN = `${crypto.randomUUID()}.demo.test`;
 const OWNER = `hoda.fathy@${DOMAIN}`;
@@ -271,6 +274,97 @@ describe('9d-C6 what a visitor may change', () => {
     };
     expect(await read('en')).toMatch(/^[\x20-\x7e]+$/);
     expect(await read('ar')).toMatch(/[\u0600-\u06ff]/);
+  });
+});
+
+describe('the files of the demo are in the language on screen', () => {
+  const ARABIC = /[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufefc]/;
+  /** What stays Latin in Arabic: the product's name, request codes and employee numbers. */
+  const ALLOWED = /HRFlow|R-\d+|EMP-\d+/g;
+
+  async function wordsOf(visitor: Visitor, path: string, locale: 'ar' | 'en'): Promise<string[]> {
+    const response = await testApp.http
+      .get(`/api${path}`)
+      .set(visitor.auth)
+      .set('Accept-Language', locale)
+      .buffer(true)
+      .parse((incoming, done) => {
+        const parts: Buffer[] = [];
+        incoming.on('data', (part: Buffer) => parts.push(part));
+        incoming.on('end', () => {
+          done(null, Buffer.concat(parts));
+        });
+      })
+      .expect(200);
+    const body = response.body as Buffer;
+    if (String(response.headers['content-type']).includes('pdf'))
+      return (await pdfText(body)).split('\n').slice(1);
+    // The words of a workbook, without its markup.
+    return [...unzip(body)]
+      .filter(([name]) => /sharedStrings|sheet\d+\.xml/.test(name))
+      .flatMap(([, xml]) =>
+        [...xml.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((match) => match[1] ?? ''),
+      );
+  }
+
+  async function files(visitor: Visitor): Promise<string[]> {
+    const payslips = (await testApp.http.get('/api/me/payslips').set(visitor.auth).expect(200))
+      .body as { id: string }[];
+    return payslips.map(({ id }) => `/payslips/${id}/pdf?locale=`);
+  }
+
+  it.each(['ar', 'en'] as const)(
+    'payslips, reports, summaries and attachments (%s)',
+    async (locale) => {
+      await reset();
+      const [owner, manager, employee] = [
+        await visit('owner'),
+        await visit('manager'),
+        await visit('employee'),
+      ];
+      const { runs } = (await testApp.http.get('/api/payroll/runs').set(owner.auth).expect(200))
+        .body as PayrollRunList;
+      const { items } = (
+        await testApp.http.get('/api/leave/approvals').set(manager.auth).expect(200)
+      ).body as PendingApprovals;
+      const withFile = items.find((item) => item.code === 'R-1052');
+      const downloads: [Visitor, string][] = [
+        ...(await files(owner)).map((path): [Visitor, string] => [owner, path]),
+        ...(await files(manager)).map((path): [Visitor, string] => [manager, path]),
+        ...(await files(employee)).map((path): [Visitor, string] => [employee, path]),
+        ...runs.map((run): [Visitor, string] => [owner, `/payroll/runs/${run.id}/export?locale=`]),
+        ...['pdf', 'xlsx'].map((format): [Visitor, string] => [
+          ...([owner, `/reports/attendance/export?range=30&format=${format}&locale=`] as const),
+        ]),
+        [owner, '/reports/leave-balances/export?locale='],
+        [manager, `/leave/requests/${withFile?.id ?? ''}/attachment?locale=`],
+      ];
+      expect(downloads.length).toBeGreaterThan(10);
+      for (const [visitor, path] of downloads) {
+        const words = await wordsOf(visitor, `${path}${locale}`, locale);
+        expect(words.length, path).toBeGreaterThan(5);
+        const wrong = words.filter((word) =>
+          locale === 'en' ? ARABIC.test(word) : /[A-Za-z]/.test(word.replace(ALLOWED, '')),
+        );
+        expect(wrong, path).toEqual([]);
+      }
+    },
+    60_000,
+  );
+
+  it('only in the demo: another company keeps the words it typed', async () => {
+    const typed = 'بدل مواصلات';
+    const { id } = await testApp.prisma.user.findFirstOrThrow({
+      where: { companyId: other.session.user.company.id },
+    });
+    await testApp.prisma.user.update({ where: { id }, data: { jobTitle: typed } });
+    const profile = await testApp.http
+      .get('/api/me')
+      .set('Authorization', `Bearer ${other.session.accessToken}`)
+      .set('Accept-Language', 'en')
+      .expect(200);
+    expect(profile.text).toContain(typed);
+    expect(inLanguage(typed, 'en')).not.toBe(typed);
   });
 });
 

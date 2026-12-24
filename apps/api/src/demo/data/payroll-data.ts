@@ -1,5 +1,7 @@
 // Made-up salaries of the sample people, in pounds a month; no real person is behind any of them. The inactive one has
 // none.
+import type { Bilingual } from '@hrflow/shared';
+
 export interface SampleSalary {
   employeeKey: string;
   salaryPounds: number;
@@ -32,4 +34,4 @@ export const SAMPLE_SALARIES: readonly SampleSalary[] = [
   { employeeKey: 'e12', salaryPounds: 11_500 },
 ];
 
-export const TRANSPORT_NAME = 'بدل مواصلات';
+export const TRANSPORT: Bilingual = { ar: 'بدل مواصلات', en: 'Transport allowance' };

@@ -1,14 +1,18 @@
 // `pnpm --filter @hrflow/api e2e:server`: the real API for the end-to-end tests, on its own port, with its own
 // database (hrflow_e2e) and Redis index, both rebuilt on every start. Development data is never touched.
+// With E2E_DEMO=true it is the public demo instead (docs/DEMO.md), on a third database that starts empty of people, and
+// POST on the next port runs the hourly reset at once.
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config as loadDotenv } from 'dotenv';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 
-const DATABASE_NAME = 'hrflow_e2e';
-const REDIS_INDEX = '/15';
+const IS_DEMO = process.env.E2E_DEMO === 'true';
+const DATABASE_NAME = IS_DEMO ? 'hrflow_e2e_demo' : 'hrflow_e2e';
+const REDIS_INDEX = IS_DEMO ? '/14' : '/15';
 const KEY_PATTERN = 'hrflow:*';
 
 function required(name: string): string {
@@ -49,6 +53,24 @@ function run(...args: string[]): void {
   execFileSync('pnpm', ['exec', ...args], { stdio: 'inherit', shell: true });
 }
 
+/** The demo's reset on request, from an application of its own beside the running server, as its job would run it. */
+async function offerReset(port: number): Promise<void> {
+  const { NestFactory } = await import('@nestjs/core');
+  const { AppModule } = await import('../src/app.module.js');
+  const { DemoResetService } = await import('../src/demo/demo-reset.service.js');
+  process.env.JOBS_ENABLED = 'false';
+  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
+  createServer((_request, response) => {
+    app
+      .get(DemoResetService)
+      .reset()
+      .then(
+        () => response.writeHead(204).end(),
+        () => response.writeHead(500).end(),
+      );
+  }).listen(port, 'localhost');
+}
+
 async function main(): Promise<void> {
   loadDotenv({ path: ['.env', '../../.env'], quiet: true });
   if (process.env.NODE_ENV === 'production') throw new Error('Not for production.');
@@ -69,12 +91,16 @@ async function main(): Promise<void> {
     UPLOAD_DIR: join(tmpdir(), 'hrflow-e2e-uploads'),
     JOBS_ENABLED: 'true',
     SEED_CONTENT_LANGUAGE: 'en',
+    DEMO_MODE: String(IS_DEMO),
   });
   await clearRedis(redisUrl.href);
   run('prisma', 'migrate', 'deploy');
-  run('tsx', 'prisma/seed.ts');
-  run('tsx', 'prisma/refresh-demo.ts');
+  if (!IS_DEMO) {
+    run('tsx', 'prisma/seed.ts');
+    run('tsx', 'prisma/refresh-demo.ts');
+  }
   await import('../src/main.js');
+  if (IS_DEMO) await offerReset(Number(required('API_PORT')) + 1);
 }
 
 main().catch((error: unknown) => {

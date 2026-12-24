@@ -40,6 +40,7 @@ export type TodayState =
 export interface SampleEmployee {
   key: string;
   name: Bilingual;
+  jobTitle: Bilingual;
   emailLocalPart: string;
   department: keyof typeof DEPARTMENTS;
   role: RoleKey;
@@ -50,6 +51,9 @@ export interface SampleEmployee {
   today: TodayState;
 }
 
+/** Shown instead of the stored name of a sample request's file, in the language on screen. */
+export const SAMPLE_FILE_NAME: Bilingual = { ar: 'تقرير طبي.pdf', en: 'medical-report.pdf' };
+
 const IT_MANAGER = 'e2';
 const COMPANY_ADMIN = 'e8';
 
@@ -57,6 +61,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e1',
     name: { ar: 'أحمد محمد', en: 'Ahmed Mohamed' },
+    jobTitle: { ar: 'مطور واجهات', en: 'Front-end Developer' },
     emailLocalPart: 'ahmed.mohamed',
     department: 'it',
     role: 'employee',
@@ -69,6 +74,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e2',
     name: { ar: 'سارة علي', en: 'Sara Ali' },
+    jobTitle: { ar: 'مديرة تقنية المعلومات', en: 'IT Manager' },
     emailLocalPart: 'sara.ali',
     department: 'it',
     role: 'manager',
@@ -81,6 +87,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e3',
     name: { ar: 'محمود حسن', en: 'Mahmoud Hassan' },
+    jobTitle: { ar: 'مهندس شبكات', en: 'Network Engineer' },
     emailLocalPart: 'mahmoud.hassan',
     department: 'it',
     role: 'employee',
@@ -93,6 +100,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e4',
     name: { ar: 'منى إبراهيم', en: 'Mona Ibrahim' },
+    jobTitle: { ar: 'محللة نظم', en: 'Systems Analyst' },
     emailLocalPart: 'mona.ibrahim',
     department: 'it',
     role: 'employee',
@@ -105,6 +113,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e5',
     name: { ar: 'كريم عبد الله', en: 'Karim Abdallah' },
+    jobTitle: { ar: 'مندوب مبيعات', en: 'Sales Representative' },
     emailLocalPart: 'karim.abdallah',
     department: 'sales',
     role: 'employee',
@@ -117,6 +126,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e6',
     name: { ar: 'نورهان سمير', en: 'Nourhan Samir' },
+    jobTitle: { ar: 'أخصائية خدمة عملاء', en: 'Customer Support Specialist' },
     emailLocalPart: 'nourhan.samir',
     department: 'cs',
     role: 'employee',
@@ -129,6 +139,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e7',
     name: { ar: 'يوسف طارق', en: 'Youssef Tarek' },
+    jobTitle: { ar: 'مسؤول عمليات', en: 'Operations Officer' },
     emailLocalPart: 'youssef.tarek',
     department: 'ops',
     role: 'employee',
@@ -141,6 +152,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e8',
     name: { ar: 'هدى فتحي', en: 'Hoda Fathy' },
+    jobTitle: { ar: 'مديرة الموارد البشرية', en: 'HR Director' },
     emailLocalPart: 'hoda.fathy',
     department: 'hr',
     role: 'admin',
@@ -153,6 +165,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e9',
     name: { ar: 'عمر خالد', en: 'Omar Khaled' },
+    jobTitle: { ar: 'فني دعم', en: 'Support Technician' },
     emailLocalPart: 'omar.khaled',
     department: 'it',
     role: 'employee',
@@ -165,6 +178,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e10',
     name: { ar: 'ليلى مصطفى', en: 'Laila Mostafa' },
+    jobTitle: { ar: 'محاسبة', en: 'Accountant' },
     emailLocalPart: 'laila.mostafa',
     department: 'fin',
     role: 'employee',
@@ -177,6 +191,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e11',
     name: { ar: 'ياسمين عادل', en: 'Yasmin Adel' },
+    jobTitle: { ar: 'مختبرة برمجيات', en: 'Software Tester' },
     emailLocalPart: 'yasmin.adel',
     department: 'it',
     role: 'employee',
@@ -189,6 +204,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e12',
     name: { ar: 'طارق منصور', en: 'Tarek Mansour' },
+    jobTitle: { ar: 'مطور خوادم', en: 'Back-end Developer' },
     emailLocalPart: 'tarek.mansour',
     department: 'it',
     role: 'employee',
@@ -201,6 +217,7 @@ export const EMPLOYEES: SampleEmployee[] = [
   {
     key: 'e13',
     name: { ar: 'حسام رمضان', en: 'Hossam Ramadan' },
+    jobTitle: { ar: 'مندوب مبيعات', en: 'Sales Representative' },
     emailLocalPart: 'hossam.ramadan',
     department: 'sales',
     role: 'employee',
@@ -264,7 +281,7 @@ export const LEAVE_REQUESTS: SampleRequest[] = [
     to: '2026-12-16',
     reason: { ar: 'التهاب في الحلق', en: 'Throat infection' },
     status: 'pending',
-    attachmentName: 'medical-report.pdf',
+    attachmentName: SAMPLE_FILE_NAME.en,
     audit: [
       { at: '2026-12-14 07:55', byKey: 'e3', event: 'created' },
       { at: '2026-12-14 07:56', byKey: 'e3', event: 'submitted' },
@@ -346,7 +363,7 @@ export const LEAVE_REQUESTS: SampleRequest[] = [
     to: '2026-11-22',
     reason: { ar: 'نزلة برد حادة', en: 'Severe cold' },
     status: 'approved',
-    attachmentName: 'medical-report.pdf',
+    attachmentName: SAMPLE_FILE_NAME.en,
     audit: [
       { at: '2026-11-22 07:40', byKey: 'e1', event: 'created' },
       { at: '2026-11-22 07:41', byKey: 'e1', event: 'submitted' },

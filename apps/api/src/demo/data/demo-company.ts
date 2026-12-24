@@ -8,6 +8,8 @@ import {
   createLeaveTypes,
   createRoles,
   createUsers,
+  writeJobTitles,
+  type ContentLanguage,
   type IdMap,
   type Transaction,
 } from './seed-steps.js';
@@ -46,7 +48,11 @@ export interface NewDemoCompany extends DemoCompany {
 
 export async function createDemoCompany(
   tx: Transaction,
-  { passwordHash, domain = EMAIL_DOMAIN }: { passwordHash: string; domain?: string },
+  {
+    passwordHash,
+    domain = EMAIL_DOMAIN,
+    language = 'ar',
+  }: { passwordHash: string; domain?: string; language?: ContentLanguage },
 ): Promise<NewDemoCompany> {
   const companyId = await createCompany(tx);
   const departmentIds = await createDepartments(tx, companyId);
@@ -55,6 +61,7 @@ export async function createDemoCompany(
   await createHolidays(tx, companyId);
   const references = { companyId, passwordHash, domain, departmentIds, roleIds };
   const userIds = await createUsers(tx, references);
+  await writeJobTitles(tx, userIds, language);
   await createBalances(tx, companyId, userIds, leaveTypeIds);
   return { companyId, userIds, leaveTypeIds };
 }

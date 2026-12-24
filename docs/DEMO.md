@@ -58,8 +58,16 @@ Visitors stay signed in through a reset. A request somebody was looking at may b
 
 ## Language
 
-Names are stored in both languages. Sample reasons and comments are answered in the language on the visitor's screen
-(`Accept-Language`). Language and theme are kept on the visitor's device, not in the shared account.
+The demo speaks one language at a time. Names are stored in both languages, and forms show only the one on screen. Other
+sample texts (reasons, comments, job titles, the allowance, a file's name) are answered in the language on the visitor's
+screen (`Accept-Language`), and so are payslips, reports and the sample medical reports. This is about the sample texts
+only: what a real company types is never translated. Language and theme are kept on the visitor's device, not in the
+shared account.
+
+`pnpm test:demo` opens every page of the owner, a manager and an employee in both languages on a real demo server, with
+every tab, menu and dialog, and fails on a word of the other language. Allowed in Arabic: e-mail addresses, employee
+numbers, request codes, product names (HRFlow, OpenStreetMap) and file formats. It cannot read pictures: the street
+names on the office map come from the map service, in the local language.
 
 ## Turning it off
 

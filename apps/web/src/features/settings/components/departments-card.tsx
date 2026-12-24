@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/app/providers/locale-provider';
 import { Button } from '@/components/ui/button';
+import { useShownNames } from '@/features/demo/use-shown-names';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { RequiredLegend } from '@/components/ui/required-legend';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -108,6 +109,7 @@ function RenameDepartment({ row, onDone }: { row: DepartmentRow; onDone: () => v
 function DepartmentItem({ row }: { row: DepartmentRow }) {
   const { t } = useTranslation('settings');
   const { locale } = useLocale();
+  const shown = useShownNames();
   const [editing, setEditing] = useState(false);
   const renameButton = useRef<HTMLButtonElement>(null);
   // After Save or Cancel the pencil is back, and so is the focus; not when the list first appears.
@@ -132,7 +134,11 @@ function DepartmentItem({ row }: { row: DepartmentRow }) {
         <b className="truncate text-ui font-medium">{name}</b>
         <small className="truncate text-caption text-ink-muted">
           {/* Its own direction, or an Arabic name lands between the count and "people" (BUG-C6). */}
-          <bdi>{locale === 'ar' ? row.name.en : row.name.ar}</bdi> ·{' '}
+          {shown.both ? (
+            <>
+              <bdi>{locale === 'ar' ? row.name.en : row.name.ar}</bdi> ·{' '}
+            </>
+          ) : null}
           {t('departmentPeople', { count: row.employees })}
         </small>
       </span>
