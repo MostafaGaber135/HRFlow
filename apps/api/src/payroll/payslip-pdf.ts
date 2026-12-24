@@ -124,7 +124,9 @@ function drawDays(page: PdfPage, { snapshot }: Payslip, locale: Locale): void {
 export function writePayslipPdf(payslip: Payslip, locale: Locale): NodeJS.ReadableStream {
   const labels = LABELS[locale];
   const title = `${labels.title} · ${monthTitle(payslip.month, locale)}`;
-  return writePagedPdf({ locale, title }, (page) => {
+  // Dated by its approval, not by the download: an approved payslip is the same file every time.
+  const createdAt = payslip.approvedAt ? new Date(payslip.approvedAt) : undefined;
+  return writePagedPdf({ locale, title, createdAt }, (page) => {
     page.line(title, { size: TITLE_SIZE, weight: 'bold' });
     if (payslip.status !== 'approved') page.line(labels.draft, { weight: 'bold' });
     for (const [label, value] of detailsOf(payslip, locale)) page.line(`${label}: ${value}`);

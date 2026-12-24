@@ -17,8 +17,8 @@ export class RolesController {
   constructor(private readonly roles: RolesService) {}
 
   @Get()
-  list(): Promise<RoleSummary[]> {
-    return this.roles.list();
+  list(@CurrentUser() user: AuthenticatedUser): Promise<RoleSummary[]> {
+    return this.roles.list(user);
   }
 
   @Put('permissions')

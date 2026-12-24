@@ -196,6 +196,11 @@ describe('payroll permissions', () => {
 
   it('can be opened to admins by the owner only, and never to managers or employees', async () => {
     const admin = await addPerson(testApp, company, 'admin');
+    const editable = async (person: SignedInPerson) =>
+      ((await get(person, '/roles').expect(200)).body as RoleSummary[])
+        .filter(({ payrollEditable }) => payrollEditable)
+        .map(({ key }) => key);
+    expect([await editable(owner), await editable(admin)]).toEqual([['admin'], []]);
     expect((await grant(admin, 'admin', ['payroll.view'])).status).toBe(403);
     for (const role of ['employee', 'manager'])
       expect((await grant(owner, role, ['payroll.view'])).status).toBe(403);
@@ -602,9 +607,9 @@ describe('an approved run', () => {
   it('keeps the payslip and its PDF whatever changes afterwards', async () => {
     const { id } = payslipOf(run, employee);
     const file = async () =>
-      ((await get(employee, `/payslips/${id}/pdf?locale=en`).expect(200)).body as Buffer)
-        .toString('latin1')
-        .replace(/\/(CreationDate|ID) [^\n]*\n?/g, '');
+      ((await get(employee, `/payslips/${id}/pdf?locale=en`).expect(200)).body as Buffer).toString(
+        'latin1',
+      );
     const [page, pdf] = [(await get(employee, `/payslips/${id}`)).body as unknown, await file()];
     const { prisma } = testApp;
     const department = await prisma.department.findFirstOrThrow({ where: { companyId } });
@@ -619,7 +624,9 @@ describe('an approved run', () => {
     await prisma.attendance.deleteMany({ where: { userId: employee.id } });
     await setSalary(employee, 99_000, '2026-12-01');
     expect((await get(employee, `/payslips/${id}`)).body).toEqual(page);
-    expect(await file()).toBe(pdf);
+    // A second later, so that a file dated by its download would differ.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    expect((await file()) === pdf).toBe(true);
   });
 
   it('goes away only with its company', async () => {

@@ -41,7 +41,7 @@ function grantsOf(role: StoredRole): PermissionKey[] {
   return [...knownPermissions(role.permissions.map((grant) => grant.permissionKey))].sort();
 }
 
-function toSummary(role: StoredRole): RoleSummary | null {
+function toSummary(role: StoredRole, isOwner: boolean): RoleSummary | null {
   const key = roleKeySchema.safeParse(role.key);
   if (!key.success) return null;
   return {
@@ -49,6 +49,7 @@ function toSummary(role: StoredRole): RoleSummary | null {
     key: key.data,
     name: { ar: role.nameAr, en: role.nameEn },
     locked: key.data === LOCKED_ROLE_KEY,
+    payrollEditable: isOwner && key.data === LOCKED_ROLE_KEY,
     permissions: grantsOf(role),
   };
 }
@@ -82,10 +83,12 @@ export class RolesService {
     private readonly mails: MailQueue,
   ) {}
 
-  async list(): Promise<RoleSummary[]> {
-    const roles = await this.tenant.db.role.findMany({ select: ROLE_WITH_GRANTS });
+  async list(actor: Pick<AuthenticatedUser, 'id'>): Promise<RoleSummary[]> {
+    const { db } = this.tenant;
+    const isOwner = (await db.user.count({ where: { id: actor.id, isOwner: true } })) > 0;
+    const roles = await db.role.findMany({ select: ROLE_WITH_GRANTS });
     return roles
-      .flatMap((role) => toSummary(role) ?? [])
+      .flatMap((role) => toSummary(role, isOwner) ?? [])
       .sort(
         (left, right) =>
           ROLE_DISPLAY_ORDER.indexOf(left.key) - ROLE_DISPLAY_ORDER.indexOf(right.key),
@@ -110,7 +113,7 @@ export class RolesService {
       }
     });
     await this.mails.addQuietly(mails);
-    return this.list();
+    return this.list(actor);
   }
 
   /** Taking or giving the right to approve can move pending leave requests to somebody else. */

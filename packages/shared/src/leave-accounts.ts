@@ -1,6 +1,7 @@
 // HR's view of one person's annual-leave account (lv.pol): what each leave year added and used, what is left, what
 // must be settled, and the manual adjustments, each with its reason. Adjusting never edits used days or requests.
 import { z } from 'zod';
+import { leavePolicySchema } from './leave-policy.js';
 import { leaveBalanceSchema } from './leave-overview.js';
 import { leavePersonSchema } from './leave-requests.js';
 import { isoDateSchema } from './working-days.js';
@@ -93,6 +94,8 @@ export const myLeaveBalancesSchema = z.object({
     maxDaysPerRequest: z.number().int().min(0),
     usedDays: z.number().int().min(0),
   }),
+  /** The company's notice periods. */
+  notice: leavePolicySchema.shape.notice,
   /** Every leave type this leave year. */
   balances: z.array(leaveBalanceSchema),
 });

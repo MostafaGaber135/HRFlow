@@ -62,6 +62,7 @@ export const payrollPersonRowSchema = personSchema.extend({
 });
 export type PayrollPersonRow = z.infer<typeof payrollPersonRowSchema>;
 export const payrollPeopleSchema = z.array(payrollPersonRowSchema);
+export type PayrollPeople = z.infer<typeof payrollPeopleSchema>;
 
 export const payrollPersonSchema = personSchema.extend({
   active: z.boolean(),

@@ -140,6 +140,7 @@ export async function loadMyBalances(
       maxDaysPerRequest: setup.policy.casual.maxDaysPerRequest,
       usedDays: casual?.usedDays ?? 0,
     },
+    notice: setup.policy.notice,
     balances: picture.balances,
   };
 }

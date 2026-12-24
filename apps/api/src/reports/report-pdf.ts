@@ -115,16 +115,23 @@ function drawTable(page: PdfPage, { title, columns, rows }: ReportTable): void {
   for (const { label, values } of rows) page.row([label, ...values.map(figureText)]);
 }
 
+interface PagedPdfOptions {
+  locale: Locale;
+  title: string;
+  /** The date written inside the file; now when left out. */
+  createdAt?: Date | undefined;
+}
+
 /** Starts an A4 document, lets `draw` fill it and returns the stream at once. */
 export function writePagedPdf(
-  { locale, title }: { locale: Locale; title: string },
+  { locale, title, createdAt = new Date() }: PagedPdfOptions,
   draw: (page: PdfPage) => void,
 ): NodeJS.ReadableStream {
   const pdf = new PDFDocument({
     size: 'A4',
     margin: PAGE_MARGIN,
     lang: locale,
-    info: { Title: title },
+    info: { Title: title, CreationDate: createdAt },
   });
   registerFonts(pdf);
   draw(new PdfPage(pdf, locale));
