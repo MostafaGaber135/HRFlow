@@ -8,6 +8,7 @@
     "build": "nest build",
     "dev": "nest start --watch",
     "start": "node dist/main.js",
+    "warm-up": "node dist/fast-start.js --warm-up",
     "jobs:run": "tsc -p tsconfig.tools.json && node dist-tools/tools/run-job.js",
     "mail:test": "tsc -p tsconfig.tools.json && node dist-tools/tools/send-test-mail.js",
     "mail:send-test": "tsc -p tsconfig.tools.json && node dist-tools/tools/send-test-to.js",
