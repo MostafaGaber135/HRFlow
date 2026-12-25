@@ -182,7 +182,7 @@ and how.
   message. The API also says at startup whether mail is ready, and logs each mail it sends without the address.
 - Mail is sent by the process that runs the background jobs, so at least one server needs `JOBS_ENABLED=true`.
 - **Real delivery**: set `MAIL_MODE=smtp` with `SMTP_URL`, `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME`
-  (the API refuses to start without them; `MAIL_REPLY_TO` is optional; production requires smtp and `WEB_APP_URL`). Outside production, real
+  (the API refuses to start without them; `MAIL_REPLY_TO` is optional; production requires smtp and `WEB_APP_URL`; `MAIL_MODE=off` is for the public demo only). Outside production, real
   delivery refuses demo and test domains. `pnpm mail:send-test <address>` sends one test e-mail per language after a
   y/N question. Provider, sender domain, SPF/DKIM/DMARC and rotating credentials: [docs/EMAIL.md](docs/EMAIL.md).
 - The terms and the privacy policy (`/terms`, `/privacy`) are drafts. Have them checked before real companies sign up.
