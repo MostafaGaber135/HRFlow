@@ -39,9 +39,7 @@ export class MailTransport {
   async send(message: MailMessage): Promise<SendOutcome> {
     const { MAIL_FROM_ADDRESS, MAIL_FROM_NAME, MAIL_REPLY_TO } = this.environment;
     if (isRefusedRecipient(message.to, this.environment)) {
-      this.logger.warn(
-        `Not sent: ${domainOf(message.to)} is a demo or test domain, or MAIL_MODE is off.`,
-      );
+      this.logger.warn(`Not sent: ${domainOf(message.to)} is a demo or test domain.`);
       return 'refused';
     }
     await this.transporter.sendMail({
