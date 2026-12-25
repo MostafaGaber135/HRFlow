@@ -17,8 +17,9 @@ import { IS_PUBLIC } from '../src/auth/public.decorator.js';
 import { PasswordHasher } from '../src/auth/password-hasher.js';
 import { Clock } from '../src/common/clock.js';
 import { EMPLOYEES, LEAVE_REQUESTS } from '../src/demo/data/sample-data.js';
+import * as payrollStep from '../src/demo/data/payroll-step.js';
 import { inLanguage } from '../src/demo/demo-text.js';
-import { DEMO_DEVICE } from '../src/demo/demo-policy.js';
+import { DEMO_DATA_LOCK, DEMO_DEVICE } from '../src/demo/demo-policy.js';
 import { DemoResetService } from '../src/demo/demo-reset.service.js';
 import { DEMO_SIGN_IN_RULE } from '../src/demo/demo-sign-in.service.js';
 import {
@@ -109,7 +110,9 @@ describe('9d-C6 the way into the demo', () => {
   });
 
   it('opens the sample company as its owner, a manager or an employee', async () => {
-    await testApp.http.get('/api/demo').expect(200, { enabled: true });
+    await testApp.http
+      .get('/api/demo')
+      .expect(200, { enabled: true, ready: true, accountMail: true });
     for (const [role, key] of [
       ['owner', 'admin'],
       ['manager', 'manager'],
@@ -482,6 +485,102 @@ describe('9d-C6 the hourly reset', () => {
     expect((mine.body as LeaveRequestList).items).toBeDefined();
     expect(session.user.demo).toBe(true);
   }, 60_000);
+
+  it('shows the old data until the new is complete, payroll too, and lets people sign in meanwhile', async () => {
+    const { prisma } = testApp;
+    const where = { companyId: demoId };
+    // A month is missing, so this reset has payroll to write as well.
+    const lastRun = async () =>
+      prisma.payrollRun.findFirstOrThrow({ where, orderBy: { month: 'desc' } });
+    const { month } = await lastRun();
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL session_replication_role = replica`;
+      const runs = await tx.payrollRun.findMany({
+        where: { ...where, month },
+        select: { id: true },
+      });
+      const runId = { in: runs.map(({ id }) => id) };
+      await tx.payslipLine.deleteMany({ where: { ...where, payslip: { runId } } });
+      await tx.payslip.deleteMany({ where: { runId } });
+      await tx.payrollDayDecision.deleteMany({ where: { runId } });
+      await tx.payrollRun.deleteMany({ where: { id: runId } });
+    });
+    const state = async () => ({
+      requests: (await prisma.leaveRequest.findMany({ where, select: { id: true } }))
+        .map(({ id }) => id)
+        .sort(),
+      runs: (await prisma.payrollRun.findMany({ where, orderBy: { month: 'asc' } })).map(
+        (run) => run.status,
+      ),
+    });
+    const before = await state();
+    expect(before.runs).toEqual(['approved']);
+    const progress = { done: false };
+    const running = reset().finally(() => {
+      progress.done = true;
+    });
+    let seen = 0;
+    let signedIn = 0;
+    for (;;) {
+      const now = await state();
+      if (now.requests[0] === before.requests[0]) {
+        expect(now.requests).toEqual(before.requests);
+        await visit('employee');
+        if (!progress.done) signedIn += 1;
+      } else expect(now.runs).toEqual(['approved', 'approved']);
+      seen += 1;
+      if (progress.done) break;
+    }
+    await running;
+    expect(seen).toBeGreaterThan(1);
+    expect(signedIn).toBeGreaterThan(0);
+    const after = await state();
+    expect(after.runs).toEqual(['approved', 'approved']);
+    expect(after.requests).toHaveLength(before.requests.length);
+    expect(after.requests[0]).not.toBe(before.requests[0]);
+  }, 60_000);
+
+  it('keeps the old data, every row of it, when it fails at the very end', async () => {
+    const rows = async () => {
+      const where = { companyId: demoId };
+      return JSON.stringify([
+        await testApp.prisma.leaveRequest.findMany({ where, orderBy: { id: 'asc' } }),
+        await testApp.prisma.attendance.findMany({ where, orderBy: { id: 'asc' } }),
+        await testApp.prisma.notification.findMany({ where, orderBy: { id: 'asc' } }),
+      ]);
+    };
+    const before = await rows();
+    const failing = vi.spyOn(payrollStep, 'ensureDemoPayroll').mockRejectedValue(new Error('full'));
+    try {
+      await expect(reset()).rejects.toThrow('full');
+    } finally {
+      failing.mockRestore();
+    }
+    expect(await rows()).toBe(before);
+    await visit('owner');
+  }, 60_000);
+
+  it("a visitor's change waits for the new data", async () => {
+    const { auth } = await visit('employee');
+    const order: string[] = [];
+    await testApp.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${DEMO_DATA_LOCK})`;
+        void testApp.http
+          .post('/api/attendance/check-in')
+          .set(auth)
+          .send({ confirmDayOff: true })
+          .then(() => order.push('check-in'));
+        await testApp.http.get('/api/attendance/today').set(auth).expect(200);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        order.push('reset');
+      },
+      { timeout: 20_000 },
+    );
+    await vi.waitFor(() => {
+      expect(order).toEqual(['reset', 'check-in']);
+    }, 5_000);
+  }, 30_000);
 
   it('run twice at the same moment leaves one company and one set of data', async () => {
     const [first, second] = await Promise.all([reset(), reset()]);

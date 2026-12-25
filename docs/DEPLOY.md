@@ -1,7 +1,8 @@
 # Deploying HRFlow
 
 For whoever sets up the server. The first part is the **public demo**; the last part is what differs for real companies.
-This guide names what a host must offer and does not choose one.
+This guide names what a host must offer and does not choose one; a free set-up for the demo alone is in
+[FREE-DEMO.md](FREE-DEMO.md).
 
 ## What has to run
 
@@ -13,7 +14,7 @@ This guide names what a host must offer and does not choose one.
 | PostgreSQL     | 17                                | All data                                                                                     | No                     |
 | Redis          | 7, `noeviction`, append-only file | Job queues and rate limits                                                                   | No                     |
 | TLS proxy      | any                               | https in front of the web service; passes on `Host` and adds `X-Forwarded-For`               | Yes                    |
-| Mail (SMTP)    | any provider                      | Codes and invites. The demo accounts never get mail, but the API needs the settings to start | -                      |
+| Mail (SMTP)    | any provider                      | Codes and invites. The demo accounts never get mail; a demo can do without (`MAIL_MODE=off`) | -                      |
 
 Also needed: a domain name with https (browsers give neither the sign-in cookies nor the location to plain http), and a
 **disk that survives restarts** for the API's `/data` folder (leave documents and profile pictures). Map pictures come
@@ -75,7 +76,8 @@ Give the demo a server or at least a **database and a Redis of its own**, never 
 4. Open `/api/health`: it answers 200 once the database does.
 5. Open the sign-in page and press one of the three demo buttons.
 
-An empty database is enough: the API creates the sample company when it starts. Do not run `db:seed`; it makes accounts
+An empty database is enough: the API creates the sample company after it starts, and the buttons appear once it is
+complete (`/api/demo` says `ready`). Do not run `db:seed`; it makes accounts
 that share one password. What visitors can and cannot do is in [DEMO.md](DEMO.md).
 
 ### Without Docker
@@ -96,7 +98,7 @@ skips what is already applied; if one fails, the API does not start. Run the ste
 ## Background jobs
 
 They run **inside the API process**, so at least one API server must run all the time with `JOBS_ENABLED` on. A host that
-puts the process to sleep when nobody visits also stops the jobs and the demo's reset.
+puts the process to sleep when nobody visits also stops the jobs and the demo's reset; the demo catches up when it wakes.
 
 | Job               | How often            | What it does                                                                         |
 | ----------------- | -------------------- | ------------------------------------------------------------------------------------ |

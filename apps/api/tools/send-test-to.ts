@@ -47,6 +47,7 @@ async function main(): Promise<void> {
   const parsed = z.email().safeParse(process.argv[2]);
   if (!parsed.success) throw new Error('Usage: pnpm mail:send-test <address>');
   const environment = loadEnvironment();
+  if (environment.MAIL_MODE === 'off') throw new Error('MAIL_MODE is off: nothing can be sent.');
   if (isRefusedRecipient(parsed.data, environment))
     throw new Error('That is a demo or test domain; real delivery refuses it outside production.');
   if (!(await confirmed(describePlan(parsed.data, environment)))) {

@@ -2,6 +2,7 @@
 // A ?redirect= path (checked by safeRedirectPath) is honoured after sign-in.
 import { useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { useAccountMail } from '@/features/demo/api/demo-api';
 import { DemoSignIn } from '@/features/demo/components/demo-sign-in';
 import { AuthLayout } from '../components/auth-layout';
 import { AuthTabs } from '../components/auth-tabs';
@@ -19,6 +20,7 @@ export function SignInPage({ redirect }: { redirect?: string }) {
   const knownEmail = useRouterState({
     select: (state) => (state.location.state as SignInHistoryState).email,
   });
+  const accountMail = useAccountMail();
   const state = useSignInForm(redirect, knownEmail);
   if (state.verification)
     return (
@@ -32,8 +34,8 @@ export function SignInPage({ redirect }: { redirect?: string }) {
     );
   return (
     <AuthLayout title={t('welcomeBack')} subtitle={t('signInSubtitle')} hasRequired>
-      <AuthTabs active="sign-in" />
-      <SignInForm state={state} />
+      {accountMail ? <AuthTabs active="sign-in" /> : null}
+      <SignInForm state={state} canReset={accountMail} />
       <DemoSignIn />
     </AuthLayout>
   );

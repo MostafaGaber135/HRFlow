@@ -15,7 +15,7 @@ import type { MailTask } from '../src/mail/mail-task.js';
 import { MAIL_QUEUE_NAME, mailQueuePrefix } from '../src/mail/mail.queue.js';
 import { hostOf } from '../src/common/connection-error.js';
 import { mailSamples } from './mail-samples.js';
-import { loadEnvironment, type Environment } from '../src/config/environment.js';
+import { loadEnvironment, redisUrlOf, type Environment } from '../src/config/environment.js';
 
 const RECIPIENT = 'mail-test@hrflow.local';
 const WORKER_WAIT_MILLISECONDS = 5_000;
@@ -23,7 +23,7 @@ const REMOVE_WHEN_DONE = { removeOnComplete: true, removeOnFail: true } as const
 
 /** Queues a task without a recipient and waits until a running API has taken it; the task itself sends nothing. */
 async function isQueueServed(environment: Environment): Promise<boolean> {
-  const connection = { url: environment.REDIS_URL };
+  const connection = { url: redisUrlOf(environment) };
   const prefix = mailQueuePrefix(environment);
   const queue = new Queue<MailTask>(MAIL_QUEUE_NAME, { connection, prefix });
   const events = new QueueEvents(MAIL_QUEUE_NAME, { connection, prefix });
@@ -75,13 +75,14 @@ async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production')
     throw new Error('mail:test is a development tool and refuses to run in production.');
   const environment = loadEnvironment();
+  if (environment.MAIL_MODE === 'off') throw new Error('MAIL_MODE is off: nothing can be sent.');
   const transport = new MailTransport(environment);
-  const redis = new Redis(environment.REDIS_URL, { maxRetriesPerRequest: 2 });
+  const redis = new Redis(redisUrlOf(environment), { maxRetriesPerRequest: 2 });
   redis.on('error', () => undefined); // The check below reports it.
   try {
     const problems = await new MailCheck(environment, redis, transport).findProblems();
     if (problems.length > 0) throw new Error(problems.join('\n'));
-    console.warn(`OK    queue: Redis at ${hostOf(environment.REDIS_URL)}`);
+    console.warn(`OK    queue: Redis at ${hostOf(redisUrlOf(environment))}`);
     console.warn(
       `OK    mail server: ${environment.MAIL_MODE} at ${hostOf(mailServerUrl(environment))}`,
     );

@@ -77,6 +77,48 @@ describe('loadEnvironment', () => {
     expect(loadEnvironment(production).WEB_APP_URL).toBe(production.WEB_APP_URL);
   });
 
+  it('runs without e-mail only as the public demo, in production too', () => {
+    const { SMTP_URL: _url, MAIL_FROM_ADDRESS: _from, MAIL_FROM_NAME: _name, ...rest } = production;
+    const off = { ...rest, MAIL_MODE: 'off' };
+    expect(loadEnvironment({ ...off, DEMO_MODE: 'true' }).MAIL_MODE).toBe('off');
+    for (const source of [
+      off,
+      { ...off, DEMO_MODE: 'false' },
+      { ...validSource, MAIL_MODE: 'off' },
+    ])
+      expect(() => loadEnvironment(source)).toThrow(/MAIL_MODE: off is only for the public demo/);
+  });
+
+  it('runs without Redis only as a demo without jobs and mail, which then needs the timer’s secret', () => {
+    const { REDIS_URL: _redis, ...withoutRedis } = validSource;
+    const demo = {
+      ...withoutRedis,
+      DEMO_MODE: 'true',
+      JOBS_ENABLED: 'false',
+      MAIL_MODE: 'off',
+      CRON_SECRET: 'c'.repeat(32),
+    };
+    expect(loadEnvironment(demo).REDIS_URL).toBeUndefined();
+    for (const source of [
+      withoutRedis,
+      { ...demo, DEMO_MODE: 'false', MAIL_MODE: 'mailpit' },
+      { ...demo, JOBS_ENABLED: 'true' },
+      { ...demo, MAIL_MODE: 'mailpit' },
+    ])
+      expect(() => loadEnvironment(source)).toThrow(/REDIS_URL: required/);
+    const { CRON_SECRET: _secret, ...withoutSecret } = demo;
+    expect(() => loadEnvironment(withoutSecret)).toThrow(/CRON_SECRET: required without Redis/);
+    expect(() => loadEnvironment({ ...demo, CRON_SECRET: 'short' })).toThrow(/CRON_SECRET/);
+  });
+
+  it('starts on Vercel only in its Production environment', () => {
+    expect(loadEnvironment({ ...validSource, VERCEL_ENV: 'production' }).VERCEL_ENV).toBe(
+      'production',
+    );
+    for (const VERCEL_ENV of ['preview', 'development', ''])
+      expect(() => loadEnvironment({ ...validSource, VERCEL_ENV })).toThrow(/only in Vercel's/);
+  });
+
   it('refuses the password of the sample accounts in production, without repeating it', () => {
     const withSeed = { ...production, SEED_DEFAULT_PASSWORD: 'some-seed-password-9' };
     expect(() => loadEnvironment(withSeed)).toThrow(/SEED_DEFAULT_PASSWORD/);

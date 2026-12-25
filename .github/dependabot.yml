@@ -1,18 +1,45 @@
+# Once a month, one pull request per kind with every small update in it. New major versions are left out: they need
+# somebody to read what changed and are done by hand. Security alerts are separate and are not held back for a month.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 10
+      interval: monthly
     groups:
-      minor-and-patch:
+      npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+  # The Dockerfiles are in these folders; looking in the root found none and failed.
   - package-ecosystem: docker
+    directories: [/docker/api, /docker/web]
+    schedule:
+      interval: monthly
+    groups:
+      images-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: monthly
+    groups:
+      services-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

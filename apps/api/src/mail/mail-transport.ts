@@ -15,7 +15,7 @@ export interface MailMessage {
   html: string;
 }
 
-/** `refused`: the guard kept a demo address from real delivery; nothing was sent. */
+/** `refused`: the guard kept a demo address from real delivery, or mail is off; nothing was sent. */
 export type SendOutcome = 'sent' | 'refused';
 
 @Injectable()

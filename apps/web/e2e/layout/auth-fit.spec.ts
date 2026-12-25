@@ -154,6 +154,8 @@ for (const viewport of VIEWPORTS) {
           );
           await mockApi(page, undefined, { demo: Boolean(demo) });
           await page.goto(String(url), { waitUntil: 'networkidle' });
+          // A slow computer can be done with the network before the form is drawn.
+          await page.locator('button[type=submit]').waitFor();
           await page.evaluate(() => document.fonts.ready);
           await expect(page.locator('[data-demo-row]')).toHaveCount(demo ? 1 : 0);
           expectFits(await measureFit(page), `${name} (clean)`);

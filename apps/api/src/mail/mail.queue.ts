@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import { describeConnectionError } from '../common/connection-error.js';
-import { ENVIRONMENT, type Environment } from '../config/environment.js';
+import { ENVIRONMENT, redisUrlOf, type Environment } from '../config/environment.js';
 import { MailSender } from './mail-sender.js';
 import type { MailTask } from './mail-task.js';
 
@@ -45,7 +45,8 @@ function describe(task: MailTask | undefined): string {
 export class MailQueue implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(MailQueue.name);
   private readonly prefix: string;
-  private readonly queue: Queue<MailTask>;
+  /** Missing in a demo without Redis, which sends no mail either. */
+  private readonly queue: Queue<MailTask> | undefined;
   private worker: Worker<MailTask> | undefined;
 
   constructor(
@@ -53,6 +54,7 @@ export class MailQueue implements OnApplicationBootstrap, OnApplicationShutdown 
     private readonly sender: MailSender,
   ) {
     this.prefix = mailQueuePrefix(environment);
+    if (!environment.REDIS_URL) return;
     this.queue = new Queue(MAIL_QUEUE_NAME, {
       connection: { url: environment.REDIS_URL },
       prefix: this.prefix,
@@ -64,17 +66,17 @@ export class MailQueue implements OnApplicationBootstrap, OnApplicationShutdown 
     if (!this.environment.JOBS_ENABLED) return;
     this.startWorker();
     const purge = { name: 'purge', data: { kind: 'purge' as const }, opts: TASK_OPTIONS };
-    await this.queue.upsertJobScheduler('purge', { every: PURGE_EVERY_MILLISECONDS }, purge);
+    await this.queue?.upsertJobScheduler('purge', { every: PURGE_EVERY_MILLISECONDS }, purge);
   }
 
   async onApplicationShutdown(): Promise<void> {
     await this.worker?.close();
-    await this.queue.close();
+    await this.queue?.close();
   }
 
   startWorker(): void {
     this.worker = new Worker<MailTask>(MAIL_QUEUE_NAME, ({ data }) => this.process(data), {
-      connection: { url: this.environment.REDIS_URL, maxRetriesPerRequest: null },
+      connection: { url: redisUrlOf(this.environment), maxRetriesPerRequest: null },
       prefix: this.prefix,
     });
     this.worker.on('error', this.onError);
@@ -88,19 +90,25 @@ export class MailQueue implements OnApplicationBootstrap, OnApplicationShutdown 
   }
 
   async add(task: MailTask): Promise<void> {
-    await this.queue.add('send', task, TASK_OPTIONS);
+    if (this.isOff) return;
+    await this.queue?.add('send', task, TASK_OPTIONS);
   }
 
   /** For mails that only accompany something already done: a queue problem is logged and nothing else fails. */
   async addQuietly(tasks: readonly MailTask[]): Promise<void> {
-    if (tasks.length === 0) return;
+    if (tasks.length === 0 || this.isOff) return;
     try {
-      await this.queue.addBulk(tasks.map((data) => ({ name: 'send', data, opts: TASK_OPTIONS })));
+      await this.queue?.addBulk(tasks.map((data) => ({ name: 'send', data, opts: TASK_OPTIONS })));
     } catch (error) {
       this.logger.error(
         `Not queued: ${tasks.map(describe).join(', ')} (${describeConnectionError(error)})`,
       );
     }
+  }
+
+  /** MAIL_MODE=off, the public demo without a mail server: nothing is queued, so nothing waits to fail. */
+  private get isOff(): boolean {
+    return this.environment.MAIL_MODE === 'off';
   }
 
   private async process(task: MailTask): Promise<void> {
