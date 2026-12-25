@@ -7,15 +7,7 @@ import type { GeoPoint } from '@hrflow/shared';
 import { control, type LatLngExpression } from 'leaflet';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  AttributionControl,
-  Circle,
-  CircleMarker,
-  MapContainer,
-  TileLayer,
-  useMap,
-  useMapEvents,
-} from 'react-leaflet';
+import { Circle, CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 
 const TILE_URL: string =
   import.meta.env.VITE_MAP_TILE_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -105,6 +97,23 @@ function MapControls() {
   return null;
 }
 
+/**
+ * Who made the map. A new control for each language: Leaflet counts the credits its layers bring, and one counted twice
+ * stayed next to its translation. So the tile layer brings none.
+ */
+function MapCredit() {
+  const map = useMap();
+  const { t } = useTranslation('settings');
+  const credit = t('map.credit');
+  useEffect(() => {
+    const line = control.attribution({ prefix: false }).addAttribution(credit).addTo(map);
+    return () => {
+      line.remove();
+    };
+  }, [map, credit]);
+  return null;
+}
+
 function OfficeCircle({ office, radiusMeters }: { office: GeoPoint; radiusMeters: number }) {
   const center: LatLngExpression = [office.latitude, office.longitude];
   return (
@@ -117,8 +126,6 @@ function OfficeCircle({ office, radiusMeters }: { office: GeoPoint; radiusMeters
 }
 
 export function GeofenceMap({ office, radiusMeters, label, onPick }: GeofenceMapProps) {
-  const { t } = useTranslation('settings');
-  const credit = t('map.credit');
   return (
     <div
       role="region"
@@ -134,8 +141,8 @@ export function GeofenceMap({ office, radiusMeters, label, onPick }: GeofenceMap
         zoomControl={false}
         className="size-full cursor-crosshair! bg-muted! font-[inherit]!"
       >
-        <TileLayer url={TILE_URL} attribution={credit} />
-        <AttributionControl prefix={false} />
+        <TileLayer url={TILE_URL} />
+        <MapCredit />
         <MapControls />
         <PickPlace onPick={onPick} />
         {office ? <OfficeCircle office={office} radiusMeters={radiusMeters} /> : null}
