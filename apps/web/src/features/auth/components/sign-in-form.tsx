@@ -66,7 +66,13 @@ function EmailField({ state }: { state: SignInFormState }) {
   );
 }
 
-function CredentialFields({ state }: { state: SignInFormState }) {
+interface SignInFormProps {
+  state: SignInFormState;
+  /** False where the server sends no e-mail, and so no code for a new password. */
+  canReset: boolean;
+}
+
+function CredentialFields({ state, canReset }: SignInFormProps) {
   const { t } = useTranslation('auth');
   const { errors } = state.form.formState;
   return (
@@ -77,9 +83,11 @@ function CredentialFields({ state }: { state: SignInFormState }) {
         label={t('password')}
         required
         labelAction={
-          <Link to="/forgot-password" className={LINK_CLASS}>
-            {t('forgotPassword')}
-          </Link>
+          canReset ? (
+            <Link to="/forgot-password" className={LINK_CLASS}>
+              {t('forgotPassword')}
+            </Link>
+          ) : undefined
         }
         error={fieldMessage(errors.password, state.messages.password)}
       >
@@ -96,7 +104,7 @@ function CredentialFields({ state }: { state: SignInFormState }) {
   );
 }
 
-export function SignInForm({ state }: { state: SignInFormState }) {
+export function SignInForm({ state, canReset }: SignInFormProps) {
   const { t } = useTranslation('auth');
   return (
     <form
@@ -106,7 +114,7 @@ export function SignInForm({ state }: { state: SignInFormState }) {
         void state.submit(event);
       }}
     >
-      <CredentialFields state={state} />
+      <CredentialFields state={state} canReset={canReset} />
       <RememberMe state={state} />
       <Button
         type="submit"

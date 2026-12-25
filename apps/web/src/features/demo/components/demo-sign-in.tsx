@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { useEnterApp } from '@/features/auth/hooks/use-auth-actions';
 import { useErrorText } from '@/lib/use-error-text';
-import { demoSignIn, useDemoEnabled } from '../api/demo-api';
+import { demoSignIn, useDemoReady } from '../api/demo-api';
 
 function useDemoSignIn() {
   const errorText = useErrorText();
@@ -59,5 +59,5 @@ function DemoButtons() {
 }
 
 export function DemoSignIn() {
-  return useDemoEnabled() ? <DemoButtons /> : null;
+  return useDemoReady() ? <DemoButtons /> : null;
 }
