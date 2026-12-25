@@ -46,7 +46,7 @@ export default defineConfig({
     {
       command: `pnpm exec vite build && pnpm exec vite preview --port ${String(WEB_PORT)} --strictPort`,
       url: WEB_URL,
-      // As on the free host (docs/DEPLOY.md).
+      // As on the free host (docs/FREE-DEMO.md).
       env: { API_PROXY_TARGET: API_URL, VITE_API_SLEEPS: 'true' },
       timeout: START_TIMEOUT_MS,
       reuseExistingServer: Boolean(process.env.E2E_REUSE),

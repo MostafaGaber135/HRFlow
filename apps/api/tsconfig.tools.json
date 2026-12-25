@@ -6,5 +6,5 @@
     "outDir": "dist-tools"
   },
   "include": ["src", "tools"],
-  "exclude": ["src/**/*.test.ts"]
+  "exclude": ["src/**/*.test.ts", "tools/**/*.test.ts"]
 }
