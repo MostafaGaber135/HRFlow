@@ -3,6 +3,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ENVIRONMENT, type Environment } from '../config/environment.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { findDemoCompany } from './data/demo-company.js';
 import { EMPLOYEES } from './data/sample-data.js';
 
 /** The part after the @ of the demo accounts; the tests use one of their own. */
@@ -12,6 +13,9 @@ export const DEMO_EMAIL_DOMAIN = Symbol('DEMO_EMAIL_DOMAIN');
  * visitor is kept; and such a session ends by itself when the demo is switched off.
  */
 export const DEMO_DEVICE = 'demo';
+
+/** Any number of our own. The reset holds this database lock; servers and visitors' changes wait for it. */
+export const DEMO_DATA_LOCK = 14_122_026;
 
 @Injectable()
 export class DemoPolicy {
@@ -40,6 +44,16 @@ export class DemoPolicy {
       where: { companyId, email: `${owner?.emailLocalPart ?? ''}@${this.domain}` },
     });
     return found > 0;
+  }
+
+  /** True once the sample company is there; the reset saves it complete or not at all. */
+  async isReady(): Promise<boolean> {
+    return this.isOn && (await findDemoCompany(this.prisma, this.domain)) !== undefined;
+  }
+
+  /** Sign-up and "Forgot password?" need a code by e-mail; with MAIL_MODE=off nobody would ever get one. */
+  get offersAccountMail(): boolean {
+    return this.environment.MAIL_MODE !== 'off';
   }
 
   /** A visitor's session from before the demo was switched off; the accounts are ordinary ones again. */

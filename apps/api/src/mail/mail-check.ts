@@ -29,6 +29,12 @@ export class MailCheck implements OnModuleInit {
   }
 
   async report(): Promise<void> {
+    if (this.environment.MAIL_MODE === 'off') {
+      this.logger.log(
+        'MAIL_MODE is off: no e-mail is sent; sign-up and password reset are closed.',
+      );
+      return;
+    }
     const problems = await this.findProblems();
     for (const problem of problems) this.logger.error(problem);
     if (!this.environment.JOBS_ENABLED)

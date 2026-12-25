@@ -36,6 +36,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { MailQueue } from '../mail/mail.queue.js';
 import { OtpService } from '../otp/otp.service.js';
 import { RateLimiter } from '../security/rate-limiter.js';
+import { AccountMailGuard } from './account-mail.guard.js';
 import { clearAuthCookies, readCookie, setAuthCookies, setDeviceCookie } from './auth-cookies.js';
 import { AUTH_RATE_RULES, throttleKeys } from './auth-throttle.js';
 import { AnyAuthenticated } from '../authorization/authorization-policy.js';
@@ -90,6 +91,7 @@ export class AuthController {
   /** Always answers with a challenge; nothing is created before its code comes back. */
   @Public()
   @Post('sign-up')
+  @UseGuards(AccountMailGuard)
   @HttpCode(HttpStatus.ACCEPTED)
   signUp(
     @Body(new ZodValidationPipe(signUpSchema)) input: SignUpInput,
@@ -100,6 +102,7 @@ export class AuthController {
 
   @Public()
   @Post('verify-email')
+  @UseGuards(AccountMailGuard)
   @HttpCode(HttpStatus.OK)
   async verifyEmail(
     @Body(new ZodValidationPipe(otpCheckSchema)) input: OtpCheckInput,
@@ -117,6 +120,7 @@ export class AuthController {
   /** Another code for any open challenge: sign-up, password reset or a new address. */
   @Public()
   @Post('resend-code')
+  @UseGuards(AccountMailGuard)
   @HttpCode(HttpStatus.OK)
   async resendCode(
     @Body(new ZodValidationPipe(otpResendSchema)) { challengeId }: OtpResendInput,
@@ -130,6 +134,7 @@ export class AuthController {
   /** Whether the e-mail with the code went out. Says nothing about the address: unknown ones read as sent. */
   @Public()
   @Post('code-mail')
+  @UseGuards(AccountMailGuard)
   @HttpCode(HttpStatus.OK)
   codeMail(
     @Body(new ZodValidationPipe(otpResendSchema)) { challengeId }: OtpResendInput,
@@ -157,6 +162,7 @@ export class AuthController {
   /** The "This wasn't me" button of the new-sign-in e-mail. Works once; unknown and used links answer alike. */
   @Public()
   @Post('not-me')
+  @UseGuards(AccountMailGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async notMe(
     @Body(new ZodValidationPipe(signInAlertSchema)) { token }: SignInAlertInput,

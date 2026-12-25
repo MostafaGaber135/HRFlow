@@ -75,6 +75,7 @@ async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production')
     throw new Error('mail:test is a development tool and refuses to run in production.');
   const environment = loadEnvironment();
+  if (environment.MAIL_MODE === 'off') throw new Error('MAIL_MODE is off: nothing can be sent.');
   const transport = new MailTransport(environment);
   const redis = new Redis(environment.REDIS_URL, { maxRetriesPerRequest: 2 });
   redis.on('error', () => undefined); // The check below reports it.
