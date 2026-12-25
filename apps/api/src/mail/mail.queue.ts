@@ -88,12 +88,13 @@ export class MailQueue implements OnApplicationBootstrap, OnApplicationShutdown 
   }
 
   async add(task: MailTask): Promise<void> {
+    if (this.isOff) return;
     await this.queue.add('send', task, TASK_OPTIONS);
   }
 
   /** For mails that only accompany something already done: a queue problem is logged and nothing else fails. */
   async addQuietly(tasks: readonly MailTask[]): Promise<void> {
-    if (tasks.length === 0) return;
+    if (tasks.length === 0 || this.isOff) return;
     try {
       await this.queue.addBulk(tasks.map((data) => ({ name: 'send', data, opts: TASK_OPTIONS })));
     } catch (error) {
@@ -101,6 +102,11 @@ export class MailQueue implements OnApplicationBootstrap, OnApplicationShutdown 
         `Not queued: ${tasks.map(describe).join(', ')} (${describeConnectionError(error)})`,
       );
     }
+  }
+
+  /** MAIL_MODE=off, the public demo without a mail server: nothing is queued, so nothing waits to fail. */
+  private get isOff(): boolean {
+    return this.environment.MAIL_MODE === 'off';
   }
 
   private async process(task: MailTask): Promise<void> {

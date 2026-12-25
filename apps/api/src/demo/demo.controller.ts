@@ -1,4 +1,4 @@
-// /api/demo: whether this server is the public demo, and the one-click sign-in (404 when it is not).
+// /api/demo: whether this server is the public demo and its sample company is there, and the one-click sign-in (404 when it is not).
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
 import {
   demoSignInSchema,
@@ -24,8 +24,13 @@ export class DemoController {
   /** Asked by the sign-in page, which shows the three buttons only when the answer is yes. */
   @Public()
   @Get()
-  status(): DemoStatus {
-    return { enabled: this.demo.isOn };
+  async status(): Promise<DemoStatus> {
+    if (!this.demo.isOn) return { enabled: false };
+    return {
+      enabled: true,
+      ready: await this.demo.isReady(),
+      accountMail: this.demo.offersAccountMail,
+    };
   }
 
   @Public()

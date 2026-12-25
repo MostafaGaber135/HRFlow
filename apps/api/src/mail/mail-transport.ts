@@ -15,7 +15,7 @@ export interface MailMessage {
   html: string;
 }
 
-/** `refused`: the guard kept a demo address from real delivery; nothing was sent. */
+/** `refused`: the guard kept a demo address from real delivery, or mail is off; nothing was sent. */
 export type SendOutcome = 'sent' | 'refused';
 
 @Injectable()
@@ -39,7 +39,9 @@ export class MailTransport {
   async send(message: MailMessage): Promise<SendOutcome> {
     const { MAIL_FROM_ADDRESS, MAIL_FROM_NAME, MAIL_REPLY_TO } = this.environment;
     if (isRefusedRecipient(message.to, this.environment)) {
-      this.logger.warn(`Not sent: ${domainOf(message.to)} is a demo or test domain.`);
+      this.logger.warn(
+        `Not sent: ${domainOf(message.to)} is a demo or test domain, or MAIL_MODE is off.`,
+      );
       return 'refused';
     }
     await this.transporter.sendMail({

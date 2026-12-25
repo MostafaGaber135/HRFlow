@@ -24,12 +24,13 @@ export function isDemoAddress(address: string): boolean {
 
 /**
  * True when this address must not be sent to now. Mailpit catches everything, so it needs no guard; but while the
- * public demo is on, nothing at all goes to its accounts.
+ * public demo is on, nothing at all goes to its accounts, and with MAIL_MODE=off to nobody.
  */
 export function isRefusedRecipient(
   address: string,
   { NODE_ENV, MAIL_MODE, DEMO_MODE }: Pick<Environment, 'NODE_ENV' | 'MAIL_MODE' | 'DEMO_MODE'>,
 ): boolean {
+  if (MAIL_MODE === 'off') return true;
   if (DEMO_MODE && domainOf(address) === SAMPLE_COMPANY_DOMAIN) return true;
   return MAIL_MODE === 'smtp' && NODE_ENV !== 'production' && isDemoAddress(address);
 }

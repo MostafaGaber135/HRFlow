@@ -74,15 +74,17 @@ async function offerReset(port: number): Promise<void> {
   }).listen(port, 'localhost');
 }
 
-/** main.js starts the server without waiting for it. Its settings are read, and its data is there, once it answers. */
-async function untilItAnswers(port: number): Promise<void> {
+/** main.js starts the server without waiting for it, and the sample company is created behind it. */
+async function untilReady(port: number): Promise<void> {
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    const answer = await fetch(`http://localhost:${String(port)}/api/health`).catch(() => null);
-    if (answer?.ok) return;
+    const answer = await fetch(`http://localhost:${String(port)}/api/demo`)
+      .then((response) => response.json() as Promise<{ ready?: boolean }>)
+      .catch(() => null);
+    if (answer?.ready) return;
     await setTimeout(START_POLL_MS);
   }
-  throw new Error('The server did not start in time.');
+  throw new Error('The demo company was not ready in time.');
 }
 
 async function main(): Promise<void> {
@@ -98,7 +100,8 @@ async function main(): Promise<void> {
     REDIS_URL: redisUrl.href,
     WEB_APP_URL: webUrl,
     // Always Mailpit, whatever .env says; the tests delete what this sender sent, and nothing else, from it.
-    MAIL_MODE: 'mailpit',
+    // The demo sends none, as on its free host.
+    MAIL_MODE: IS_DEMO ? 'off' : 'mailpit',
     MAIL_FROM_ADDRESS: 'no-reply@e2e.test',
     MAIL_FROM_NAME: 'HRFlow',
     CORS_ALLOWED_ORIGINS: webUrl,
@@ -116,7 +119,7 @@ async function main(): Promise<void> {
   await import('../src/main.js');
   if (!IS_DEMO) return;
   const port = Number(required('API_PORT'));
-  await untilItAnswers(port);
+  await untilReady(port);
   await offerReset(port + 1);
 }
 

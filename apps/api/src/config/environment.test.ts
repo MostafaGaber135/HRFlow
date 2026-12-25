@@ -77,6 +77,18 @@ describe('loadEnvironment', () => {
     expect(loadEnvironment(production).WEB_APP_URL).toBe(production.WEB_APP_URL);
   });
 
+  it('runs without e-mail only as the public demo, in production too', () => {
+    const { SMTP_URL: _url, MAIL_FROM_ADDRESS: _from, MAIL_FROM_NAME: _name, ...rest } = production;
+    const off = { ...rest, MAIL_MODE: 'off' };
+    expect(loadEnvironment({ ...off, DEMO_MODE: 'true' }).MAIL_MODE).toBe('off');
+    for (const source of [
+      off,
+      { ...off, DEMO_MODE: 'false' },
+      { ...validSource, MAIL_MODE: 'off' },
+    ])
+      expect(() => loadEnvironment(source)).toThrow(/MAIL_MODE: off is only for the public demo/);
+  });
+
   it('refuses the password of the sample accounts in production, without repeating it', () => {
     const withSeed = { ...production, SEED_DEFAULT_PASSWORD: 'some-seed-password-9' };
     expect(() => loadEnvironment(withSeed)).toThrow(/SEED_DEFAULT_PASSWORD/);
