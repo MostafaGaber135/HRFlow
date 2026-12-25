@@ -11,6 +11,7 @@ const vercel = JSON.parse(readFileSync(resolve(__dirname, '../../vercel.json'), 
   services: Record<
     'web' | 'api',
     {
+      installCommand: string;
       buildCommand: string;
       rewrites?: { source: string; destination: string }[];
       headers: { source: string; headers: { key: string; value: string }[] }[];
@@ -69,6 +70,11 @@ describe('security headers', () => {
     expect(vercel.services.api.buildCommand).toBe('pnpm run build:vercel');
     expect(JSON.stringify(vercel)).not.toMatch(/db:|migrate|seed/);
     expect(vercel.crons.map(({ path }) => path)).toEqual(['/api/demo/reset']);
+  });
+
+  it('vercel.json installs both services at the repository root, so they share one package store', () => {
+    for (const { installCommand } of Object.values(vercel.services))
+      expect(installCommand).toMatch(/(^| )pnpm -w install --frozen-lockfile /);
   });
 
   it('vercel.json takes the PDF fonts along, which its build does not find by itself', () => {
