@@ -1,4 +1,4 @@
-// In-process RateLimiterStore for unit tests; production always uses RedisRateLimiterStore.
+// In-process RateLimiterStore for tests and for the public demo without Redis. Every other server uses RedisRateLimiterStore.
 // Pass a clock function to move time forward in tests.
 import type { RateLimiterStore } from './rate-limiter.js';
 

@@ -1,4 +1,4 @@
-// The way into the public demo and its hourly reset. Both do nothing while DEMO_MODE is off.
+// The way into the public demo and its reset, hourly or by the host's timer. Both do nothing while DEMO_MODE is off.
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { LeaveModule } from '../leave/leave.module.js';
