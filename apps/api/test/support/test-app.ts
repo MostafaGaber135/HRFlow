@@ -93,7 +93,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   /** One trusted proxy hop lets each test act from its own client IP through X-Forwarded-For. */
   configureApp(app, { ...environment, TRUST_PROXY_HOPS: 1 });
   await app.init();
-  app.get(MailQueue).startWorker();
+  if (environment.REDIS_URL) app.get(MailQueue).startWorker();
   const prisma = app.get(PrismaService);
   const companies: string[] = [];
   return {

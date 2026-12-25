@@ -28,8 +28,11 @@ export class DemoResetService {
     private readonly clock: Clock,
   ) {}
 
-  /** Returns the demo company's id. Two at the same moment run one after the other. */
-  async reset(): Promise<string> {
+  /**
+   * Returns the demo company's id. Two at the same moment, on any servers, run one after the other. With
+   * `onlyIfMissing` the second finds the first one's company and leaves it alone.
+   */
+  async reset({ onlyIfMissing = false } = {}): Promise<string> {
     const saved: string[] = [];
     const saveFile = async (companyId: string, content: Buffer) => {
       const key = await this.storage.save(companyId, content);
@@ -40,7 +43,9 @@ export class DemoResetService {
       const { demo, replacedFiles } = await this.prisma.$transaction(
         async (tx) => {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(${DEMO_DATA_LOCK})`;
-          const demo = (await findDemoCompany(tx, this.demo.domain)) ?? (await this.create(tx));
+          const existing = await findDemoCompany(tx, this.demo.domain);
+          if (existing && onlyIfMissing) return { demo: existing, replacedFiles: [] };
+          const demo = existing ?? (await this.create(tx));
           // Settings wait until the data is back. Signing in only refers to the company, so it does not wait; what a
           // visitor may change waits in DemoWriteGuard.
           await tx.$executeRaw`SELECT 1 FROM "Company" WHERE "id" = ${demo.companyId}::uuid FOR NO KEY UPDATE`;

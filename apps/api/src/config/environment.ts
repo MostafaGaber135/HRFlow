@@ -3,6 +3,7 @@
 import { z } from 'zod';
 
 const MINIMUM_SECRET_LENGTH = 32;
+const MINIMUM_CRON_SECRET_LENGTH = 32;
 const DEFAULT_API_PORT = 3000;
 const DEFAULT_ACCESS_TOKEN_TTL_SECONDS = 900;
 const DEFAULT_REFRESH_TOKEN_TTL_DAYS = 7;
@@ -36,7 +37,8 @@ export const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(DEFAULT_API_PORT),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  /** Left out only by the public demo without jobs and mail (docs/FREE-DEMO.md); then each process counts by itself. */
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   JWT_ACCESS_SECRET: z.string().min(MINIMUM_SECRET_LENGTH),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce
     .number()
@@ -95,6 +97,10 @@ export const environmentSchema = z.object({
    * nothing can be changed and the data is put back every hour. Never on a server with real companies.
    */
   DEMO_MODE: z.stringbool().default(false),
+  /** What the host's timer sends to reset the demo; the route refuses everybody else. */
+  CRON_SECRET: z.string().min(MINIMUM_CRON_SECRET_LENGTH).optional(),
+  /** Set by Vercel itself. Only its Production environment may reach the database. */
+  VERCEL_ENV: z.string().optional(),
   /** Reverse proxies in front of the API; client IPs for rate limits are read through this many hops. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(DEFAULT_TRUST_PROXY_HOPS),
 });
@@ -119,6 +125,33 @@ function mailProblemsOf(source: NodeJS.ProcessEnv, environment: Environment): st
   return REQUIRED_FOR_SMTP.filter((name) => !source[name]?.trim()).map(
     (name) => `${name}: required when MAIL_MODE=smtp`,
   );
+}
+
+/** Redis carries the jobs, the mail queue and the shared sign-in limits. Only a demo without the first two may do without. */
+function redisProblemsOf(environment: Environment): string[] {
+  if (environment.REDIS_URL) return [];
+  const isSmallDemo =
+    environment.DEMO_MODE && !environment.JOBS_ENABLED && environment.MAIL_MODE === 'off';
+  if (!isSmallDemo)
+    return [
+      'REDIS_URL: required, except with DEMO_MODE=true, JOBS_ENABLED=false and MAIL_MODE=off together',
+    ];
+  return environment.CRON_SECRET
+    ? []
+    : ['CRON_SECRET: required without Redis, because only the host can start the daily reset'];
+}
+
+/** A preview is built from any branch, so it must not run against the demo's data, whatever variables it was given. */
+function vercelProblemsOf({ VERCEL_ENV }: Environment): string[] {
+  return VERCEL_ENV === undefined || VERCEL_ENV === 'production'
+    ? []
+    : [`VERCEL_ENV: the API runs only in Vercel's Production environment, not in ${VERCEL_ENV}`];
+}
+
+/** For the parts that cannot work without Redis. */
+export function redisUrlOf({ REDIS_URL }: Pick<Environment, 'REDIS_URL'>): string {
+  if (!REDIS_URL) throw new Error('REDIS_URL is not set');
+  return REDIS_URL;
 }
 
 /** What development allows and production must not. Names the variables, never their values. */
@@ -148,6 +181,9 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): Enviro
   if (!result.success) {
     throw new Error(`Invalid environment configuration:\n${describeIssues(result.error)}`);
   }
+  const hostProblems = [...vercelProblemsOf(result.data), ...redisProblemsOf(result.data)];
+  if (hostProblems.length > 0)
+    throw new Error(`Invalid environment configuration:\n  - ${hostProblems.join('\n  - ')}`);
   const mailProblems = mailProblemsOf(source, result.data);
   if (mailProblems.length > 0)
     throw new Error(`Invalid mail configuration:\n  - ${mailProblems.join('\n  - ')}`);

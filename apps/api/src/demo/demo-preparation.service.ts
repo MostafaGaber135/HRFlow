@@ -7,6 +7,7 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import { waitUntil } from '@vercel/functions';
 import { setTimeout as wait } from 'node:timers/promises';
 import { ENVIRONMENT, type Environment } from '../config/environment.js';
 import { DemoPolicy } from './demo-policy.js';
@@ -16,6 +17,8 @@ export const PREPARATION_ATTEMPTS = 5;
 const FIRST_WAIT_MILLISECONDS = 5_000;
 /** The hourly timer is often overdue when a sleeping server wakes up, right after its own reset. */
 const FRESH_MILLISECONDS = 10 * 60_000;
+/** After a failed creation, visitors who keep asking do not start it again at once. */
+const REST_AFTER_FAILURE_MILLISECONDS = 5 * 60_000;
 
 @Injectable()
 export class DemoPreparationService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -23,6 +26,8 @@ export class DemoPreparationService implements OnApplicationBootstrap, OnApplica
   private readonly stopping = new AbortController();
   private running: Promise<void> | undefined;
   private finishedAt = -Infinity;
+  private creating = false;
+  private failedAt = -Infinity;
 
   constructor(
     @Inject(ENVIRONMENT) private readonly environment: Environment,
@@ -45,25 +50,51 @@ export class DemoPreparationService implements OnApplicationBootstrap, OnApplica
     await this.reset();
   }
 
-  /** Never rejects: the log says what went wrong and what visitors see meanwhile. */
-  async prepare(firstWait = FIRST_WAIT_MILLISECONDS): Promise<void> {
-    for (let attempt = 1; attempt <= PREPARATION_ATTEMPTS; attempt += 1) {
-      try {
-        await this.reset();
-        this.logger.log('The demo data is ready.');
-        return;
-      } catch (error) {
-        if (this.stopping.signal.aborted) return;
-        await this.report(error, attempt);
-        if (attempt < PREPARATION_ATTEMPTS && !(await this.pause(firstWait * 2 ** (attempt - 1))))
-          return;
-      }
-    }
+  /**
+   * Without Redis there are no timers and the process may sleep, so the first visitor to an empty database starts the
+   * creation. Not awaited; `waitUntil` keeps a Vercel function awake until it is done, and does nothing elsewhere.
+   */
+  createForVisitor(): void {
+    if (this.environment.REDIS_URL || this.creating) return;
+    if (performance.now() - this.failedAt < REST_AFTER_FAILURE_MILLISECONDS) return;
+    this.creating = true;
+    waitUntil(
+      this.prepare({ onlyIfMissing: true }).then((done) => {
+        this.creating = false;
+        if (!done) this.failedAt = performance.now();
+      }),
+    );
   }
 
-  private reset(): Promise<void> {
+  /** For the host's daily timer, which may call twice. False when every attempt failed; the log says why. */
+  async resetForTimer(): Promise<boolean> {
+    if (!this.running && performance.now() - this.finishedAt < FRESH_MILLISECONDS) return true;
+    return this.prepare();
+  }
+
+  /** Never rejects: the log says what went wrong and what visitors see meanwhile. False when it gave up. */
+  async prepare({
+    firstWait = FIRST_WAIT_MILLISECONDS,
+    onlyIfMissing = false,
+  } = {}): Promise<boolean> {
+    for (let attempt = 1; attempt <= PREPARATION_ATTEMPTS; attempt += 1) {
+      try {
+        await this.reset(onlyIfMissing);
+        this.logger.log('The demo data is ready.');
+        return true;
+      } catch (error) {
+        if (this.stopping.signal.aborted) return false;
+        await this.report(error, attempt);
+        if (attempt < PREPARATION_ATTEMPTS && !(await this.pause(firstWait * 2 ** (attempt - 1))))
+          return false;
+      }
+    }
+    return false;
+  }
+
+  private reset(onlyIfMissing = false): Promise<void> {
     this.running ??= this.data
-      .reset()
+      .reset({ onlyIfMissing })
       .then(() => {
         this.finishedAt = performance.now();
       })
@@ -79,8 +110,7 @@ export class DemoPreparationService implements OnApplicationBootstrap, OnApplica
     const state = exists
       ? 'could not be put back; the old data stays in use'
       : 'could not be created; the demo is not offered yet';
-    const next =
-      attempt < PREPARATION_ATTEMPTS ? 'Trying again soon' : 'Giving up until the next start';
+    const next = attempt < PREPARATION_ATTEMPTS ? 'Trying again soon' : 'Giving up for now';
     this.logger.error(
       `The demo data ${state} (attempt ${String(attempt)} of ${String(PREPARATION_ATTEMPTS)}): ${reason}. ${next}.`,
     );

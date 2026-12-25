@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { Queue, QueueEvents, Worker, type Job } from 'bullmq';
 import { describeConnectionError } from '../common/connection-error.js';
-import { ENVIRONMENT, type Environment } from '../config/environment.js';
+import { ENVIRONMENT, redisUrlOf, type Environment } from '../config/environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { runWithRequestContext } from '../tenancy/request-context.js';
 import { CheckInReminderJob } from './check-in-reminder.job.js';
@@ -78,7 +78,7 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
    * the prefix, so tests, a development server and the tool on one Redis never take each other's tasks.
    */
   start(prefix = `hrflow:${this.environment.NODE_ENV}`): Queue<TaskData> {
-    const connection = { url: this.environment.REDIS_URL };
+    const connection = { url: redisUrlOf(this.environment) };
     const onError = (error: Error) => {
       this.logger.error(`Queue connection: ${describeConnectionError(error)}`);
     };
@@ -112,7 +112,7 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
   async runAndWait(name: string, companyId: string): Promise<void> {
     if (!this.queue) throw new Error('Call start() first');
     const events = new QueueEvents(QUEUE_NAME, {
-      connection: { url: this.environment.REDIS_URL },
+      connection: { url: redisUrlOf(this.environment) },
       prefix: this.queue.opts.prefix,
     });
     try {
