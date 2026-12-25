@@ -26,6 +26,8 @@ import { safeRedirectPath } from '@/features/auth/redirect';
 import type { RequestListPath } from '@/features/leave/pages/request-detail-page';
 import { useSessionStore } from '@/features/auth/session-store';
 import { canAny } from '@/features/authorization/can';
+import { demoStatusQuery } from '@/features/demo/api/demo-api';
+import { apiMaySleep } from '@/lib/wake-up';
 import {
   homePathFor,
   MY_MONTH_PATH,
@@ -34,6 +36,7 @@ import {
   type AppPath,
 } from '@/features/shell/navigation';
 
+import { queryClient } from './query-client';
 import {
   AppShell,
   LegalPage,
@@ -67,6 +70,15 @@ function PagePending() {
   return <SplashScreen area />;
 }
 
+/** A free demo sends no e-mail, so pages that wait for a code lead to sign-in. Asked only in a build for such a host. */
+async function needsAccountMail(): Promise<void> {
+  if (!apiMaySleep()) return;
+  const status = await queryClient
+    .query({ ...demoStatusQuery, staleTime: 'static' })
+    .catch(() => undefined);
+  if (status?.accountMail === false) throw redirect({ to: '/login', replace: true });
+}
+
 async function redirectSignedIn(): Promise<void> {
   const session = await ensureSession();
   if (session) throw redirect({ to: homePathFor(session.user.permissions) ?? FALLBACK_PATH });
@@ -86,7 +98,8 @@ export function createPasswordRoutes<Root extends AnyRoute>(rootRoute: Root) {
   const notMe = createRoute({
     getParentRoute: () => rootRoute,
     path: '/not-me',
-    beforeLoad: ({ location }) => {
+    beforeLoad: async ({ location }) => {
+      await needsAccountMail();
       if (!location.hash) return;
       const parsed = signInAlertSchema.shape.token.safeParse(location.hash);
       const state: NotMeHistoryState = { notMeToken: parsed.success ? parsed.data : undefined };
@@ -124,7 +137,8 @@ function createPasswordRoute<Root extends AnyRoute, const Path extends PasswordP
   return createRoute({
     getParentRoute: () => rootRoute,
     path,
-    beforeLoad: ({ location }) => {
+    beforeLoad: async ({ location }) => {
+      await needsAccountMail();
       if (!location.hash) return;
       const state: PasswordHistoryState =
         path === '/accept-invite'
@@ -176,7 +190,10 @@ export function createAuthRoutes<Root extends AnyRoute>(rootRoute: Root) {
   const signUp = createRoute({
     getParentRoute: () => rootRoute,
     path: '/signup',
-    beforeLoad: redirectSignedIn,
+    beforeLoad: async () => {
+      await redirectSignedIn();
+      await needsAccountMail();
+    },
     component: SignUpPage,
   });
   const index = createRoute({

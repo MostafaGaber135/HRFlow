@@ -2,7 +2,7 @@
 // DEMO_MODE is off.
 import { Injectable } from '@nestjs/common';
 import { DemoPolicy } from '../demo/demo-policy.js';
-import { DemoResetService } from '../demo/demo-reset.service.js';
+import { DemoPreparationService } from '../demo/demo-preparation.service.js';
 import { requireCompanyId } from '../tenancy/request-context.js';
 import { minutes, type CompanyJob } from './company-job.js';
 
@@ -13,10 +13,10 @@ export class DemoResetJob implements CompanyJob {
 
   constructor(
     private readonly demo: DemoPolicy,
-    private readonly data: DemoResetService,
+    private readonly data: DemoPreparationService,
   ) {}
 
   async run(): Promise<void> {
-    if (await this.demo.isDemoCompany(requireCompanyId())) await this.data.reset();
+    if (await this.demo.isDemoCompany(requireCompanyId())) await this.data.resetUnlessFresh();
   }
 }

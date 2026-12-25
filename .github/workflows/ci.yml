@@ -67,8 +67,11 @@ jobs:
           cache: pnpm
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
+      # The typed rules hold every project's types at once, which no longer fits Node's default of about 2 GB.
       - name: Lint
         run: pnpm lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
       - name: Format check
         run: pnpm format:check
       - name: Typecheck

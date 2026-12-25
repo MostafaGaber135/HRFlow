@@ -4,7 +4,8 @@
 // the Docker images; it must send its mail to the same Mailpit.
 import { defineConfig, devices } from '@playwright/test';
 
-const API_PORT = 3100;
+/** Another project may use 3100 on the same computer: E2E_API_PORT=3120 pnpm test:e2e. */
+const API_PORT = Number(process.env.E2E_API_PORT ?? '3100');
 const WEB_PORT = 5190;
 const API_URL = `http://localhost:${String(API_PORT)}`;
 const WEB_URL = `http://localhost:${String(WEB_PORT)}`;

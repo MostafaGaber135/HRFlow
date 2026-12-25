@@ -11,7 +11,9 @@ import { LocaleProvider } from './app/providers/locale-provider';
 import { queryClient } from './app/query-client';
 import { ThemeProvider } from './app/providers/theme-provider';
 import { router } from './app/router';
+import { WakeScreen } from './app/wake-screen';
 import { followOtherTabs } from './features/auth/session-tabs';
+import { apiMaySleep } from './lib/wake-up';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -28,6 +30,7 @@ createRoot(rootElement).render(
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />
         </QueryClientProvider>
+        {apiMaySleep() ? <WakeScreen /> : null}
       </LocaleProvider>
     </ThemeProvider>
   </StrictMode>,

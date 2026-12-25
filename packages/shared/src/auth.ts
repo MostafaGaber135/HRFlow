@@ -92,7 +92,14 @@ export const DEMO_ROLES = ['owner', 'manager', 'employee'] as const;
 export const demoSignInSchema = z.object({ role: z.enum(DEMO_ROLES) });
 export type DemoSignInInput = z.infer<typeof demoSignInSchema>;
 export type DemoRole = DemoSignInInput['role'];
-export const demoStatusSchema = z.object({ enabled: z.boolean() });
+/** Only a server that is the demo sends more than `enabled`. */
+export const demoStatusSchema = z.object({
+  enabled: z.boolean(),
+  /** The sample company exists, so the one-click sign-in works. */
+  ready: z.boolean().optional(),
+  /** False: this server sends no e-mail, so sign-up and "Forgot password?" are closed. */
+  accountMail: z.boolean().optional(),
+});
 export type DemoStatus = z.infer<typeof demoStatusSchema>;
 
 /** A right password for an address that was never confirmed starts the code step instead of a session. */

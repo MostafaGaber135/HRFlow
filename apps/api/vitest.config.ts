@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [swc.vite({ module: { type: 'es6' } })],
   test: {
-    include: ['src/**/*.test.ts', 'test/**/*.test.ts', 'prisma/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'test/**/*.test.ts', 'prisma/**/*.test.ts'],
     environment: 'node',
     setupFiles: ['./test/support/load-env.ts'],
     /** Integration suites share one Postgres; run files one at a time so timings stay stable. */

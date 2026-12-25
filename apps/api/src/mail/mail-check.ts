@@ -2,7 +2,7 @@
 // not fatal: people must still be able to sign in and check in while mail is down. `pnpm mail:test` uses it too.
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { describeConnectionError, hostOf } from '../common/connection-error.js';
-import { ENVIRONMENT, type Environment } from '../config/environment.js';
+import { ENVIRONMENT, redisUrlOf, type Environment } from '../config/environment.js';
 import { REDIS } from '../security/redis.provider.js';
 import { mailServerUrl } from './mail-guard.js';
 import { MailTransport } from './mail-transport.js';
@@ -19,7 +19,7 @@ export class MailCheck implements OnModuleInit {
 
   constructor(
     @Inject(ENVIRONMENT) private readonly environment: Environment,
-    @Inject(REDIS) private readonly redis: Pingable,
+    @Inject(REDIS) private readonly redis: Pingable | null,
     private readonly mail: MailTransport,
   ) {}
 
@@ -29,6 +29,12 @@ export class MailCheck implements OnModuleInit {
   }
 
   async report(): Promise<void> {
+    if (this.environment.MAIL_MODE === 'off') {
+      this.logger.log(
+        'MAIL_MODE is off: no e-mail is sent; sign-up and password reset are closed.',
+      );
+      return;
+    }
     const problems = await this.findProblems();
     for (const problem of problems) this.logger.error(problem);
     if (!this.environment.JOBS_ENABLED)
@@ -43,11 +49,11 @@ export class MailCheck implements OnModuleInit {
 
   /** One sentence per service that cannot be reached; empty when mail can be sent. */
   async findProblems(): Promise<string[]> {
-    const { REDIS_URL } = this.environment;
+    const REDIS_URL = redisUrlOf(this.environment);
     const SMTP_URL = mailServerUrl(this.environment);
     const results = await Promise.all([
       this.problemWith(
-        this.redis.ping(),
+        this.redis?.ping() ?? Promise.resolve(),
         `The mail queue (Redis at ${hostOf(REDIS_URL)}) cannot be reached`,
       ),
       this.problemWith(

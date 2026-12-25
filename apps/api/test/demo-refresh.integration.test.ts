@@ -19,6 +19,8 @@ import {
 const WEDNESDAY_NOON = new Date('2026-12-16T10:00:00Z');
 const TODAY = new Date('2026-12-16T00:00:00Z');
 const RADIUS = 275;
+/** Two whole refreshes in one test: 5 to 7 s on a slow computer. */
+const TWO_REFRESHES_MS = 30_000;
 
 describe('refreshing the demo data', () => {
   let testApp: TestApp;
@@ -27,13 +29,15 @@ describe('refreshing the demo data', () => {
   let outsider: SignedInPerson;
 
   const refresh = () =>
-    testApp.prisma.$transaction((tx) =>
-      refreshDemo(tx, demo, {
-        now: WEDNESDAY_NOON,
-        language: 'en',
-        saveFile: (companyId, content) =>
-          testApp.app.get(AttachmentStorage).save(companyId, content),
-      }),
+    testApp.prisma.$transaction(
+      (tx) =>
+        refreshDemo(tx, demo, {
+          now: WEDNESDAY_NOON,
+          language: 'en',
+          saveFile: (companyId, content) =>
+            testApp.app.get(AttachmentStorage).save(companyId, content),
+        }),
+      { timeout: TWO_REFRESHES_MS },
     );
 
   beforeAll(async () => {
@@ -71,27 +75,31 @@ describe('refreshing the demo data', () => {
     await testApp.close();
   });
 
-  it('fills attendance up to today and repeats without piling up', async () => {
-    const first = await refresh();
-    const second = await refresh();
-    expect(second.attendanceRows).toBe(first.attendanceRows);
-    expect(second.replacedFiles).toHaveLength(2);
-    const { companyId } = demo;
-    expect(await testApp.prisma.leaveRequest.count({ where: { companyId } })).toBe(
-      LEAVE_REQUESTS.length,
-    );
-    const today = await testApp.prisma.attendance.groupBy({
-      by: ['status'],
-      where: { companyId, workDate: TODAY, userId: { not: outsider.id } },
-      _count: true,
-    });
-    expect(Object.fromEntries(today.map((row) => [row.status, row._count]))).toEqual({
-      present: 6,
-      late: 1,
-      absent: 2,
-      leave: 2,
-    });
-  });
+  it(
+    'fills attendance up to today and repeats without piling up',
+    async () => {
+      const first = await refresh();
+      const second = await refresh();
+      expect(second.attendanceRows).toBe(first.attendanceRows);
+      expect(second.replacedFiles).toHaveLength(2);
+      const { companyId } = demo;
+      expect(await testApp.prisma.leaveRequest.count({ where: { companyId } })).toBe(
+        LEAVE_REQUESTS.length,
+      );
+      const today = await testApp.prisma.attendance.groupBy({
+        by: ['status'],
+        where: { companyId, workDate: TODAY, userId: { not: outsider.id } },
+        _count: true,
+      });
+      expect(Object.fromEntries(today.map((row) => [row.status, row._count]))).toEqual({
+        present: 6,
+        late: 1,
+        absent: 2,
+        leave: 2,
+      });
+    },
+    TWO_REFRESHES_MS,
+  );
 
   it('keeps settings, accounts and people added by hand', async () => {
     const { companyId, userIds } = demo;

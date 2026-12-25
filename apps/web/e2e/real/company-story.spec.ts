@@ -53,7 +53,12 @@ async function checkInAtOffice(page: Page): Promise<void> {
   await page.context().setGeolocation(OFFICE);
   await page.reload();
   await page.getByRole('button', { name: 'Check in', exact: true }).click();
-  await expect(page.getByText('Checked in', { exact: true })).toBeVisible();
+  const checkedIn = page.getByText('Checked in', { exact: true });
+  // On a weekend or a public holiday the page asks first.
+  const anyway = page.getByRole('button', { name: 'Check in anyway' });
+  await expect(checkedIn.or(anyway).first()).toBeVisible();
+  if (await anyway.isVisible()) await anyway.click();
+  await expect(checkedIn).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Check out', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm check-out' }).click();

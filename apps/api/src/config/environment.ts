@@ -3,6 +3,7 @@
 import { z } from 'zod';
 
 const MINIMUM_SECRET_LENGTH = 32;
+const MINIMUM_CRON_SECRET_LENGTH = 32;
 const DEFAULT_API_PORT = 3000;
 const DEFAULT_ACCESS_TOKEN_TTL_SECONDS = 900;
 const DEFAULT_REFRESH_TOKEN_TTL_DAYS = 7;
@@ -36,7 +37,8 @@ export const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(DEFAULT_API_PORT),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  /** Left out only by the public demo without jobs and mail (docs/FREE-DEMO.md); then each process counts by itself. */
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   JWT_ACCESS_SECRET: z.string().min(MINIMUM_SECRET_LENGTH),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce
     .number()
@@ -50,8 +52,9 @@ export const environmentSchema = z.object({
     .default(DEFAULT_REFRESH_TOKEN_TTL_DAYS),
   CORS_ALLOWED_ORIGINS: commaSeparatedUrls,
   UPLOAD_DIR: z.string().min(1),
-  /** `mailpit` (default): every e-mail goes to Mailpit, nothing leaves the computer. `smtp`: real delivery. */
-  MAIL_MODE: z.enum(['mailpit', 'smtp']).default('mailpit'),
+  /** `mailpit` (default): every e-mail goes to Mailpit, nothing leaves the computer. `smtp`: real delivery.
+   *  `off`: only with DEMO_MODE=true; no e-mail at all, and sign-up and "Forgot password?" are closed. */
+  MAIL_MODE: z.enum(['mailpit', 'smtp', 'off']).default('mailpit'),
   /** Mailpit's SMTP address (docker-compose.yml); used only in mailpit mode. */
   MAILPIT_SMTP_URL: z.url({ protocol: /^smtps?$/ }).default(DEFAULT_MAILPIT_URL),
   /** The provider's SMTP address with its user and password; used only in smtp mode. Never logged. */
@@ -94,6 +97,10 @@ export const environmentSchema = z.object({
    * nothing can be changed and the data is put back every hour. Never on a server with real companies.
    */
   DEMO_MODE: z.stringbool().default(false),
+  /** What the host's timer sends to reset the demo; the route refuses everybody else. */
+  CRON_SECRET: z.string().min(MINIMUM_CRON_SECRET_LENGTH).optional(),
+  /** Set by Vercel itself. Only its Production environment may reach the database. */
+  VERCEL_ENV: z.string().optional(),
   /** Reverse proxies in front of the API; client IPs for rate limits are read through this many hops. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(DEFAULT_TRUST_PROXY_HOPS),
 });
@@ -110,12 +117,41 @@ function isSafeAddress(address: string): boolean {
   return protocol === 'https:' || hostname === 'localhost';
 }
 
-/** Real delivery without a server or sender address would fail later and quietly; it fails here instead. */
-function smtpProblems(source: NodeJS.ProcessEnv, environment: Environment): string[] {
+/** People without their mail, or real delivery without a server or sender, would go unnoticed; it fails here instead. */
+function mailProblemsOf(source: NodeJS.ProcessEnv, environment: Environment): string[] {
+  if (environment.MAIL_MODE === 'off' && !environment.DEMO_MODE)
+    return ['MAIL_MODE: off is only for the public demo (DEMO_MODE=true)'];
   if (environment.MAIL_MODE !== 'smtp') return [];
   return REQUIRED_FOR_SMTP.filter((name) => !source[name]?.trim()).map(
     (name) => `${name}: required when MAIL_MODE=smtp`,
   );
+}
+
+/** Redis carries the jobs, the mail queue and the shared sign-in limits. Only a demo without the first two may do without. */
+function redisProblemsOf(environment: Environment): string[] {
+  if (environment.REDIS_URL) return [];
+  const isSmallDemo =
+    environment.DEMO_MODE && !environment.JOBS_ENABLED && environment.MAIL_MODE === 'off';
+  if (!isSmallDemo)
+    return [
+      'REDIS_URL: required, except with DEMO_MODE=true, JOBS_ENABLED=false and MAIL_MODE=off together',
+    ];
+  return environment.CRON_SECRET
+    ? []
+    : ['CRON_SECRET: required without Redis, because only the host can start the daily reset'];
+}
+
+/** A preview is built from any branch, so it must not run against the demo's data, whatever variables it was given. */
+function vercelProblemsOf({ VERCEL_ENV }: Environment): string[] {
+  return VERCEL_ENV === undefined || VERCEL_ENV === 'production'
+    ? []
+    : [`VERCEL_ENV: the API runs only in Vercel's Production environment, not in ${VERCEL_ENV}`];
+}
+
+/** For the parts that cannot work without Redis. */
+export function redisUrlOf({ REDIS_URL }: Pick<Environment, 'REDIS_URL'>): string {
+  if (!REDIS_URL) throw new Error('REDIS_URL is not set');
+  return REDIS_URL;
 }
 
 /** What development allows and production must not. Names the variables, never their values. */
@@ -123,7 +159,7 @@ function assertProductionReady(source: NodeJS.ProcessEnv, environment: Environme
   const problems = REQUIRED_IN_PRODUCTION.filter((name) => !source[name]).map(
     (name) => `${name}: required`,
   );
-  if (environment.MAIL_MODE !== 'smtp')
+  if (environment.MAIL_MODE === 'mailpit')
     problems.push('MAIL_MODE: must be smtp, or no e-mail reaches anyone');
   if (environment.MAIL_LOGO_URL && !isSafeAddress(environment.MAIL_LOGO_URL))
     problems.push('MAIL_LOGO_URL: must use https');
@@ -145,7 +181,10 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): Enviro
   if (!result.success) {
     throw new Error(`Invalid environment configuration:\n${describeIssues(result.error)}`);
   }
-  const mailProblems = smtpProblems(source, result.data);
+  const hostProblems = [...vercelProblemsOf(result.data), ...redisProblemsOf(result.data)];
+  if (hostProblems.length > 0)
+    throw new Error(`Invalid environment configuration:\n  - ${hostProblems.join('\n  - ')}`);
+  const mailProblems = mailProblemsOf(source, result.data);
   if (mailProblems.length > 0)
     throw new Error(`Invalid mail configuration:\n  - ${mailProblems.join('\n  - ')}`);
   if (result.data.NODE_ENV === 'production') assertProductionReady(source, result.data);

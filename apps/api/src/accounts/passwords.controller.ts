@@ -1,6 +1,6 @@
 // /api/auth/password: ask for a code, confirm it, choose a new password. Public and rate limited; asking always
 // gets the same answer, whether or not the address has an account. Invited people ask with their invite link.
-import { Body, Controller, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
 import {
   forgotPasswordSchema,
   inviteCodeRequestSchema,
@@ -17,6 +17,7 @@ import {
   type PasswordResetInput,
 } from '@hrflow/shared';
 import type { Request } from 'express';
+import { AccountMailGuard } from '../auth/account-mail.guard.js';
 import { AUTH_RATE_RULES, throttleKeys } from '../auth/auth-throttle.js';
 import { Public } from '../auth/public.decorator.js';
 import { ApiException } from '../common/api-exception.js';
@@ -27,6 +28,7 @@ import { InviteService } from './invite.service.js';
 import { PasswordResetService } from './password-reset.service.js';
 
 @Controller('auth/password')
+@UseGuards(AccountMailGuard)
 export class PasswordsController {
   constructor(
     private readonly limiter: RateLimiter,
