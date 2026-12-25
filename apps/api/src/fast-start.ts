@@ -1,5 +1,5 @@
 // The API's other entry point, for a host that starts it anew for every visitor: Node keeps the compiled code in
-// dist/compile-cache, which takes a third off the start on a slow processor. `node dist/fast-start.js --warm-up` fills
+// dist/compile-cache, which takes about a fifth off the start. `node dist/fast-start.js --warm-up` fills
 // the cache after a build, without starting anything; `node dist/fast-start.js` then starts main.js with it.
 import { enableCompileCache, flushCompileCache } from 'node:module';
 import { fileURLToPath } from 'node:url';
