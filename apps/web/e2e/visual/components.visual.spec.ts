@@ -7,9 +7,12 @@ import { comparePngs } from './compare';
 import { recordResult, saveImages } from './report';
 
 const THEMES = ['light', 'dark'] as const;
+const SPLASH_TIMEOUT_MS = 20_000;
 
 async function settledScreenshot(page: Page, url: string): Promise<Buffer> {
   await page.goto(url, { waitUntil: 'networkidle' });
+  // A slow computer can be done with the network while the loading screen is still up.
+  await expect(page.locator('.splash-screen')).toHaveCount(0, { timeout: SPLASH_TIMEOUT_MS });
   await page.evaluate(() => document.fonts.ready);
   return page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
 }
