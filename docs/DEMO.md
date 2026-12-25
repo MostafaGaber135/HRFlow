@@ -8,17 +8,34 @@ shows no trace of it.
 
 Give the demo a server and a **database of its own**, never one with real companies. Then, in its environment:
 
-| Setting        | Value for the demo                                                                            |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| `DEMO_MODE`    | `true`                                                                                        |
-| `JOBS_ENABLED` | `true` on one server: it prepares the data and runs the hourly reset                          |
-| `MAIL_MODE`    | As in any production server (`smtp`). Nothing is ever sent to the demo accounts, in any mode. |
+| Setting        | Value for the demo                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `DEMO_MODE`    | `true`                                                                                                                          |
+| `JOBS_ENABLED` | `true` on one server: it prepares the data and runs the hourly reset                                                            |
+| `MAIL_MODE`    | `off`: no mail server is needed; or `smtp` as in any production server. Nothing is ever sent to the demo accounts, in any mode. |
 
-An empty database is enough: when the server starts it creates the company, its 13 accounts and their data. Their
-password is random and nobody knows it. Do not run `db:seed` there.
+An empty database is enough: the server creates the company, its 13 accounts and their data. Their password is random
+and nobody knows it. Do not run `db:seed` there.
 
-The sign-up page keeps working on a demo server, and a company created there is an ordinary one: it is not reset, and
-its people get their codes by e-mail.
+With `MAIL_MODE=smtp` the sign-up page keeps working on a demo server, and a company created there is an ordinary one: it
+is not reset, and its people get their codes by e-mail. With `MAIL_MODE=off`, which the API accepts only together with
+`DEMO_MODE=true`, there is no e-mail at all: the web app hides sign-up and "Forgot password?", and the server refuses them
+and every other step that needs a code or an e-mailed link (403 `DEMO_READ_ONLY`).
+
+## Is it ready?
+
+The server answers first and prepares the data behind that. `/api/health` is for the host: is the server up, does the
+database answer. `/api/demo` is about the demo:
+
+| Answer        | Meaning                                                                  |
+| ------------- | ------------------------------------------------------------------------ |
+| `enabled`     | This server is a demo. When it is not, this is the whole answer.         |
+| `ready`       | The sample company exists, complete. The three buttons appear only then. |
+| `accountMail` | False with `MAIL_MODE=off`.                                              |
+
+If creating or resetting the data fails, it is tried again up to five times, after 5, 10, 20 and 40 seconds, and the log
+gives the reason and what visitors have meanwhile. After the fifth time the next try is the next start, or the next
+hourly reset when the company exists.
 
 ## What a visitor can do
 
@@ -46,13 +63,14 @@ today while there is one, so each visitor can try it.
 
 ## The hourly reset
 
-Once an hour, and when the server starts, the demo company's data is put back and moved so that it ends today. It is one
-transaction under a lock: visitors see the old data or the new, never a mix. Every statement names the demo company or
+Once an hour, and right after the server starts, the demo company's data is put back and moved so that it ends today. It
+is one transaction under a lock, payroll included: visitors use the old data until the new is complete, and if anything
+fails the old data stays as it was. Signing in and reading go on meanwhile; a visitor's own change waits until it is done. Every statement names the demo company or
 its accounts; `apps/api/test/demo.integration.test.ts` compares every other company before and after.
 
 **Approved payroll is never touched.** The reset does not delete, edit or unlock an approved month. The company has
 made-up salaries and its last two finished months approved; when a new month ends, the next reset approves that one as
-well, and the older ones stay. This is a step of its own after the reset, under the same lock.
+well, and the older ones stay.
 
 Visitors stay signed in through a reset. A request somebody was looking at may be gone afterwards.
 
