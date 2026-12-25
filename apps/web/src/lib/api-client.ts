@@ -7,6 +7,7 @@ import {
   type ApiErrorCode,
 } from '@hrflow/shared';
 import type { z } from 'zod';
+import { apiMaySleep, throughWakeUp } from './wake-up';
 
 export const API_BASE = '/api';
 const HTTP_UNAUTHORIZED = 401;
@@ -89,13 +90,15 @@ async function send(
   body: unknown,
   accessToken: string | undefined,
 ): Promise<Response> {
-  try {
-    return await fetch(`${API_BASE}${path}`, {
+  const request = () =>
+    fetch(`${API_BASE}${path}`, {
       method,
       headers: headersFor(body, accessToken),
       body: encodeBody(body),
       credentials: 'same-origin',
     });
+  try {
+    return await (apiMaySleep() ? throughWakeUp(request, method === 'GET') : request());
   } catch {
     throw new ApiRequestError(0, 'NETWORK');
   }

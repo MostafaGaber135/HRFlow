@@ -109,6 +109,11 @@ export const en = {
     banner: "Demo: the data isn't real",
     exit: 'Exit',
     request: 'Demo request',
+    wakingTitle: 'Starting the demo',
+    wakingText:
+      'This free server sleeps when nobody is using it. It usually takes a minute or two to wake up. Keep this page open, and it will continue on its own.',
+    stuckTitle: "The demo didn't start",
+    stuckText: 'It is taking longer than usual. Check your internet connection, then try again.',
     leaveNote: 'In the demo you send the dates only, without a reason or a file',
   },
   auth: {
