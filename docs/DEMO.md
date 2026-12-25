@@ -11,7 +11,7 @@ Give the demo a server and a **database of its own**, never one with real compan
 | Setting        | Value for the demo                                                                                                              |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `DEMO_MODE`    | `true`                                                                                                                          |
-| `JOBS_ENABLED` | `true` on one server: it prepares the data and runs the hourly reset                                                            |
+| `JOBS_ENABLED` | `true` on one server: it prepares the data and runs the hourly reset; or `false` without Redis, see below                       |
 | `MAIL_MODE`    | `off`: no mail server is needed; or `smtp` as in any production server. Nothing is ever sent to the demo accounts, in any mode. |
 
 An empty database is enough: the server creates the company, its 13 accounts and their data. Their password is random
@@ -36,6 +36,14 @@ database answer. `/api/demo` is about the demo:
 If creating or resetting the data fails, it is tried again up to five times, after 5, 10, 20 and 40 seconds, and the log
 gives the reason and what visitors have meanwhile. After the fifth time the next try is the next start, or the next
 hourly reset when the company exists.
+
+## Without Redis
+
+A demo with `JOBS_ENABLED=false` and `MAIL_MODE=off` may leave out `REDIS_URL`; every other server needs it. Then nothing
+runs by itself: the first visitor to an empty database starts the creation, and the host's timer calls
+`GET /api/demo/reset` with `Authorization: Bearer <CRON_SECRET>`. Without the right secret the answer is 401, and on a
+server that is not the demo 404. The same database lock as for the hourly reset keeps several servers from creating two
+companies. Sign-in limits are then counted by each process for itself. [FREE-DEMO.md](FREE-DEMO.md) puts this on Vercel.
 
 ## What a visitor can do
 
