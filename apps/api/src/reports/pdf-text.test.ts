@@ -1,4 +1,5 @@
 // Visual order of mixed lines: what a reader should see from left to right on an Arabic or English page.
+import { formatMoney } from '@hrflow/shared';
 import { describe, expect, it } from 'vitest';
 import { visualRuns } from './pdf-text.js';
 
@@ -30,6 +31,11 @@ describe('visualRuns', () => {
     expect(visualRuns('\u200Fا\u0654حمد\u200E', 'rtl')).toEqual([
       { text: 'أحمد', script: 'arabic' },
     ]);
+  });
+
+  it('keeps the minus of an amount at the left of its number, with the currency further left in Arabic', () => {
+    expect(textOf(formatMoney(-140_000, 'ar'), 'rtl')).toEqual(['م', '.', ' ج', '-1,400.00']);
+    expect(textOf(formatMoney(-140_000, 'en'), 'ltr')).toEqual(['-1,400.00 EGP']);
   });
 
   it('leaves an English line as one run', () => {
