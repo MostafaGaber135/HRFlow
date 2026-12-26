@@ -1,11 +1,14 @@
-// What the router shows when a page crashes, is not for this person, or does not exist: one sentence and a way out.
+// What the router shows when a page crashes, is not for this person, does not exist, or the server does not answer: one
+// sentence and a way out.
 // Error details go to the console only, never to the screen.
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { Lock, SearchX, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/hr/empty-state';
+import { NoAnswerScreen } from '@/components/hr/splash-screen';
 import { Button } from '@/components/ui/button';
 import { NoAccessError } from '../no-access';
+import { NoAnswerError } from '../no-answer';
 
 /** Drawn inside the app, which already has the <main>. */
 function NoAccess() {
@@ -28,6 +31,7 @@ function NoAccess() {
 }
 
 export function RouteErrorPage({ error }: ErrorComponentProps) {
+  if (error instanceof NoAnswerError) return <NoAnswerScreen />;
   return error instanceof NoAccessError ? <NoAccess /> : <Crash />;
 }
 

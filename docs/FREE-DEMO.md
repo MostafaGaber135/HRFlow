@@ -105,7 +105,8 @@ make a new, empty Neon database, put its two addresses in step 5's variables and
 
 ## What to expect
 
-- After a quiet time the first visitor waits some seconds and may see the wake-up screen.
+- After a quiet time the first visitor sees the normal loading screen some seconds longer. If the server does not answer
+  for a minute, a message says so, with a button to try again.
 - The data is put back once a day, between 08:00 and 09:00 UTC, so visitors see each other's changes until then. Vercel
   does not repeat a run that failed; the next day's does the work. Before that hour the data ends the day before.
 - Sign-in limits are counted in the memory of each running copy of the API, so they are approximate, and start again when
