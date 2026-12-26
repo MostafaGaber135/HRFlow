@@ -3,6 +3,8 @@
 import type { router } from './router';
 
 const ELEMENT_ID = 'boot-splash';
+/** Later pages: one that is not there after this long gets a splash of its own. */
+const PENDING_AFTER_MS = 300;
 const LONGEST_FONT_WAIT_MS = 800;
 const LEAVE_MS = 180;
 
@@ -21,6 +23,7 @@ async function leave(): Promise<void> {
 export function handOverSplash(appRouter: typeof router): void {
   const stop = appRouter.subscribe('onRendered', () => {
     stop();
+    appRouter.update({ defaultPendingMs: PENDING_AFTER_MS });
     void leave();
   });
 }
