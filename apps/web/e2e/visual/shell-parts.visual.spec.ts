@@ -3,7 +3,9 @@
 import { test, type Page } from '@playwright/test';
 import { expectBaseline } from './baseline';
 import { mockApi } from './screen-fixtures';
-import { prepareApp, settle } from './screen-steps';
+import { prepareApp, REAL_LETTER_WIDTHS, settle } from './screen-steps';
+
+test.use(REAL_LETTER_WIDTHS);
 
 const REASON = 'Count badges: smaller, on the icon corner with a ring (asked for in phase 9).';
 const DESKTOP = { width: 1440, height: 900 };
