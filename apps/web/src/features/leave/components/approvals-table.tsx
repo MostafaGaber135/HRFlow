@@ -30,6 +30,9 @@ type PendingRequest = PendingApprovals['items'][number];
 
 /** Seven columns fit a laptop screen with both decisions in sight. */
 const NARROW_CELLS = 'phone:[&_td]:px-3 phone:[&_th]:px-3';
+/** Browsers make a text box wider on Linux than on Windows. The column asks for the same room on both (it still grows on
+ *  a wide screen), or the leave names beside it wrap on one of them. */
+const COMMENT_COLUMN = 'min-w-50 max-w-60.25 cards:max-w-none';
 const LOADING_ROWS = 4;
 const LOADING_BARS = [
   { barClassName: 'w-27.5', withAvatar: true },
@@ -106,7 +109,7 @@ function CommentCell({ decision }: { decision: Decision }) {
   const errorId = useId();
   const { comment, error, setComment } = decision;
   return (
-    <TableCell card="wide" className="min-w-50">
+    <TableCell card="wide" className={COMMENT_COLUMN}>
       <Input
         className="h-8.5 coarse:h-11"
         value={comment}

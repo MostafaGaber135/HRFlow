@@ -58,6 +58,27 @@ for (const mode of MODES)
         expect(await row.getByRole('cell').count()).toBeGreaterThan(2);
       });
 
+/** How many lines the text of each element takes. */
+function lineCounts(elements: Element[]): number[] {
+  return elements.map((element) => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    return new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size;
+  });
+}
+
+// The box is wider in browsers on Linux than on Windows, and used to take its extra width from the columns beside it.
+test('the comment box leaves the leave types on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await prepareApp(page, MODES[1]);
+  await mockApi(page, 'manager');
+  await page.goto('/approvals');
+  const types = page.locator('table[data-cards] tbody td:nth-child(2) > div:first-child');
+  await expect(types.filter({ hasText: 'Casual leave' }).first()).toBeVisible();
+  const lines = await types.evaluateAll(lineCounts);
+  expect(lines).toEqual(lines.map(() => 1));
+});
+
 test('wide screens keep the table', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await prepareApp(page, MODES[1]);
