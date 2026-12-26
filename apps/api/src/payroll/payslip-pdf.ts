@@ -16,7 +16,8 @@ const SECTION_GAP = 16;
 const TITLE_SIZE = 22;
 const SECTION_SIZE = 14;
 const NOTE_SIZE = 9;
-const LINE_SHARES = [0.36, 0.4, 0.24];
+/** Wide enough for "Allowance: Transport allowance" and "14,000.00 EGP ÷ 30 ÷ 480 × 15" on one line. */
+const LINE_SHARES = [0.375, 0.385, 0.24];
 const DAY_SHARES = [0.25, 0.55, 0.2];
 const TOTAL_SHARES = [0.76, 0.24];
 
