@@ -105,9 +105,15 @@ hourly reset. Off by default: [docs/DEMO.md](docs/DEMO.md).
   The target is under 1%; any looser budget lives in `apps/web/e2e/visual/budgets.ts` with a reason.
 - Screens (from Phase 2) are compared with the reference PNGs for Arabic-light and English-dark, and
   with screenshots of the HRFlowApp prototype for Arabic-dark and English-light.
-  They run at 1440×900 @2x against a mocked `/api` (no backend needed). Two parts are masked
+  They run at 1440×900 @2x against a mocked `/api` (no backend needed). Three parts are masked
   because they differ on purpose: the sidebar menu of managers and admins (it follows permissions, so it is
-  longer than the prototype's) and the office map (a real map instead of a drawing).
+  longer than the prototype's), the office map (a real map instead of a drawing) and, in the reference PNGs, the
+  prototype's controls for its own demo ("View as", phone preview, quick sign-in, review switches), which the app does
+  not have. The live prototype is photographed without those controls.
+- What the design does not show is compared with our own approved pictures in `apps/web/e2e/visual/baselines/`. After an
+  intended change, run only the tests it touches with `UPDATE_BASELINES=1` and look at every new picture before
+  committing it. Text is equally wide on Windows and Linux in these tests (`REAL_LETTER_WIDTHS`), so pictures made on
+  one also fit the other.
 - Small controls (checkbox in every state, switch, badges, select, language switch, sign-in tabs) also get
   element-level comparisons: tight crops at 2x with a strict pixel threshold (0.05), in ar/en and
   light/dark, so a defect too small to move a full-screen diff still fails.

@@ -116,8 +116,9 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   defaultPreload: 'intent',
-  // A page that is not there after this long gets the splash, for long enough not to flicker.
-  defaultPendingMs: 300,
+  // The first page is waited for behind the splash of index.html: a second one on top would start its movement again.
+  // From then on (boot-splash.ts) a page that takes long gets this one, for long enough not to flicker.
+  defaultPendingMs: Infinity,
   defaultPendingMinMs: 300,
   defaultPendingComponent: SplashScreen,
   defaultErrorComponent: RouteErrorPage,

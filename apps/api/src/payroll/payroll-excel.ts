@@ -8,10 +8,11 @@ import {
   type PayslipLineKind,
 } from '@hrflow/shared';
 import writeExcelFile, { type Row } from 'write-excel-file/node';
-import { header, heading, money, number, text } from '../reports/excel-cells.js';
+import { heading, money, number, readableTable, text } from '../reports/excel-cells.js';
 import { REPORT_COLUMNS } from '../reports/report-columns.js';
 import { monthTitle } from './payslip-pdf.js';
 
+/** Longer names and amounts make their column wider. */
 const NAME_WIDTH = 28;
 const NUMBER_WIDTH = 17;
 const HUNDRED = 100;
@@ -84,7 +85,7 @@ export function writePayrollExcel(run: PayrollRun, locale: Locale): Promise<Node
   const labels = LABELS[locale];
   const common = REPORT_COLUMNS[locale];
   const columns = columnsOf(locale);
-  const rows: Row[] = run.payslips.map((payslip) => [
+  const rows = run.payslips.map((payslip) => [
     text(payslip.snapshot.employeeNumber),
     text(payslip.snapshot.name[locale]),
     text(payslip.snapshot.department?.[locale] ?? common.noDepartment),
@@ -96,23 +97,24 @@ export function writePayrollExcel(run: PayrollRun, locale: Locale): Promise<Node
     ...money(run.payslips.reduce((sum, payslip) => sum + amount(payslip), 0)),
     fontWeight: 'bold' as const,
   }));
-  const headings = [labels.number, common.employee, common.department, labels.deductedDays];
+  const table = readableTable(
+    [
+      { title: labels.number, leastWidth: NUMBER_WIDTH },
+      { title: common.employee, leastWidth: NAME_WIDTH },
+      { title: common.department, leastWidth: NAME_WIDTH },
+      { title: labels.deductedDays, leastWidth: NUMBER_WIDTH },
+      ...columns.map(([title]) => ({ title, leastWidth: NUMBER_WIDTH })),
+    ],
+    [...rows, [heading(labels.total), null, null, number(days / HUNDRED), ...totals]],
+  );
   const data: Row[] = [
     [heading(`${labels.title} · ${monthTitle(run.month, locale)}`)],
     ...(run.status === 'approved' ? [] : [[heading(labels.draft)]]),
     [text(labels.note)],
     [],
-    [...headings, ...columns.map(([name]) => name)].map(header),
-    ...rows,
-    [heading(labels.total), null, null, number(days / HUNDRED), ...totals],
+    ...table.rows,
   ];
-  const widths = [NUMBER_WIDTH, NAME_WIDTH, NAME_WIDTH, NUMBER_WIDTH];
   return writeExcelFile([
-    {
-      sheet: run.month,
-      data,
-      rightToLeft: locale === 'ar',
-      columns: [...widths, ...columns.map(() => NUMBER_WIDTH)].map((width) => ({ width })),
-    },
+    { sheet: run.month, data, rightToLeft: locale === 'ar', ...table.options },
   ]).toStream();
 }

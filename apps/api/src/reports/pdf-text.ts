@@ -1,5 +1,6 @@
-// Arabic and English text for PDFKit. PDFKit joins Arabic letters but does not order mixed lines, so a line is
+// Arabic and English text for PDFKit. PDFKit joins Arabic letters but does not order mixed lines, so a text is
 // split here into runs (Unicode bidi), put in visual order, and each run drawn with the font that has its letters.
+// A text wider than its place continues on the next line; nothing is cut.
 import { createRequire } from 'node:module';
 import bidiFactory from 'bidi-js';
 
@@ -15,13 +16,34 @@ interface LevelRun extends TextRun {
   level: number;
 }
 
-export interface TextPlace {
-  x: number;
-  y: number;
+/** A text before it is broken into lines, with the direction level of each character. */
+interface LevelText {
+  text: string;
+  levels: Uint8Array;
+}
+
+export interface TextStyle {
   width: number;
   size: number;
   weight: FontWeight;
   direction: TextDirection;
+}
+
+/** One line ready to be drawn: its runs from left to right. */
+export interface TextLine {
+  runs: { text: string; font: string; width: number }[];
+  width: number;
+}
+
+export interface TextPlace extends Pick<TextStyle, 'width' | 'size' | 'direction'> {
+  x: number;
+  y: number;
+}
+
+/** Part of a text, by the numbers of its characters. */
+interface Part {
+  start: number;
+  end: number;
 }
 
 const moduleRequire = createRequire(import.meta.url);
@@ -30,9 +52,13 @@ const bidi = bidiFactory();
 const ARABIC_FONT = /[\u0600-\u06FF\s]/;
 /** Arabic-Indic digits run left to right, yet only the Arabic font has them. */
 const ARABIC_DIGIT = /[\u0660-\u066C\u06F0-\u06F9]/;
-/** Direction and joining marks pasted with a name: they have no shape, and a font without them draws a box. */
-const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
-const ELLIPSIS = '…';
+/** Marks pasted with a name: they have no shape, and a font without them draws a box. */
+const INVISIBLE = /[\u200B-\u200D\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+/** These two have no shape either, but say where a sign belongs: the minus of an Arabic amount, left of its number. */
+const DIRECTION_MARK = /[\u200E\u200F]/;
+const WORD = /\S+/g;
+/** A letter with the marks above and below it. */
+const LETTER = /.\p{M}*/gsu;
 const RIGHT_TO_LEFT_PARITY = 1;
 const FONT_FILES = {
   'arabic-regular':
@@ -75,15 +101,19 @@ function toTextRun({ text, level, script }: LevelRun): TextRun {
   return { text: mirrored.join(''), script };
 }
 
-/** The line's runs from left to right on the page; characters stay in reading order inside a run. */
-export function visualRuns(source: string, direction: TextDirection): TextRun[] {
+function toLevelText(source: string, direction: TextDirection): LevelText {
   // NFC: a name typed as letter + mark (ا + ٔ) becomes the one letter the font has (أ).
-  const line = source.replace(INVISIBLE, '').normalize('NFC');
-  const { levels } = bidi.getEmbeddingLevels(line, direction);
+  const text = source.replace(INVISIBLE, '').replace(/\s+/g, ' ').normalize('NFC');
+  return { text, levels: bidi.getEmbeddingLevels(text, direction).levels };
+}
+
+/** A line's runs from left to right on the page; characters stay in reading order inside a run. */
+function lineRuns({ text, levels }: LevelText, { start, end }: Part): TextRun[] {
   const runs: LevelRun[] = [];
-  for (let index = 0; index < line.length; index += 1) {
+  for (let index = start; index < end; index += 1) {
     const level = levels[index] ?? 0;
-    const character = line.charAt(index);
+    const character = text.charAt(index);
+    if (DIRECTION_MARK.test(character)) continue;
     const rightToLeft = level % 2 === RIGHT_TO_LEFT_PARITY;
     const arabic = ARABIC_DIGIT.test(character) || (rightToLeft && ARABIC_FONT.test(character));
     const script = arabic ? 'arabic' : 'latin';
@@ -94,35 +124,55 @@ export function visualRuns(source: string, direction: TextDirection): TextRun[] 
   return reorder(runs).map(toTextRun);
 }
 
-const OPTIONS = { features: WHOLE_RUN, lineBreak: false };
-
-function measuredRuns(pdf: PDFKit.PDFDocument, line: string, place: TextPlace) {
-  const runs = visualRuns(line, place.direction).map(({ text, script }) => {
-    const font = `${script}-${place.weight}`;
-    return { text, font, width: pdf.font(font).fontSize(place.size).widthOfString(text, OPTIONS) };
-  });
-  return { runs, total: runs.reduce((sum, run) => sum + run.width, 0) };
+/** The runs of a text that stays on one line. */
+export function visualRuns(source: string, direction: TextDirection): TextRun[] {
+  const text = toLevelText(source, direction);
+  return lineRuns(text, { start: 0, end: text.text.length });
 }
 
-/** Cut with "…" when it is wider than its place, so a long name never runs into the next column. */
-function fittingRuns(pdf: PDFKit.PDFDocument, line: string, place: TextPlace) {
-  const whole = measuredRuns(pdf, line, place);
-  if (whole.total <= place.width) return whole;
-  const letters = Array.from(line);
-  let kept = Math.floor((letters.length * place.width) / whole.total) + 1;
-  let cut = whole;
-  while (cut.total > place.width && kept > 0) {
-    kept -= 1;
-    cut = measuredRuns(pdf, letters.slice(0, kept).join('').trimEnd() + ELLIPSIS, place);
+const OPTIONS = { features: WHOLE_RUN, lineBreak: false };
+
+function measured(pdf: PDFKit.PDFDocument, runs: TextRun[], { size, weight }: TextStyle): TextLine {
+  const wide = runs.map(({ text, script }) => {
+    const font = `${script}-${weight}`;
+    return { text, font, width: pdf.font(font).fontSize(size).widthOfString(text, OPTIONS) };
+  });
+  return { runs: wide, width: wide.reduce((sum, run) => sum + run.width, 0) };
+}
+
+const partsOf = (text: string, pattern: RegExp, { start, end }: Part): Part[] =>
+  Array.from(text.slice(start, end).matchAll(pattern), ({ 0: { length }, index }) => ({
+    start: start + index,
+    end: start + index + length,
+  }));
+
+/** The text on as many lines as it needs, broken between words; only a word wider than a whole line is broken itself. */
+export function wrapText(pdf: PDFKit.PDFDocument, source: string, style: TextStyle): TextLine[] {
+  const text = toLevelText(source, style.direction);
+  const everything = { start: 0, end: text.text.length };
+  const lineOf = (part: Part) => measured(pdf, lineRuns(text, part), style);
+  const fits = ({ width }: TextLine) => width <= style.width;
+  const whole = lineOf(everything);
+  if (fits(whole)) return [whole];
+  const parts = partsOf(text.text, WORD, everything).flatMap((word) =>
+    fits(lineOf(word)) ? [word] : partsOf(text.text, LETTER, word),
+  );
+  const lines: TextLine[] = [];
+  let line: Part | undefined;
+  for (const part of parts) {
+    const longer: Part = { start: line?.start ?? part.start, end: part.end };
+    if (line && !fits(lineOf(longer))) {
+      lines.push(lineOf(line));
+      line = part;
+    } else line = longer;
   }
-  return cut;
+  return line ? [...lines, lineOf(line)] : [whole];
 }
 
 /** Draws one line inside `width`, starting at the side the direction starts from. */
-export function drawText(pdf: PDFKit.PDFDocument, line: string, place: TextPlace): void {
-  const { runs, total } = fittingRuns(pdf, line, place);
-  let x = place.direction === 'rtl' ? place.x + place.width - total : place.x;
-  for (const run of runs) {
+export function drawLine(pdf: PDFKit.PDFDocument, line: TextLine, place: TextPlace): void {
+  let x = place.direction === 'rtl' ? place.x + place.width - line.width : place.x;
+  for (const run of line.runs) {
     // "baseline" keeps the two fonts on one line although their ascents differ.
     pdf.font(run.font).fontSize(place.size);
     pdf.text(run.text, x, place.y + place.size, { ...OPTIONS, baseline: 'alphabetic' });

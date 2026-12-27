@@ -1,7 +1,9 @@
 // The splash screen against our own approved pictures (the design has none): desktop and the smallest phone.
 import { test } from '@playwright/test';
 import { expectBaseline } from './baseline';
-import { prepareApp } from './screen-steps';
+import { prepareApp, REAL_LETTER_WIDTHS } from './screen-steps';
+
+test.use(REAL_LETTER_WIDTHS);
 
 const SIZES = [
   { name: 'desktop', width: 1440, height: 900 },

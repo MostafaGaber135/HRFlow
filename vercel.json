@@ -11,7 +11,7 @@
       "root": "apps/web",
       "framework": "vite",
       "installCommand": "pnpm -w install --frozen-lockfile --prod=false --filter hrflow --filter @hrflow/web...",
-      "buildCommand": "VITE_API_SLEEPS=true pnpm exec vite build",
+      "buildCommand": "pnpm_config_verify_deps_before_run=false VITE_API_SLEEPS=true pnpm exec vite build",
       "outputDirectory": "dist",
       "rewrites": [
         {
@@ -78,7 +78,7 @@
       "framework": "nestjs",
       "entrypoint": "src/main.ts",
       "installCommand": "DATABASE_URL=${DATABASE_URL:-postgresql://build-without-a-database} pnpm -w install --frozen-lockfile --prod=false --filter hrflow --filter @hrflow/api...",
-      "buildCommand": "pnpm run build:vercel",
+      "buildCommand": "pnpm_config_verify_deps_before_run=false pnpm run build:vercel",
       "functions": {
         "src/main.ts": {
           "maxDuration": 300,

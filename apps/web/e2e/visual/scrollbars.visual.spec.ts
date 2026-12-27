@@ -3,7 +3,9 @@
 import { chromium, expect, test } from '@playwright/test';
 import { expectBaseline } from './baseline';
 import { mockApi } from './screen-fixtures';
-import { prepareApp, settle } from './screen-steps';
+import { prepareApp, REAL_LETTER_WIDTHS, settle } from './screen-steps';
+
+test.use(REAL_LETTER_WIDTHS);
 
 const SIZE = { width: 900, height: 420 };
 const STRIP = { width: 120, height: SIZE.height };

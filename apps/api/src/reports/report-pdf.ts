@@ -2,7 +2,7 @@
 // writeReportPdf(document) returns the stream at once; pages are produced while it is read.
 import type { Locale } from '@hrflow/shared';
 import PDFDocument from 'pdfkit';
-import { drawText, registerFonts, type FontWeight } from './pdf-text.js';
+import { drawLine, registerFonts, wrapText, type FontWeight, type TextLine } from './pdf-text.js';
 import type { ReportDocument, ReportTable, ReportValue } from './report-document.js';
 
 const PAGE_MARGIN = 48;
@@ -12,6 +12,8 @@ const CELL_PADDING = 8;
 const TITLE_SIZE = 22;
 const SECTION_SIZE = 14;
 const BODY_SIZE = 11;
+/** From one line of a text to its next one, in font sizes: room for the marks above and below Arabic letters. */
+const LINE_PITCH = 1.4;
 /** Design tokens (light theme): --ink, --ink-muted, --border and --primary-soft. */
 const COLORS = { ink: '#0F172A', muted: '#52607A', border: '#E2E5EE', header: '#E8E8FD' };
 const NO_VALUE = '—';
@@ -21,6 +23,14 @@ interface LineStyle {
   size?: number;
   weight?: FontWeight;
   color?: string;
+}
+
+interface LinePlace {
+  x: number;
+  y: number;
+  width: number;
+  size: number;
+  color: string;
 }
 
 interface RowStyle {
@@ -36,7 +46,11 @@ function columnShare(index: number, count: number): number {
   return index === 0 ? NAME_SHARE : (1 - NAME_SHARE) / (count - 1);
 }
 
-/** Keeps the cursor and the direction, and starts a new page when a line would not fit. */
+/** What a text adds to the height of its row for the lines after its first one. */
+const moreLines = (lines: readonly TextLine[], size: number) =>
+  (lines.length - 1) * size * LINE_PITCH;
+
+/** Keeps the cursor and the direction, and starts a new page when a line would not fit. A long text gets more lines. */
 export class PdfPage {
   private y = PAGE_MARGIN;
   private readonly rtl: boolean;
@@ -61,9 +75,11 @@ export class PdfPage {
   }
 
   line(text: string, { size = BODY_SIZE, weight = 'regular', color = COLORS.ink }: LineStyle = {}) {
-    this.ensureRoom(size * 2);
-    this.draw(text, PAGE_MARGIN, this.width, { size, weight, color });
-    this.y += size * 2;
+    const lines = this.wrap(text, this.width, { size, weight });
+    const height = size * 2 + moreLines(lines, size);
+    this.ensureRoom(height);
+    this.draw(lines, { x: PAGE_MARGIN, y: this.y, width: this.width, size, color });
+    this.y += height;
   }
 
   /** Cells side by side; the first one sits where reading starts. */
@@ -71,18 +87,24 @@ export class PdfPage {
     cells: readonly string[],
     { weight = 'regular', filled = false, shares }: RowStyle = {},
   ): void {
-    this.ensureRoom(LINE_HEIGHT);
-    if (filled) this.pdf.rect(PAGE_MARGIN, this.y, this.width, LINE_HEIGHT).fill(COLORS.header);
-    const style = { size: BODY_SIZE, weight, color: COLORS.ink };
-    const textY = this.y + (LINE_HEIGHT - BODY_SIZE) / 2 - 1;
-    let start = 0;
-    for (const [index, cell] of cells.entries()) {
+    const columns = cells.map((cell, index) => {
       const width = this.width * (shares?.[index] ?? columnShare(index, cells.length));
-      const x = this.rtl ? PAGE_MARGIN + this.width - start - width : PAGE_MARGIN + start;
-      this.draw(cell, x + CELL_PADDING, width - CELL_PADDING * 2, style, textY);
+      const room = width - CELL_PADDING * 2;
+      return { width, room, lines: this.wrap(cell, room, { size: BODY_SIZE, weight }) };
+    });
+    const height =
+      LINE_HEIGHT + Math.max(...columns.map(({ lines }) => moreLines(lines, BODY_SIZE)));
+    this.ensureRoom(height);
+    if (filled) this.pdf.rect(PAGE_MARGIN, this.y, this.width, height).fill(COLORS.header);
+    const y = this.y + (LINE_HEIGHT - BODY_SIZE) / 2 - 1;
+    let start = 0;
+    for (const { width, room, lines } of columns) {
+      const left = this.rtl ? PAGE_MARGIN + this.width - start - width : PAGE_MARGIN + start;
+      const x = left + CELL_PADDING;
+      this.draw(lines, { x, y, width: room, size: BODY_SIZE, color: COLORS.ink });
       start += width;
     }
-    this.y += LINE_HEIGHT;
+    this.y += height;
     this.pdf
       .moveTo(PAGE_MARGIN, this.y)
       .lineTo(PAGE_MARGIN + this.width, this.y)
@@ -90,16 +112,25 @@ export class PdfPage {
       .stroke(COLORS.border);
   }
 
-  private draw(
+  private get direction() {
+    return this.rtl ? 'rtl' : 'ltr';
+  }
+
+  private wrap(
     text: string,
-    x: number,
     width: number,
-    { size, weight, color }: Required<LineStyle>,
-    y = this.y,
-  ): void {
+    { size, weight }: Pick<Required<LineStyle>, 'size' | 'weight'>,
+  ): TextLine[] {
+    return wrapText(this.pdf, text, { width, size, weight, direction: this.direction });
+  }
+
+  private draw(lines: readonly TextLine[], { x, y, width, size, color }: LinePlace): void {
     this.pdf.fillColor(color);
-    const direction = this.rtl ? 'rtl' : 'ltr';
-    drawText(this.pdf, text, { x, y, width, size, weight, direction });
+    for (const [index, line] of lines.entries())
+      drawLine(this.pdf, line, {
+        ...{ x, width, size, direction: this.direction },
+        y: y + index * size * LINE_PITCH,
+      });
   }
 }
 

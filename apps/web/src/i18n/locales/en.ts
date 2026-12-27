@@ -31,6 +31,8 @@ export const en = {
     goToStart: 'Go to the first page',
     noAccessTitle: "You don't have access",
     noAccessBody: 'This page is not open to your account. If you need it, ask your company admin.',
+    noAnswerTitle: "Couldn't reach the server",
+    noAnswerBody: 'Check your internet connection, or try again in a few minutes',
     languageArabic: 'العربية',
     languageEnglish: 'English',
     themeDark: 'Dark mode',
@@ -109,11 +111,6 @@ export const en = {
     banner: "Demo: the data isn't real",
     exit: 'Exit',
     request: 'Demo request',
-    wakingTitle: 'Starting the demo',
-    wakingText:
-      'This free server sleeps when nobody is using it. It usually takes a minute or two to wake up. Keep this page open, and it will continue on its own.',
-    stuckTitle: "The demo didn't start",
-    stuckText: 'It is taking longer than usual. Check your internet connection, then try again.',
     leaveNote: 'In the demo you send the dates only, without a reason or a file',
   },
   auth: {
