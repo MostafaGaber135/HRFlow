@@ -5,6 +5,8 @@ import {
   inviteTokenSchema,
   payrollMonthSchema,
   signInAlertSchema,
+  type DemoStatus,
+  type Session,
 } from '@hrflow/shared';
 import {
   createRoute,
@@ -27,7 +29,7 @@ import type { RequestListPath } from '@/features/leave/pages/request-detail-page
 import { useSessionStore } from '@/features/auth/session-store';
 import { canAny } from '@/features/authorization/can';
 import { demoStatusQuery } from '@/features/demo/api/demo-api';
-import { apiMaySleep } from '@/lib/wake-up';
+import { apiMaySleep, serverAnswered } from '@/lib/wake-up';
 import {
   homePathFor,
   MY_MONTH_PATH,
@@ -52,6 +54,7 @@ import {
   SignUpPage,
 } from './lazy-pages';
 import { NoAccessError } from './no-access';
+import { NoAnswerError } from './no-answer';
 
 const FALLBACK_PATH = '/home';
 
@@ -70,17 +73,36 @@ function PagePending() {
   return <SplashScreen area />;
 }
 
-/** A free demo sends no e-mail, so pages that wait for a code lead to sign-in. Asked only in a build for such a host. */
-async function needsAccountMail(): Promise<void> {
-  if (!apiMaySleep()) return;
+/** A build whose server may be asleep has waited for it by now; without an answer no page can be chosen. */
+function requireAnswer(): void {
+  if (apiMaySleep() && !serverAnswered()) throw new NoAnswerError();
+}
+
+/** Null when nobody is signed in. */
+async function currentSession(): Promise<Session | null> {
+  const session = await ensureSession();
+  if (useSessionStore.getState().status === 'unknown') requireAnswer();
+  return session;
+}
+
+/** What a free demo offers. Asked only in a build for such a host, and before the page opens, so nothing on it jumps. */
+async function demoStatus(): Promise<DemoStatus | undefined> {
+  if (!apiMaySleep()) return undefined;
   const status = await queryClient
     .query({ ...demoStatusQuery, staleTime: 'static' })
     .catch(() => undefined);
+  if (!status) requireAnswer();
+  return status;
+}
+
+/** A free demo sends no e-mail, so pages that wait for a code lead to sign-in. */
+async function needsAccountMail(): Promise<void> {
+  const status = await demoStatus();
   if (status?.accountMail === false) throw redirect({ to: '/login', replace: true });
 }
 
 async function redirectSignedIn(): Promise<void> {
-  const session = await ensureSession();
+  const session = await currentSession();
   if (session) throw redirect({ to: homePathFor(session.user.permissions) ?? FALLBACK_PATH });
 }
 
@@ -181,7 +203,9 @@ export function createAuthRoutes<Root extends AnyRoute>(rootRoute: Root) {
     validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
       redirect: safeRedirectPath(search.redirect),
     }),
-    beforeLoad: redirectSignedIn,
+    beforeLoad: async () => {
+      await Promise.all([redirectSignedIn(), demoStatus()]);
+    },
     component: withPage(SignInPage, function SignInRoute() {
       const { redirect: target } = useSearch({ strict: false });
       return <SignInPage redirect={safeRedirectPath(target)} />;
@@ -212,7 +236,7 @@ export function createAppLayoutRoute<Root extends AnyRoute>(rootRoute: Root) {
     getParentRoute: () => rootRoute,
     id: 'app',
     beforeLoad: async ({ location }) => {
-      const session = await ensureSession();
+      const session = await currentSession();
       if (!session) throw redirect({ to: '/login', search: { redirect: location.pathname } });
     },
     component: AppShell,

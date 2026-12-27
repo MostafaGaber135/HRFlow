@@ -5,7 +5,16 @@ import { budgetFor } from './budgets';
 import { comparePngs, maskRegions, type Region } from './compare';
 import { recordResult, saveImages } from './report';
 import { openScreen, SCREENS, type ScreenCase } from './screen-cases';
-import { MODES, openPrototype, referencePng, type Mode } from './screen-steps';
+import {
+  demoControlRegions,
+  MODES,
+  openPrototype,
+  REAL_LETTER_WIDTHS,
+  referencePng,
+  type Mode,
+} from './screen-steps';
+
+test.use(REAL_LETTER_WIDTHS);
 
 const DEVICE_SCALE = 2;
 
@@ -15,10 +24,11 @@ const DEVICE_SCALE = 2;
  */
 const hasReviewerMenu = (entry: ScreenCase) => entry.role === 'manager' || entry.role === 'admin';
 
-function maskNote(entry: ScreenCase): string {
+function maskNote(entry: ScreenCase, mode: Mode): string {
   return [
     hasReviewerMenu(entry) ? 'Sidebar menu masked. ' : '',
     entry.mask ? 'Map masked. ' : '',
+    mode.reference === 'png' ? "The prototype's demo controls masked. " : '',
   ].join('');
 }
 
@@ -59,8 +69,10 @@ for (const entry of SCREENS) {
         mode.reference === 'png'
           ? referencePng(entry.screen, mode)
           : await prototypeScreenshot(page, entry.screen, mode);
+      const demoControls =
+        mode.reference === 'png' ? await demoControlRegions(page, entry.screen, mode) : [];
       const actual = await appScreenshot(page, entry, mode);
-      const masks = actual.masked;
+      const masks = [...actual.masked, ...demoControls];
       const expected = maskRegions(reference, masks, DEVICE_SCALE);
       const shot = maskRegions(actual.png, masks, DEVICE_SCALE);
       const comparison = comparePngs(expected, shot);
@@ -76,7 +88,7 @@ for (const entry of SCREENS) {
         budgetPercent: budget.maxPercent,
         sizeMatches: comparison.sizeMatches,
         size: `${String(comparison.width)}x${String(comparison.height)}`,
-        note: `${maskNote(entry)}${budget.reason}`,
+        note: `${maskNote(entry, mode)}${budget.reason}`,
       });
       expect(
         comparison.diffPercent,

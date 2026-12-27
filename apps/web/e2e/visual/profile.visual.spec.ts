@@ -4,7 +4,9 @@ import { test } from '@playwright/test';
 import { expectBaseline } from './baseline';
 import { openProfileStep, PROFILE_STEPS } from './profile-steps';
 import { mockApi } from './screen-fixtures';
-import { prepareApp, settle } from './screen-steps';
+import { prepareApp, REAL_LETTER_WIDTHS, settle } from './screen-steps';
+
+test.use(REAL_LETTER_WIDTHS);
 
 const SIZES = [
   { name: 'desktop', width: 1440, height: 900, pageHeight: 1720 },

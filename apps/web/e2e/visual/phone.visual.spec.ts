@@ -5,7 +5,17 @@ import { budgetFor } from './budgets';
 import { comparePngs, cropPng, maskRegions, type Region } from './compare';
 import { recordResult, saveImages } from './report';
 import { mockApi } from './screen-fixtures';
-import { MODES, openPrototype, prepareApp, referencePng, settle, type Mode } from './screen-steps';
+import {
+  MODES,
+  openPrototype,
+  prepareApp,
+  REAL_LETTER_WIDTHS,
+  referencePng,
+  settle,
+  type Mode,
+} from './screen-steps';
+
+test.use(REAL_LETTER_WIDTHS);
 
 const SCREEN = '22-MobileHome';
 const DEVICE_SCALE = 2;
