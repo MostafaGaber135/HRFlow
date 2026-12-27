@@ -67,7 +67,9 @@ describe('security headers', () => {
 
   it('vercel.json builds no Dependabot branch and changes the database only through the guarded build', () => {
     expect(vercel.git.deploymentEnabled).toEqual({ 'dependabot/**': false });
-    expect(vercel.services.api.buildCommand).toBe('pnpm run build:vercel');
+    expect(vercel.services.api.buildCommand).toBe(
+      'pnpm_config_verify_deps_before_run=false pnpm run build:vercel',
+    );
     expect(JSON.stringify(vercel)).not.toMatch(/db:|migrate|seed/);
     expect(vercel.crons.map(({ path }) => path)).toEqual(['/api/demo/reset']);
   });
