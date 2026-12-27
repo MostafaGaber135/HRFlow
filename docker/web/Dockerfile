@@ -11,7 +11,7 @@ ARG VITE_MAP_TILE_URL=
 RUN pnpm install --frozen-lockfile --offline --filter hrflow --filter @hrflow/web... \
   && VITE_MAP_TILE_URL="${VITE_MAP_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}" pnpm --filter @hrflow/web exec vite build
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 ENV API_UPSTREAM=api:3000 MAP_TILE_ORIGIN=https://tile.openstreetmap.org
 COPY docker/web/*.template /etc/nginx/templates/
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
