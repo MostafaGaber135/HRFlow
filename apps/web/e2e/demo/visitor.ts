@@ -12,6 +12,8 @@ export const ROLE_BUTTON: Record<DemoRole, Record<Language, string>> = {
 const SWITCH_NAME = { ar: 'العربية', en: 'English' };
 const ROUND_MS = 40;
 const QUIET_ROUNDS = 3;
+/** A page that is not ready by then never will be; the error says what it was waiting for. */
+const READY_WITHIN_MS = 30_000;
 const ID = /[0-9a-f]{8}-[0-9a-f-]{27}/g;
 /** Pages of one kind (requests, payslips, runs) are opened this many times. */
 const OF_A_KIND = 2;
@@ -38,14 +40,17 @@ export async function enter(page: Page, role: DemoRole, language: Language): Pro
 export const personOf = (page: Page) =>
   page.locator('header button[aria-haspopup=menu]').last().getAttribute('aria-label');
 
-/** Requests to the API that have no answer yet, per page. */
+/** Questions to the API, and the code of a page opened for the first time: until it is here, the old page still shows.
+ * Not the PDF viewer's worker: it loads outside the page, and the browser never says that it has arrived. */
+const NEEDED = /\/api\/|\/assets\/(?!pdf\.worker)/;
+/** Those that have no answer yet, per page. */
 const waitingFor = new WeakMap<Page, Set<Request>>();
 
 function watchRequests(page: Page): void {
   const waiting = new Set<Request>();
   waitingFor.set(page, waiting);
   page.on('request', (request) => {
-    if (request.url().includes('/api/')) waiting.add(request);
+    if (NEEDED.test(request.url())) waiting.add(request);
   });
   for (const event of ['requestfinished', 'requestfailed'] as const)
     page.on(event as 'requestfinished', (request) => waiting.delete(request));
@@ -54,10 +59,17 @@ function watchRequests(page: Page): void {
 /** Loaded: nothing on its way for a moment, and no grey placeholder left. */
 export async function ready(page: Page): Promise<void> {
   const busy = page.locator('#main [aria-busy=true]');
+  const deadline = Date.now() + READY_WITHIN_MS;
   for (let quiet = 0; quiet < QUIET_ROUNDS;) {
     await page.waitForTimeout(ROUND_MS);
-    const idle = waitingFor.get(page)?.size === 0 && (await busy.count()) === 0;
-    quiet = idle ? quiet + 1 : 0;
+    const waiting = [...(waitingFor.get(page) ?? [])].map((request) => request.url());
+    const placeholders = await busy.count();
+    quiet = waiting.length === 0 && placeholders === 0 ? quiet + 1 : 0;
+    if (quiet === 0 && Date.now() > deadline)
+      throw new Error(
+        `${page.url()} was not ready after ${String(READY_WITHIN_MS / 1000)} s. Still waiting for: ` +
+          [...waiting, `${String(placeholders)} grey placeholders`].join(', '),
+      );
   }
 }
 
