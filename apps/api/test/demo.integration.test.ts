@@ -626,8 +626,11 @@ describe('9d-C6 the hourly reset', () => {
     it('a new month adds one approved run and touches no older one', async () => {
       const before = await stored();
       const today = now();
+      // The first Wednesday of next month. A fixed number of days can jump over a whole month: 30 December + 35 days
+      // is in February, and then two finished months are missing instead of one.
       const later = new Date(today);
-      later.setUTCDate(later.getUTCDate() + 35);
+      do later.setUTCDate(later.getUTCDate() + 7);
+      while (later.getUTCMonth() === today.getUTCMonth());
       vi.spyOn(testApp.app.get(Clock), 'now').mockReturnValue(later);
       try {
         await reset();
